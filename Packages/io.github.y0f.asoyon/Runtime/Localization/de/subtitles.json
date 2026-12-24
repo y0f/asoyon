@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Livestreams haben keine Untertitel",
+  "subtitles.notice.encoding": "Diese Datei ist nicht UTF-8",
+  "subtitles.notice.direction": "Untertitel von rechts nach links gehen nicht",
+  "subtitles.notice.cut": "Diese Datei ist zu lang und wurde gekürzt",
+  "subtitles.notice.glyphs": "Die Spur nutzt Zeichen, die der Schrift dieser Welt fehlen",
+  "subtitles.notice.download": "Die Untertitel wurden nicht geladen",
+  "subtitles.notice.blocked": "Die Untertitel wurden nicht geladen. Diese Seite braucht „Allow Untrusted URLs“.",
+  "subtitles.notice.missing": "Der Untertitel-Link führt zu keiner Datei",
+  "subtitles.notice.server": "Der Untertitel-Server antwortet nicht",
+  "subtitles.notice.empty": "In dieser Datei sind keine Untertitel",
+  "subtitles.added": "hinzugefügt von {0}",
+  "subtitles.added.left": "hinzugefügt von jemandem, der weg ist",
+  "subtitles.language.unknown": "Unbekannte Sprache"
+}

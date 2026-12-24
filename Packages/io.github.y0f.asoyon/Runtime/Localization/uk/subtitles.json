@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "У стрімів немає субтитрів",
+  "subtitles.notice.encoding": "Цей файл не в кодуванні UTF-8",
+  "subtitles.notice.direction": "Субтитри справа наліво не підтримуються",
+  "subtitles.notice.cut": "Файл задовгий, тому його обрізано",
+  "subtitles.notice.glyphs": "У цій доріжці є символи, яких немає у шрифті цього світу",
+  "subtitles.notice.download": "Субтитри не завантажилися",
+  "subtitles.notice.blocked": "Субтитри не завантажилися. Сайт потребує «Allow Untrusted URLs».",
+  "subtitles.notice.missing": "За посиланням на субтитри немає файлу",
+  "subtitles.notice.server": "Сервер субтитрів не відповідає",
+  "subtitles.notice.empty": "У цьому файлі немає субтитрів",
+  "subtitles.added": "додано гравцем {0}",
+  "subtitles.added.left": "додано тим, хто вже вийшов",
+  "subtitles.language.unknown": "Невідома мова"
+}

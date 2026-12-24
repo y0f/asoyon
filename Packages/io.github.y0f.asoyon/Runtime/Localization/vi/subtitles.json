@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Phát trực tiếp không có phụ đề",
+  "subtitles.notice.encoding": "Tệp này không phải UTF-8",
+  "subtitles.notice.direction": "Không hỗ trợ phụ đề viết từ phải sang trái",
+  "subtitles.notice.cut": "Tệp quá dài nên đã bị cắt",
+  "subtitles.notice.glyphs": "Phụ đề này dùng ký tự mà phông chữ của thế giới này không có",
+  "subtitles.notice.download": "Không tải được phụ đề",
+  "subtitles.notice.blocked": "Không tải được phụ đề. Trang này cần bật “Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "Liên kết phụ đề không dẫn đến tệp nào",
+  "subtitles.notice.server": "Máy chủ phụ đề không phản hồi",
+  "subtitles.notice.empty": "Tệp này không có phụ đề nào",
+  "subtitles.added": "do {0} thêm",
+  "subtitles.added.left": "do một người đã rời đi thêm",
+  "subtitles.language.unknown": "Ngôn ngữ không xác định"
+}

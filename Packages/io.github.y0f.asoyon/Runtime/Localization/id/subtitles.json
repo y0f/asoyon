@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Siaran langsung tidak memiliki subtitel",
+  "subtitles.notice.encoding": "Berkas ini bukan UTF-8",
+  "subtitles.notice.direction": "Subtitel dari kanan ke kiri tidak didukung",
+  "subtitles.notice.cut": "Berkas ini terlalu panjang sehingga dipotong",
+  "subtitles.notice.glyphs": "Trek ini memakai karakter yang tidak ada di font dunia ini",
+  "subtitles.notice.download": "Subtitel gagal dimuat",
+  "subtitles.notice.blocked": "Subtitel gagal dimuat. Situs ini memerlukan “Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "Tautan subtitel tidak menuju ke berkas apa pun",
+  "subtitles.notice.server": "Server subtitel tidak merespons",
+  "subtitles.notice.empty": "Berkas ini tidak berisi subtitel",
+  "subtitles.added": "ditambahkan oleh {0}",
+  "subtitles.added.left": "ditambahkan oleh orang yang sudah keluar",
+  "subtitles.language.unknown": "Bahasa tidak dikenal"
+}

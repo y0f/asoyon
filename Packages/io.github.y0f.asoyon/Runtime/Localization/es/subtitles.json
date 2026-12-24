@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Los directos no tienen subtítulos",
+  "subtitles.notice.encoding": "Este archivo no es UTF-8",
+  "subtitles.notice.direction": "No se admiten subtítulos de derecha a izquierda",
+  "subtitles.notice.cut": "El archivo es demasiado largo y se ha recortado",
+  "subtitles.notice.glyphs": "Esta pista usa caracteres que la fuente de este mundo no incluye",
+  "subtitles.notice.download": "No se han cargado los subtítulos",
+  "subtitles.notice.blocked": "No se han cargado los subtítulos. Este sitio requiere «Allow Untrusted URLs».",
+  "subtitles.notice.missing": "El enlace de subtítulos no lleva a ningún archivo",
+  "subtitles.notice.server": "El servidor de subtítulos no responde",
+  "subtitles.notice.empty": "Este archivo no contiene subtítulos",
+  "subtitles.added": "añadido por {0}",
+  "subtitles.added.left": "añadido por alguien que ya se fue",
+  "subtitles.language.unknown": "Idioma desconocido"
+}

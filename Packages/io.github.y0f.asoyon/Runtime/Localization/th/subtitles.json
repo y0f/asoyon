@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "ไลฟ์สตรีมไม่มีคำบรรยาย",
+  "subtitles.notice.encoding": "ไฟล์นี้ไม่ใช่ UTF-8",
+  "subtitles.notice.direction": "ไม่รองรับคำบรรยายที่เขียนจากขวาไปซ้าย",
+  "subtitles.notice.cut": "ไฟล์ยาวเกินไปจึงถูกตัด",
+  "subtitles.notice.glyphs": "คำบรรยายนี้มีอักขระที่ฟอนต์ของเวิลด์นี้ไม่มี",
+  "subtitles.notice.download": "โหลดคำบรรยายไม่สำเร็จ",
+  "subtitles.notice.blocked": "โหลดคำบรรยายไม่สำเร็จ เว็บนี้ต้องเปิด “Allow Untrusted URLs”",
+  "subtitles.notice.missing": "ลิงก์คำบรรยายไม่มีไฟล์",
+  "subtitles.notice.server": "เซิร์ฟเวอร์คำบรรยายไม่ตอบสนอง",
+  "subtitles.notice.empty": "ไฟล์นี้ไม่มีคำบรรยาย",
+  "subtitles.added": "เพิ่มโดย {0}",
+  "subtitles.added.left": "เพิ่มโดยคนที่ออกไปแล้ว",
+  "subtitles.language.unknown": "ไม่ทราบภาษา"
+}

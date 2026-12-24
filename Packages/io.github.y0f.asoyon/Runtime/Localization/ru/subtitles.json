@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "У стримов нет субтитров",
+  "subtitles.notice.encoding": "Этот файл не в кодировке UTF-8",
+  "subtitles.notice.direction": "Субтитры справа налево не поддерживаются",
+  "subtitles.notice.cut": "Файл слишком длинный и был обрезан",
+  "subtitles.notice.glyphs": "В этой дорожке есть символы, которых нет в шрифте этого мира",
+  "subtitles.notice.download": "Субтитры не загрузились",
+  "subtitles.notice.blocked": "Субтитры не загрузились. Для этого сайта нужен параметр «Allow Untrusted URLs».",
+  "subtitles.notice.missing": "По ссылке на субтитры нет файла",
+  "subtitles.notice.server": "Сервер субтитров не отвечает",
+  "subtitles.notice.empty": "В этом файле нет субтитров",
+  "subtitles.added": "добавил(а) {0}",
+  "subtitles.added.left": "добавлено тем, кто уже вышел",
+  "subtitles.language.unknown": "Неизвестный язык"
+}

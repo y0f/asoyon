@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Livestreams hebben geen ondertitels",
+  "subtitles.notice.encoding": "Dit bestand is geen UTF-8",
+  "subtitles.notice.direction": "Ondertitels van rechts naar links worden niet ondersteund",
+  "subtitles.notice.cut": "Dit bestand is te lang en is ingekort",
+  "subtitles.notice.glyphs": "Dit spoor gebruikt tekens die het lettertype van deze wereld niet heeft",
+  "subtitles.notice.download": "De ondertitels zijn niet geladen",
+  "subtitles.notice.blocked": "De ondertitels zijn niet geladen. Deze site vereist ‘Allow Untrusted URLs’.",
+  "subtitles.notice.missing": "De ondertitellink leidt niet naar een bestand",
+  "subtitles.notice.server": "De ondertitelserver reageert niet",
+  "subtitles.notice.empty": "Dit bestand bevat geen ondertitels",
+  "subtitles.added": "toegevoegd door {0}",
+  "subtitles.added.left": "toegevoegd door iemand die weg is",
+  "subtitles.language.unknown": "Onbekende taal"
+}

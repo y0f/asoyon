@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Transmisje na żywo nie mają napisów",
+  "subtitles.notice.encoding": "Ten plik nie jest w UTF-8",
+  "subtitles.notice.direction": "Napisy od prawej do lewej nie są obsługiwane",
+  "subtitles.notice.cut": "Plik jest za długi i został ucięty",
+  "subtitles.notice.glyphs": "Ta ścieżka używa znaków, których nie ma czcionka tego świata",
+  "subtitles.notice.download": "Napisy się nie wczytały",
+  "subtitles.notice.blocked": "Napisy się nie wczytały. Ta strona wymaga „Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "Link do napisów nie prowadzi do żadnego pliku",
+  "subtitles.notice.server": "Serwer napisów nie odpowiada",
+  "subtitles.notice.empty": "W tym pliku nie ma napisów",
+  "subtitles.added": "dodane przez {0}",
+  "subtitles.added.left": "dodane przez kogoś, kto wyszedł",
+  "subtitles.language.unknown": "Nieznany język"
+}

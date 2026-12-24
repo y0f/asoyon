@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Canlı yayınlarda altyazı yoktur",
+  "subtitles.notice.encoding": "Bu dosya UTF-8 değil",
+  "subtitles.notice.direction": "Sağdan sola altyazılar desteklenmiyor",
+  "subtitles.notice.cut": "Dosya çok uzun olduğu için kısaltıldı",
+  "subtitles.notice.glyphs": "Bu altyazıda bu dünyanın yazı tipinde olmayan karakterler var",
+  "subtitles.notice.download": "Altyazılar yüklenemedi",
+  "subtitles.notice.blocked": "Altyazılar yüklenemedi. Bu site için “Allow Untrusted URLs” gerekli.",
+  "subtitles.notice.missing": "Altyazı bağlantısında dosya yok",
+  "subtitles.notice.server": "Altyazı sunucusu yanıt vermiyor",
+  "subtitles.notice.empty": "Bu dosyada altyazı yok",
+  "subtitles.added": "ekleyen: {0}",
+  "subtitles.added.left": "ayrılan biri ekledi",
+  "subtitles.language.unknown": "Bilinmeyen dil"
+}

@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "ライブ配信には字幕がありません",
+  "subtitles.notice.encoding": "このファイルは UTF-8 ではありません",
+  "subtitles.notice.direction": "右から左に書く字幕には対応していません",
+  "subtitles.notice.cut": "ファイルが長すぎるため、途中までの表示になります",
+  "subtitles.notice.glyphs": "この字幕には、このワールドのフォントにない文字があります",
+  "subtitles.notice.download": "字幕を読み込めませんでした",
+  "subtitles.notice.blocked": "字幕を読み込めませんでした。このサイトには「Allow Untrusted URLs」が必要です。",
+  "subtitles.notice.missing": "字幕のリンク先にファイルがありません",
+  "subtitles.notice.server": "字幕のサーバーが応答しません",
+  "subtitles.notice.empty": "このファイルには字幕がありません",
+  "subtitles.added": "{0} が追加",
+  "subtitles.added.left": "退出した人が追加",
+  "subtitles.language.unknown": "不明な言語"
+}

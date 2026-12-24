@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "直播沒有字幕",
+  "subtitles.notice.encoding": "此檔案不是 UTF-8 編碼",
+  "subtitles.notice.direction": "不支援由右至左書寫的字幕",
+  "subtitles.notice.cut": "檔案過長，已被截短",
+  "subtitles.notice.glyphs": "此字幕含有本世界字型沒有的字元",
+  "subtitles.notice.download": "字幕載入失敗",
+  "subtitles.notice.blocked": "字幕載入失敗。此網站需要開啟「Allow Untrusted URLs」。",
+  "subtitles.notice.missing": "字幕連結沒有對應的檔案",
+  "subtitles.notice.server": "字幕伺服器沒有回應",
+  "subtitles.notice.empty": "此檔案沒有字幕",
+  "subtitles.added": "由 {0} 新增",
+  "subtitles.added.left": "由已離開的玩家新增",
+  "subtitles.language.unknown": "未知語言"
+}

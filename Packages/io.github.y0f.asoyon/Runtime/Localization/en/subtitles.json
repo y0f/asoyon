@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Live streams have no subtitles",
+  "subtitles.notice.encoding": "This file is not UTF-8",
+  "subtitles.notice.direction": "Right-to-left subtitles are not supported",
+  "subtitles.notice.cut": "This file is too long and was cut",
+  "subtitles.notice.glyphs": "This track uses characters this world’s font does not include",
+  "subtitles.notice.download": "The subtitles did not load",
+  "subtitles.notice.blocked": "The subtitles did not load. This host needs “Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "The subtitle link leads to no file",
+  "subtitles.notice.server": "The subtitle server does not respond",
+  "subtitles.notice.empty": "This file has no subtitles in it",
+  "subtitles.added": "added by {0}",
+  "subtitles.added.left": "added by someone who left",
+  "subtitles.language.unknown": "Unknown language"
+}

@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Le dirette non hanno sottotitoli",
+  "subtitles.notice.encoding": "Questo file non è in UTF-8",
+  "subtitles.notice.direction": "I sottotitoli da destra a sinistra non sono supportati",
+  "subtitles.notice.cut": "Il file è troppo lungo ed è stato tagliato",
+  "subtitles.notice.glyphs": "Questa traccia usa caratteri che il font di questo mondo non ha",
+  "subtitles.notice.download": "I sottotitoli non sono stati caricati",
+  "subtitles.notice.blocked": "I sottotitoli non sono stati caricati. Questo sito richiede “Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "Il link dei sottotitoli non porta a nessun file",
+  "subtitles.notice.server": "Il server dei sottotitoli non risponde",
+  "subtitles.notice.empty": "Questo file non contiene sottotitoli",
+  "subtitles.added": "aggiunto da {0}",
+  "subtitles.added.left": "aggiunto da qualcuno che è uscito",
+  "subtitles.language.unknown": "Lingua sconosciuta"
+}

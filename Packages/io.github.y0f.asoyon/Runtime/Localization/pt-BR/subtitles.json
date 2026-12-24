@@ -1,0 +1,15 @@
+{
+  "subtitles.notice.live": "Transmissões ao vivo não têm legendas",
+  "subtitles.notice.encoding": "Este arquivo não está em UTF-8",
+  "subtitles.notice.direction": "Legendas da direita para a esquerda não são compatíveis",
+  "subtitles.notice.cut": "O arquivo é longo demais e foi cortado",
+  "subtitles.notice.glyphs": "Esta faixa usa caracteres que a fonte deste mundo não tem",
+  "subtitles.notice.download": "As legendas não foram carregadas",
+  "subtitles.notice.blocked": "As legendas não foram carregadas. Este site precisa de “Allow Untrusted URLs”.",
+  "subtitles.notice.missing": "O link das legendas não leva a nenhum arquivo",
+  "subtitles.notice.server": "O servidor das legendas não responde",
+  "subtitles.notice.empty": "Este arquivo não tem legendas",
+  "subtitles.added": "adicionado por {0}",
+  "subtitles.added.left": "adicionado por alguém que saiu",
+  "subtitles.language.unknown": "Idioma desconhecido"
+}

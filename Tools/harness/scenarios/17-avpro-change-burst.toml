@@ -1,0 +1,23 @@
+name = "17 speed, resolution and low-latency changes on AVPro"
+procedure = """
+Three clients on AVPro, media playing. Start the harness, press Begin, then change speed, resolution or the low-latency switch
+several times in quick succession. One reload per burst.
+"""
+panel = 17
+clients = 3
+timeout_s = 45
+
+[[step]]
+id = "one-reload"
+code = "LOAD.GRANT"
+count = 1
+span = 15000
+
+[[step]]
+id = "ready"
+code = "LOAD.READY"
+
+[[step]]
+id = "no-fail"
+code = "LOAD.FAIL"
+max = 0

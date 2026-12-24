@@ -1,0 +1,32 @@
+name = "14 Quest authority sleeps and wakes"
+procedure = """
+A PC client and a Quest client. Two runs, one capture each, both starting with the Quest as authority:
+take the headset off for 10 s, put it back on; then again for 5 minutes. Before each run clear the Quest log
+(`adb logcat -c`), and cut the PC log at the start of the run with --since. Check each run with the PC log and
+the capture of the Quest log:
+    harness.py check 14-quest-sleep.toml <pc log> <quest log> --since <regex>
+The takeover is due SUSPEND_DEBOUNCE plus stagger after the headset came off; time that by hand.
+"""
+panel = 14
+clients = 2
+
+[[step]]
+id = "takeover"
+code = "AUTH.TAKEOVER"
+on = "one"
+as = "pc"
+
+[[step]]
+id = "become"
+code = "AUTH.BECOME"
+on = "pc"
+after = "takeover"
+within = 12000
+
+[[step]]
+id = "quest-changes-nothing"
+match = '^\S (AUTH\.(CLAIM|BECOME|RESUME)|NET\.SERIALIZE) '
+except = "pc"
+after = "become"
+max = 0
+note = "on wake the Quest is a viewer; AUTH.PASSIVE is allowed while it still sees itself as owner"

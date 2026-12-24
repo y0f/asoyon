@@ -1,0 +1,34 @@
+name = "02 authority quits"
+procedure = """
+Three clients. Start the harness, press Begin, then close the client that is authority: during a load, during playback,
+and one second before the end of a track. VRChat hands the ownership to a remaining client, which claims and then
+acts as authority; no takeover is needed. A quit leaves no log line, so time the gap by hand:
+it is CLAIM_CONFIRM after the quit.
+"""
+panel = 2
+clients = 2
+timeout_s = 60
+
+[[step]]
+id = "become"
+code = "AUTH.BECOME"
+on = "one"
+as = "heir"
+note = "exactly one remaining client may become authority"
+
+[[step]]
+id = "takeover-once"
+code = "AUTH.TAKEOVER"
+max = 1
+note = "VRChat names the new owner; a client that asks for the ownership asks once"
+
+[[step]]
+id = "one-advance"
+code = "MEDIA.ADVANCE"
+max = 1
+note = "a quit near the end of a track must not skip two tracks"
+
+[[step]]
+id = "no-gave-up"
+code = "SYNC.GAVE_UP"
+max = 0

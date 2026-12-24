@@ -1,0 +1,7 @@
+[asoyon] I REQ.SEND t=1020466 p=Main id=1 kind=ADVANCE
+[asoyon] I LOAD.STOP t=1020665 p=Main media=1048577
+[asoyon] I MEDIA.START t=1020665 p=Main media=1048578 host=media.example
+[asoyon] I QUEUE.STATE t=1020671 p=Main n=2 rev=1048580
+[asoyon] W REQ.RESULT t=1020809 p=Main id=1 kind=ADVANCE res=STALE tries=1
+[asoyon] I LOAD.GRANT t=1020971 p=Main media=1048578 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=7b211cca
+[asoyon] I LOAD.READY t=1021964 p=Main media=1048578 ms=1000 backend=Unity

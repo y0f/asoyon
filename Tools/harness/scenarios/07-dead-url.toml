@@ -1,0 +1,33 @@
+name = "07 dead URL in a playlist"
+procedure = """
+Three clients. Start the harness, press Begin, then start a playlist whose next entry is a dead URL. The retry plan of
+the player allows four loads per client; the skip follows within SkipCap (200 s at the defaults).
+"""
+panel = 7
+clients = 3
+timeout_s = 320
+
+[[step]]
+id = "failed"
+code = "LOAD.FAIL"
+
+[[step]]
+id = "advance"
+code = "MEDIA.ADVANCE"
+on = "any"
+after = "failed"
+within = 240000
+note = "the playlist did not continue"
+
+[[step]]
+id = "no-reload-loop"
+code = "LOAD.GRANT"
+max = 4
+before = "advance"
+note = "more loads than the retry plan has attempts"
+
+[[step]]
+id = "next-ready"
+code = "LOAD.READY"
+after = "advance"
+within = 60000

@@ -1,0 +1,27 @@
+name = "06 two players change media at once"
+procedure = """
+Three clients in the scene with two players. Start the harness, press Begin, then change the media of both players at the same
+moment. Check by eye that each client loads the nearer player first (`p=` of its first grant).
+"""
+panel = 6
+clients = 3
+timeout_s = 60
+
+[[step]]
+id = "grants"
+code = "LOAD.GRANT"
+min = 2
+# INTERVAL (5250) is kept on the local clock and `t` is server time: 50 ms for the difference, still above VRChat's 5 s.
+min_gap = 5200
+span = 30000
+note = "a client issued two loads less than 5.2 s apart"
+
+[[step]]
+id = "ready"
+code = "LOAD.READY"
+min = 2
+
+[[step]]
+id = "no-rate-limit"
+code = "LOAD.FAIL"
+max = 0

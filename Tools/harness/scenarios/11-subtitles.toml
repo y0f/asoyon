@@ -1,0 +1,18 @@
+name = "11 subtitles"
+procedure = """
+Three clients. Start the harness, press Begin, then select the subtitle track under test on every client: baked, entry URL on an
+allowlisted host, viewer URL on an untrusted host with the setting on. With the setting off, expect SUB.ERROR
+instead: swap the two steps' counts. A viewer URL must not load before it is selected.
+"""
+panel = 11
+clients = 3
+timeout_s = 60
+
+[[step]]
+id = "loaded"
+code = "SUB.LOAD"
+
+[[step]]
+id = "no-error"
+code = "SUB.ERROR"
+max = 0

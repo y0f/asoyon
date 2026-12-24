@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sim:
+    name: Core and simulator (${{ matrix.culture }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        culture: [en_US, tr_TR]
+    env:
+      LANG: ${{ matrix.culture }}.UTF-8
+      LC_ALL: ${{ matrix.culture }}.UTF-8
+      ASO_SIM_SEEDS: 2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 9.0.x
+      - name: Install the locale
+        run: sudo locale-gen "$LANG"
+      - name: Unit tests and 2,000 seeds per invariant
+        run: dotnet test Tools/sim -c Release --filter "TestCategory!=Slow"
+
+  harness:
+    name: Log harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the log harness
+        run: python3 -m unittest discover -s Tools/harness/tests -t Tools/harness
+
+  release-tools:
+    name: Release build (dry run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the release script
+        run: python3 -m unittest discover -s Tools/release -p "test_*.py" -v
+      - name: Build the zip
+        run: python3 Tools/release/build_release.py --version 0.0.0 --out "$RUNNER_TEMP/dist" --allow-missing-notes
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-dry-run
+          path: ${{ runner.temp }}/dist/*.zip
+          retention-days: 7
+
+  unity:
+    name: Unity 2022.3.22f1
+    # The licence is activated on the self-hosted runner. Without such a runner the job would wait a day and fail, so it is skipped
+    # until the repository variable UNITY_RUNNER is 'true'. A self-hosted runner never runs code from a fork.
+    if: >-
+      vars.UNITY_RUNNER == 'true' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, unity]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+      - name: Restore the VRChat SDK
+        run: vpm resolve project .
+      # A clean checkout has no Library. On the first start the SDK copies its UdonSharp utility scripts into Assets, and they compile
+      # only on the next one, so this start may fail; the steps below do not.
+      - name: Import
+        continue-on-error: true
+        run: Tools/ci/unity.ps1 import -quit -nographics
+      - name: UdonSharp compile
+        run: Tools/ci/unity.ps1 udonsharp -quit -nographics -executeMethod Asoyon.Editor.AsoDevSkeleton.CompileUdon
+      - name: Regenerate the generated files
+        run: |
+          foreach ($generator in 'AsoStrGenerator', 'AsoCoreProbeGenerator', 'AsoTrustedHostGenerator', 'AsoTitleDefGenerator') {
+            $source = "Packages/io.github.y0f.asoyon/Editor/Dev/$generator.cs"
+            if (-not (Select-String -Path $source -Pattern 'public static void Generate\(\)' -Quiet)) {
+              Write-Host "::warning file=$source::$generator has no Generate() yet; its output is not checked"
+              continue
+            }
+            Tools/ci/unity.ps1 $generator -quit -nographics -executeMethod "Asoyon.Editor.$generator.Generate"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      # Every compile numbers parameters anew, so git calls programs changed that do the same as before. This step fails on a stale one.
+      - name: The serialized programs are up to date
+        run: Tools/ci/unity.ps1 programs -quit -nographics -executeMethod Asoyon.Editor.AsoProgramCheck.Check
+      - name: The generated files are up to date
+        run: |
+          $changed = git status --porcelain -- Packages/io.github.y0f.asoyon Assets | Where-Object { $_ -notmatch '^ M .+\.asset"?$' }
+          if ($changed) {
+            $changed
+            git diff -- Packages/io.github.y0f.asoyon Assets
+            Write-Host '::error::Compiling and regenerating changed tracked files or left new ones (a stale generated file, serialized program or a missing .meta)'
+            exit 1
+          }
+      - name: EditMode tests
+        run: Tools/ci/unity.ps1 editmode -runTests -testPlatform EditMode -assemblyNames Asoyon.Tests.Editor -testResults Logs/ci/editmode.xml
+      - name: ClientSim tests
+        run: Tools/ci/unity.ps1 clientsim -runTests -testPlatform EditMode -assemblyNames Asoyon.Tests.Play -testResults Logs/ci/clientsim.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unity-logs
+          path: Logs/ci
+          retention-days: 14

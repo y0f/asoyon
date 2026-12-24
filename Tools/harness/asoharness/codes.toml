@@ -1,0 +1,53 @@
+# Every code of the log format with its level, its keys in the order they are written and who writes the line.
+# AsoDiagnosticsTests keeps the list equal to the codes in AsoK; tests/test_codes.py checks real logs against it.
+# "optional" keys may be missing. Times are milliseconds. `media` is the mediaId, `obj` CORE, QUEUE, HISTORY or several with "+".
+
+# The kernel's own trouble; n is how many were lost.
+"KERNEL.INBOX_FULL" = { level = "W", keys = ["n"], by = "the client it happens on" }
+"KERNEL.CMD_FULL" = { level = "E", keys = ["n"], by = "the client it happens on" }
+"KERNEL.BAD_CORE" = { level = "E", keys = ["n"], by = "the client it happens on" }
+
+# cause: DRIFT or WRAP. err: position minus target. A seek that a user asked for is no SYNC.SEEK.
+"SYNC.SEEK" = { level = "I", keys = ["err", "lead", "cause"], by = "every client for itself" }
+"SYNC.GAVE_UP" = { level = "W", keys = ["tol"], by = "every client for itself" }
+
+# prio: the scheduler's priority. wait: time in its queue. backend: AVPro or Unity.
+"LOAD.GRANT" = { level = "I", keys = ["media", "prio", "wait", "attempt", "backend", "host", "hash"], by = "every client for itself" }
+"LOAD.READY" = { level = "I", keys = ["media", "ms", "backend"], by = "every client for itself" }
+# class: FAIL_* without the prefix. retry: time to the next attempt; missing when there is none.
+"LOAD.FAIL" = { level = "W", keys = ["media", "class", "attempt"], optional = ["retry"], by = "every client for itself" }
+"LOAD.STOP" = { level = "I", keys = ["media"], by = "every client for itself" }
+"LOAD.DROP" = { level = "W", keys = ["key", "dropped"], by = "the scheduler, for the client that asked" }
+
+"AUTH.CLAIM" = { level = "I", keys = ["reason"], by = "the client whose role changes" }
+"AUTH.BECOME" = { level = "I", keys = ["id", "seq"], by = "the client whose role changes" }
+"AUTH.RESUME" = { level = "I", keys = ["id", "seq"], by = "the client whose role changes" }
+"AUTH.PASSIVE" = { level = "W", keys = ["reason"], by = "the client whose role changes" }
+"AUTH.TAKEOVER" = { level = "W", keys = ["from"], by = "the client that takes the ownership" }
+
+# One REQ.SEND for each request, one REQ.RESEND for each repeat, and in the end one REQ.RESULT (OK, STALE, NOT_OWNER, TIMEOUT)
+# or REQ.REFUSE (every other reason). A request refused before it was sent has id=0 and no tries.
+"REQ.SEND" = { level = "I", keys = ["id", "kind"], by = "the client that asks" }
+"REQ.RESEND" = { level = "W", keys = ["id", "kind", "tries"], by = "the client that asks" }
+"REQ.RESULT" = { level = "IW", keys = ["id", "kind", "res", "tries"], by = "the client that asks" }
+"REQ.REFUSE" = { level = "W", keys = ["id", "kind", "res"], optional = ["tries"], by = "the client that asks" }
+
+"NET.SERIALIZE" = { level = "I", keys = ["obj", "rev"], by = "the authority" }
+"NET.BYTES" = { level = "I", keys = ["obj", "n"], by = "the authority" }
+"NET.REPAIR" = { level = "W", keys = ["obj"], by = "the client that asks for the state again" }
+
+"MEDIA.START" = { level = "I", keys = ["media", "host"], by = "every client" }
+"MEDIA.END" = { level = "I", keys = ["media"], by = "every client" }
+# reason: END (also a skip) or FAIL. dir: 1 next, -1 previous.
+"MEDIA.ADVANCE" = { level = "I", keys = ["media", "from", "reason", "dir"], by = "the authority" }
+"QUEUE.STATE" = { level = "I", keys = ["n", "rev"], by = "every client" }
+
+"SUB.LOAD" = { level = "I", keys = ["media", "lang", "cues"], by = "every client for itself" }
+"SUB.ERROR" = { level = "W", keys = ["media", "lang", "error"], by = "every client for itself" }
+"TITLE.LOAD" = { level = "I", keys = ["media"], by = "the client that fetches" }
+"TITLE.SET" = { level = "I", keys = ["media"], by = "the client that fetches" }
+"TITLE.ERROR" = { level = "W", keys = ["media", "error"], by = "the client that fetches" }
+
+
+"ROLL.CALL" = { level = "I", keys = ["nonce"], by = "the client that asks" }
+"ROLL.REPLY" = { level = "I", keys = ["id", "media", "state", "class", "err", "seeks"], by = "the client that asked" }

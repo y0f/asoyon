@@ -1,0 +1,30 @@
+name = "09 seek storm"
+procedure = """
+Three clients, media playing. Start the harness, press Begin, then seek 20 times in 10 seconds. When the harness has finished,
+compare the positions on the debug panels: all within tolerance.
+"""
+panel = 9
+clients = 3
+timeout_s = 45
+
+[[step]]
+id = "seeks"
+code = "REQ.SEND"
+on = "any"
+min = 20
+span = 12000
+
+[[step]]
+id = "no-gave-up"
+code = "SYNC.GAVE_UP"
+max = 0
+
+[[step]]
+id = "no-drop"
+code = "KERNEL.INBOX_FULL"
+max = 0
+
+[[step]]
+id = "no-refusal"
+code = "REQ.REFUSE"
+max = 0

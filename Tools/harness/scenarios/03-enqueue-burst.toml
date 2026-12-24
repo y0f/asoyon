@@ -1,0 +1,33 @@
+name = "03 eight enqueues in two seconds from three clients"
+procedure = """
+Three clients. Start the harness, press Begin, then queue eight videos within two seconds: Queue 3 of the board on two
+clients and Queue 2 on the third. Check by eye that every client lists eight entries. Repeat while the authority quits.
+"""
+panel = 3
+clients = 3
+timeout_s = 45
+
+[[step]]
+id = "sent"
+code = "REQ.SEND"
+on = "any"
+min = 8
+span = 2500
+note = "fewer than eight requests left the clients inside the burst"
+
+[[step]]
+id = "answered"
+code = "REQ.RESULT"
+on = "any"
+min = 8
+note = "a request got no result; REQ_EXPIRY is 20 s"
+
+[[step]]
+id = "no-refusal"
+code = "REQ.REFUSE"
+max = 0
+
+[[step]]
+id = "no-drop"
+code = "KERNEL.INBOX_FULL"
+max = 0

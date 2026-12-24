@@ -1,0 +1,27 @@
+name = "08 untrusted URL with Allow Untrusted URLs off"
+procedure = """
+Three clients; one, then two of them have "Allow Untrusted URLs" off, with the authority among them and not.
+Start the harness, press Begin, then play an untrusted URL. Afterwards check by eye that the playlist advances at the end.
+"""
+panel = 8
+clients = 3
+timeout_s = 90
+
+[[step]]
+id = "blocked"
+code = "LOAD.FAIL"
+fields = { class = "BLOCKED" }
+on = "any"
+
+[[step]]
+id = "others-play"
+code = "LOAD.READY"
+on = "any"
+
+[[step]]
+id = "not-skipped"
+code = "MEDIA.ADVANCE"
+max = 0
+after = "blocked"
+within = 60000
+note = "a failure on some clients must not skip media that others can play"

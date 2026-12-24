@@ -1,0 +1,31 @@
+[asoyon] I REQ.SEND t=1015005 p=Main id=1 kind=PLAY_URL
+[asoyon] I REQ.RESULT t=1015008 p=Main id=1 kind=PLAY_URL res=OK tries=1
+[asoyon] I MEDIA.START t=1015008 p=Main media=1048577 host=dead.example
+[asoyon] I NET.SERIALIZE t=1015008 p=Main obj=CORE rev=1048579
+[asoyon] I NET.BYTES t=1015014 p=Main obj=CORE n=178
+[asoyon] I LOAD.GRANT t=1015301 p=Main media=1048577 prio=1 wait=300 attempt=1 backend=Unity host=dead.example hash=90e0f2d3
+[asoyon] I REQ.SEND t=1015999 p=Main id=2 kind=ENQUEUE
+[asoyon] I NET.SERIALIZE t=1016006 p=Main obj=QUEUE rev=1048578
+[asoyon] I QUEUE.STATE t=1016006 p=Main n=1 rev=1048578
+[asoyon] I NET.BYTES t=1016011 p=Main obj=QUEUE n=133
+[asoyon] I LOAD.STOP t=1016307 p=Main media=1048577
+[asoyon] W LOAD.FAIL t=1016307 p=Main media=1048577 class=INVALID attempt=1 retry=5412
+[asoyon] I REQ.RESULT t=1017499 p=Main id=2 kind=ENQUEUE res=OK tries=1
+[asoyon] I LOAD.GRANT t=1021712 p=Main media=1048577 prio=2 wait=0 attempt=2 backend=AVPro host=dead.example hash=90e0f2d3
+[asoyon] I LOAD.STOP t=1022719 p=Main media=1048577
+[asoyon] W LOAD.FAIL t=1022719 p=Main media=1048577 class=INVALID attempt=2
+[asoyon] I MEDIA.ADVANCE t=1024001 p=Main media=1048578 from=1048577 reason=FAIL dir=1
+[asoyon] I MEDIA.START t=1024001 p=Main media=1048578 host=media.example
+[asoyon] I NET.SERIALIZE t=1024001 p=Main obj=CORE rev=1048580
+[asoyon] I NET.BYTES t=1024015 p=Main obj=CORE n=228
+[asoyon] I NET.SERIALIZE t=1024015 p=Main obj=QUEUE rev=1048579
+[asoyon] I QUEUE.STATE t=1024015 p=Main n=1 rev=1048579
+[asoyon] I NET.SERIALIZE t=1024015 p=Main obj=HISTORY rev=1048578
+[asoyon] I NET.BYTES t=1024023 p=Main obj=QUEUE n=133
+[asoyon] I NET.BYTES t=1024023 p=Main obj=HISTORY n=83
+[asoyon] I LOAD.GRANT t=1027006 p=Main media=1048578 prio=1 wait=3000 attempt=1 backend=Unity host=media.example hash=7b211cca
+[asoyon] I LOAD.READY t=1028007 p=Main media=1048578 ms=1000 backend=Unity
+[asoyon] I NET.SERIALIZE t=1028007 p=Main obj=CORE rev=1048581
+[asoyon] I NET.BYTES t=1028012 p=Main obj=CORE n=228
+[asoyon] I NET.SERIALIZE t=1028499 p=Main obj=CORE rev=1048582
+[asoyon] I NET.BYTES t=1028510 p=Main obj=CORE n=228

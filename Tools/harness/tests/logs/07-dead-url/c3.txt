@@ -1,0 +1,12 @@
+[asoyon] I MEDIA.START t=1015019 p=Main media=1048577 host=dead.example
+[asoyon] I LOAD.GRANT t=1015374 p=Main media=1048577 prio=1 wait=350 attempt=1 backend=Unity host=dead.example hash=90e0f2d3
+[asoyon] I QUEUE.STATE t=1016154 p=Main n=1 rev=1048578
+[asoyon] I LOAD.STOP t=1016369 p=Main media=1048577
+[asoyon] W LOAD.FAIL t=1016369 p=Main media=1048577 class=INVALID attempt=1 retry=6327
+[asoyon] I LOAD.GRANT t=1022684 p=Main media=1048577 prio=2 wait=0 attempt=2 backend=AVPro host=dead.example hash=90e0f2d3
+[asoyon] I LOAD.STOP t=1023680 p=Main media=1048577
+[asoyon] W LOAD.FAIL t=1023680 p=Main media=1048577 class=INVALID attempt=2
+[asoyon] I MEDIA.START t=1024234 p=Main media=1048578 host=media.example
+[asoyon] I QUEUE.STATE t=1024253 p=Main n=1 rev=1048579
+[asoyon] I LOAD.GRANT t=1027940 p=Main media=1048578 prio=1 wait=3700 attempt=1 backend=Unity host=media.example hash=7b211cca
+[asoyon] I LOAD.READY t=1028936 p=Main media=1048578 ms=1000 backend=Unity

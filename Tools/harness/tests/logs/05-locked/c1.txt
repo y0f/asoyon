@@ -1,0 +1,2 @@
+[asoyon] W REQ.REFUSE t=1018857 p=Main id=0 kind=ADVANCE res=LOCKED
+[asoyon] W REQ.REFUSE t=1018857 p=Main id=0 kind=SET_PAUSED res=LOCKED

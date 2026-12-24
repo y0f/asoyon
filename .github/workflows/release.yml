@@ -1,0 +1,98 @@
+name: release
+
+# A tag v<version> builds, checks and publishes the release. A manual run builds and checks the zip without publishing.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build (dry run, nothing is published)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the package zip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      tag: ${{ steps.build.outputs.tag }}
+    env:
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the release script
+        run: python3 -m unittest discover -s Tools/release -p "test_*.py"
+      - name: Build
+        id: build
+        # Named, so that GitHub adds pipefail and a failed build is not hidden by tee.
+        shell: bash
+        run: python3 Tools/release/build_release.py --version "$VERSION" --repository "$GITHUB_REPOSITORY" --out dist | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            dist/*.zip
+            dist/package.json
+            dist/release-notes.md
+          if-no-files-found: error
+
+  import:
+    name: Clean import into an empty SDK project (${{ matrix.name }})
+    needs: build
+    runs-on: [self-hosted, Windows, unity]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: bare
+            packages: ''
+          # The pinned packages of Tools/release/optional-packages.json.
+          - name: AudioLink and LTCGI
+            packages: --optional
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - name: Import and compile
+        run: |
+          $unity = $env:UNITY_EXE
+          if (-not $unity) { $unity = 'C:\Program Files\Unity\Hub\Editor\2022.3.22f1\Editor\Unity.exe' }
+          $project = Join-Path $env:RUNNER_TEMP "asoyon-import-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ strategy.job-index }}"
+          python Tools/release/check_import.py --zip (Get-Item dist/*.zip).FullName --unity $unity --project $project ${{ matrix.packages }}
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  publish:
+    name: Publish the GitHub release
+    if: github.event_name == 'push'
+    needs: [build, import]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" dist/*.zip dist/package.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "asoyon $VERSION" --notes-file dist/release-notes.md $prerelease

@@ -1,0 +1,20 @@
+[
+  {
+    "name": "com.llealloo.audiolink",
+    "version": "3.1.2",
+    "url": "https://github.com/llealloo/audiolink/releases/download/3.1.2/com.llealloo.audiolink-3.1.2.zip",
+    "sha256": "f52f2fe04b7c6b86e79468ffa70e1e8fa1726a5c618f782f8e6d62e02da7c236"
+  },
+  {
+    "name": "at.pimaker.ltcgi",
+    "version": "1.7.4",
+    "url": "https://vpm.pimaker.at/downloads/at.pimaker.ltcgi_1.7.4.zip",
+    "sha256": "55067158747b39892fce90cc65707883e3845d5099e1690a305185f731f2e67f"
+  },
+  {
+    "name": "red.sim.lightvolumes",
+    "version": "3.0.1",
+    "url": "https://github.com/REDSIM/VRCLightVolumes/releases/download/v.3.0.1/VRCLightVolumes_3.0.1.zip",
+    "sha256": "8e74519c4b0ef103fe6af2342a26625dff0cb92191f59d99ff3e89c10a69a09b"
+  }
+]

@@ -1,0 +1,29 @@
+name = "05 locked player refuses an unprivileged client"
+procedure = """
+Three clients, media playing, the player locked. Start the harness, press Begin, then use every control on an unprivileged client:
+play, pause, seek, skip, enqueue, URL entry, loop, speed. Each shows a message. Stop the harness with Ctrl+C when done.
+"""
+panel = 5
+clients = 1
+timeout_s = 120
+
+[[step]]
+id = "refused"
+code = "REQ.REFUSE"
+on = "any"
+note = "no control was refused"
+
+[[step]]
+id = "no-advance"
+code = "MEDIA.ADVANCE"
+max = 0
+
+[[step]]
+id = "no-start"
+code = "MEDIA.START"
+max = 0
+
+[[step]]
+id = "no-load"
+code = "LOAD.GRANT"
+max = 0

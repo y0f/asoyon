@@ -1,0 +1,23 @@
+name = "10 A-B loop of 3 s for 5 minutes"
+procedure = """
+Three clients, media playing. Start the harness, press Begin, then set an A-B loop of 3 seconds and leave it for 5 minutes.
+One seek per pass: about 100 on every client, 3 s apart.
+"""
+panel = 10
+clients = 3
+timeout_s = 310
+
+[[step]]
+id = "passes"
+code = "SYNC.SEEK"
+fields = { cause = "WRAP" }
+min = 90
+max = 110
+min_gap = 2500
+max_gap = 3500
+note = "not one seek per pass"
+
+[[step]]
+id = "no-gave-up"
+code = "SYNC.GAVE_UP"
+max = 0

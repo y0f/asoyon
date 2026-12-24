@@ -1,0 +1,31 @@
+name = "04 three clients press skip at once"
+procedure = """
+Three clients, a playlist playing. Start the harness, press Begin, then press Skip together on all three clients
+within ten seconds: they skip at the same moment.
+"""
+panel = 4
+clients = 3
+timeout_s = 45
+
+[[step]]
+id = "pressed"
+code = "REQ.SEND"
+fields = { kind = "ADVANCE" }
+span = 2000
+note = "every client must have sent its skip inside the burst"
+
+[[step]]
+id = "one-advance"
+code = "MEDIA.ADVANCE"
+on = "any"
+count = 1
+span = 15000
+note = "the authority advances once, whatever the number of requests"
+
+[[step]]
+id = "next-ready"
+code = "LOAD.READY"
+after = "one-advance"
+within = 30000
+same = ["media"]
+note = "every client follows to the same next track"

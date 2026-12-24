@@ -1,0 +1,30 @@
+name = "01 join while playing, paused, loading or ended"
+procedure = """
+Two clients are in the world with media in the state under test. Start the harness, press Begin, then let a third client join.
+Run once per state and backend. For the ended state no load is expected: drop the `ready` step.
+"""
+panel = 1
+clients = 1
+timeout_s = 90
+
+[[step]]
+id = "ready"
+code = "LOAD.READY"
+on = "any"
+note = "the joiner never became ready"
+
+[[step]]
+id = "no-takeover"
+code = "AUTH.TAKEOVER"
+max = 0
+note = "a join must not move the authority"
+
+[[step]]
+id = "no-gave-up"
+code = "SYNC.GAVE_UP"
+max = 0
+
+[[step]]
+id = "no-error"
+match = '^E '
+max = 0

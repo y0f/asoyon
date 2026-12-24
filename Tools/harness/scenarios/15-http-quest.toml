@@ -1,0 +1,35 @@
+name = "15 HTTP URL on Quest"
+procedure = """
+A PC client and a Quest client. Clear the Quest log (`adb logcat -c`), start its capture, then play an http:// URL.
+Every line of both logs counts, so cut the PC log at the start of the run with --since. Check afterwards with the
+PC log and the capture of the Quest log:
+    harness.py check 15-http-quest.toml <pc log> <quest log> --since <regex>
+"""
+panel = 15
+clients = 2
+
+[[step]]
+id = "insecure"
+code = "LOAD.FAIL"
+fields = { class = "INSECURE" }
+on = "one"
+as = "quest"
+note = "the Quest names the failure; the PC must not fail"
+
+[[step]]
+id = "no-load-on-quest"
+code = "LOAD.GRANT"
+on = "quest"
+max = 0
+
+[[step]]
+id = "pc-plays"
+code = "LOAD.READY"
+except = "quest"
+
+[[step]]
+id = "not-skipped"
+code = "MEDIA.ADVANCE"
+max = 0
+after = "insecure"
+within = 60000

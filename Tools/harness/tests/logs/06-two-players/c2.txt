@@ -1,0 +1,7 @@
+[asoyon] I MEDIA.START t=1015076 p=Main media=1048577 host=media.example
+[asoyon] I LOAD.GRANT t=1015377 p=Main media=1048577 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=f71ee18b
+[asoyon] I LOAD.READY t=1016380 p=Main media=1048577 ms=1000 backend=Unity
+[asoyon] I LOAD.STOP t=1018026 p=Main media=1048577
+[asoyon] I MEDIA.START t=1018026 p=Main media=1048578 host=media.example
+[asoyon] I LOAD.GRANT t=1020634 p=Main media=1048578 prio=1 wait=2600 attempt=1 backend=Unity host=media.example hash=7b211cca
+[asoyon] I LOAD.READY t=1021632 p=Main media=1048578 ms=1000 backend=Unity

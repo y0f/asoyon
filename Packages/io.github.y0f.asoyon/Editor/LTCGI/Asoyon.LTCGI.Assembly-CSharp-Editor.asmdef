@@ -1,0 +1,25 @@
+{
+    "name": "Asoyon.LTCGI.Assembly-CSharp-Editor",
+    "references": [
+        "Asoyon.Editor",
+        "Asoyon.Authoring",
+        "Asoyon.Runtime",
+        "at.pimaker.ltcgi.Editor",
+        "LTCGI_Assembly"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": false,
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ASOYON_LTCGI"
+    ],
+    "versionDefines": [
+        {
+            "name": "at.pimaker.ltcgi",
+            "expression": "",
+            "define": "ASOYON_LTCGI"
+        }
+    ]
+}

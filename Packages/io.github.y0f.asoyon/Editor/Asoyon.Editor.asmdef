@@ -1,0 +1,22 @@
+{
+    "name": "Asoyon.Editor",
+    "references": [
+        "Asoyon.Core",
+        "Asoyon.Runtime",
+        "Asoyon.Authoring",
+        "UdonSharp.Editor",
+        "UdonSharp.Runtime",
+        "VRC.Udon",
+        "VRC.Udon.Editor",
+        "VRC.Udon.Serialization.OdinSerializer",
+        "VRC.SDKBase.Editor",
+        "VRC.SDK3.Editor",
+        "Unity.TextMeshPro",
+        "Unity.TextMeshPro.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": false,
+    "autoReferenced": true
+}

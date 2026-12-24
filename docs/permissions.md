@@ -1,0 +1,60 @@
+# Permissions
+
+All settings are on the tab **Permissions** of the player.
+
+## Levels
+
+From low to high. A person has the highest level that fits.
+
+| Level | Who |
+|---|---|
+| Everyone | Every player |
+| Granted | Someone who was given control in the instance. At most 16 people, until they leave |
+| Master | The instance master, the person who has been there longest |
+| Instance Owner | The person who opened the instance. Public and group instances have none |
+| Allowlist | The VRChat display names in **Allowlist** |
+
+Write allowlist names exactly as VRChat shows them, with the same capitals. Someone who changes their display name has to be entered again.
+
+You can leave the master or the instance owner out with **Instance master** and **Instance owner**.
+
+## The lock
+
+Unlocked, everyone can control the player. Locked, only people at the level of **Who can lock and unlock** and above can. The default is Master.
+
+- **Locked at the start** locks the player when an instance opens.
+- **Others can still queue** lets everyone add videos while it is locked.
+
+The lock does not touch a viewer's own settings, such as volume and subtitles.
+
+If only the instance owner can unlock, nobody can in a public or group instance. Add your own name to the allowlist for those.
+
+## What each level may do
+
+| Action | Unlocked | Locked |
+|---|---|---|
+| Play, pause, seek, speed, A-B loop, next, stop, repeat, shuffle, 3D and 360, backend | Everyone | Lock level |
+| Add to the queue | Everyone | Lock level, or everyone with **Others can still queue** |
+| Remove your own queue entry | Everyone | Everyone |
+| Remove other entries, reorder or clear the queue | Lock level | Lock level |
+| Add subtitles, change the title | Whoever added the video, or lock level | The same |
+| Lock and unlock, reload for everyone | Lock level | Lock level |
+| Give someone control | **Who can give control**, by default Instance Owner | The same |
+| Roll call | **Who can check viewers**, by default Master | The same |
+
+"Lock level" is what you chose under **Who can lock and unlock**. Open **Every action** to change a single cell. **Auto** follows the table above.
+
+## Limits on links
+
+**Filter** compares the site of a link that a viewer enters:
+
+- **Allow List** accepts only the sites under **Sites**.
+- **Block List** refuses them.
+
+Write `youtube.com` for one name, or `*.youtube.com` for that name and everything below it. The filter sees the link that was entered. A short link or a redirect on an allowed site can still lead somewhere else.
+
+For the queue, set **Per person** on the tab **Playback** to limit how many videos one person can have waiting.
+
+## How far this goes
+
+Every request is checked by the client that keeps the state of the player, not only by the buttons. This holds against people who use the normal VRChat client. It does not protect against modified clients.

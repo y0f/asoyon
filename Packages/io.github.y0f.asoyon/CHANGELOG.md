@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- A video player that keeps everyone in a world in sync, with controls for desktop, VR and phones in 19 languages.
+- Playlists, a shared queue, history, repeat, shuffle, A-B loop and playback speed.
+- Unity and AVPro backends, with a second link per video for Quest and phones.
+- Subtitles from `.srt` and `.vtt` files or from a link.
+- A lock, and a permission level for every action.
+- Several screens and speakers, 3D and 360 video, and a shared video texture.
+- The playlist editor, with imports from YouTube and from files.
+- Set-up for AudioLink, LTCGI, VRC Light Volumes and VRSL.
+- Listeners, hooks, link filters and an Udon Graph bridge for your own scripts.
+- A check of the scene before every build, and page links such as YouTube in the editor's play mode.
+- The demo scene, a lounge high above a neon city.

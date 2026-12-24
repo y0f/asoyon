@@ -1,0 +1,16 @@
+1
+00:00:01,000 --> 00:00:03,000
+The last boat leaves at nine.
+After that, the island is yours.
+
+2
+00:00:03,000 --> 00:00:06,000
+<i>[ship horn]
+
+3
+00:00:04,500 --> 00:00:07,000
+{\an8}<font color="#ff0000">Someone waves</font> from the pier.
+
+4
+00:00:09,000 --> 00:00:10,000
+5 < 6 & "quotes"

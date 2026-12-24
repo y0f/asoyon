@@ -1,0 +1,15 @@
+{
+    "name": "Asoyon.Tests.Udon",
+    "references": [
+        "Asoyon.Core",
+        "Asoyon.Runtime",
+        "UdonSharp.Runtime",
+        "VRC.Udon"
+    ],
+    "includePlatforms": [],
+    "overrideReferences": false,
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

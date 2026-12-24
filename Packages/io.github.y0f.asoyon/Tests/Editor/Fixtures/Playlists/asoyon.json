@@ -1,0 +1,6 @@
+{ "asoyon": 1, "playlists": [ { "name": "Evening", "entries": [
+  { "title": "One", "url": "https://example.com/play/one", "urlMobile": "", "live": false, "backend": "auto",
+    "variants": [ { "url": "https://example.com/play/one-720", "platforms": ["android", "watch"], "backend": "avpro", "maxResolution": 720, "lowLatency": false } ],
+    "subtitles": [ { "lang": "en", "label": "English", "file": "not-here.srt", "url": "" } ] },
+  { "title": "No link", "url": "", "urlMobile": "", "live": false, "backend": "auto", "variants": [], "subtitles": [] },
+  { "title": "Only mobile", "url": "", "urlMobile": "https://example.com/play/mobile-only", "backend": "vlc" } ] } ] }

@@ -1,0 +1,40 @@
+{
+    "name": "Asoyon.Tests.Editor",
+    "references": [
+        "Asoyon.Core",
+        "Asoyon.Runtime",
+        "Asoyon.Authoring",
+        "Asoyon.Editor",
+        "Asoyon.Tests.Udon",
+        "UdonSharp.Editor",
+        "UdonSharp.Runtime",
+        "VRC.Udon",
+        "VRC.Udon.Editor",
+        "VRC.Udon.Serialization.OdinSerializer",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "autoReferenced": false,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Microsoft.CodeAnalysis.dll",
+        "Microsoft.CodeAnalysis.CSharp.dll",
+        "System.Collections.Immutable.dll",
+        "System.Reflection.Metadata.dll",
+        "VRCSDKBase.dll",
+        "VRCSDKBase-Editor.dll",
+        "VRCSDK3.dll",
+        "VRCSDK3-Editor.dll",
+        "VRC.Udon.Common.dll",
+        "VRC.Udon.ClientBindings.dll"
+    ],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

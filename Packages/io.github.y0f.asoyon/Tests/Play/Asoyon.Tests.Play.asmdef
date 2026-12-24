@@ -1,0 +1,35 @@
+{
+    "name": "Asoyon.Tests.Play",
+    "references": [
+        "Asoyon.Core",
+        "Asoyon.Runtime",
+        "Asoyon.Authoring",
+        "Asoyon.Editor",
+        "Asoyon.Tests.Editor",
+        "Asoyon.Tests.Udon",
+        "UdonSharp.Editor",
+        "UdonSharp.Runtime",
+        "VRC.Udon",
+        "VRC.Udon.Editor",
+        "VRC.ClientSim",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "autoReferenced": false,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "System.Collections.Immutable.dll",
+        "VRCSDKBase.dll",
+        "VRCSDK3.dll",
+        "VRC.Udon.Common.dll"
+    ],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

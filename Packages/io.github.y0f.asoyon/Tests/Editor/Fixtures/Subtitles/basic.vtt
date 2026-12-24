@@ -1,0 +1,27 @@
+WEBVTT - Fixture
+
+NOTE
+A comment block
+00:00:00.000 --> 00:00:09.000
+that hides a cue.
+
+STYLE
+::cue { color: yellow; }
+
+REGION
+id:top
+width:40%
+
+intro
+00:01.000 --> 00:04.000 line:0 position:20% align:start
+Hello, world.
+
+00:00:05.500 --> 00:00:07.250
+<i>Two lines</i>
+of text.
+
+NOTE one-line comment
+
+3
+01:02:03.004 --> 01:02:05.678 region:top
+こんにちは、世界。

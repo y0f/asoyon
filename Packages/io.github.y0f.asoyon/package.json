@@ -1,0 +1,17 @@
+{
+  "name": "io.github.y0f.asoyon",
+  "displayName": "asoyon",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "description": "Synced video player for VRChat worlds: YouTube, Twitch, live streams, playlists, queue and subtitles.",
+  "author": { "name": "y0f (jonathan)", "url": "https://github.com/y0f" },
+  "license": "MPL-2.0",
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.7 <3.11.0" },
+  "url": "",
+  "changelogUrl": "https://github.com/y0f/asoyon/blob/main/Packages/io.github.y0f.asoyon/CHANGELOG.md",
+  "documentationUrl": "https://github.com/y0f/asoyon#readme",
+  "licensesUrl": "https://github.com/y0f/asoyon/blob/main/LICENSE",
+  "samples": [
+    { "displayName": "Demo scene", "description": "A lounge with a playlist, two screens and subtitles.", "path": "Samples~/Demo" }
+  ]
+}

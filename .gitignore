@@ -1,0 +1,30 @@
+# Unity
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/ClientSimStorage/
+*.csproj
+!/Tools/sim/Asoyon.Sim.csproj
+*.sln
+*.unitypackage
+
+# The VRChat SDK is restored by the package manager; only asoyon is tracked.
+/Packages/*/
+!/Packages/io.github.y0f.asoyon/
+/Assets/UdonSharp/
+/Assets/UdonSharp.meta
+/Assets/SerializedUdonPrograms.meta
+# The programs of asoyon itself are tracked, because the prefab refers to them by GUID. Add a new one with git add -f.
+/Assets/SerializedUdonPrograms/*
+
+# Tools
+__pycache__/
+/Tools/sim/bin/
+/Tools/sim/obj/
+.vs/
+.vscode/
+.idea/

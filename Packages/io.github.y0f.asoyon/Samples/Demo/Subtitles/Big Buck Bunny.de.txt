@@ -1,0 +1,5 @@
+WEBVTT
+
+00:01.000 --> 00:09.000
+Diese Zeilen kommen aus einer Untertiteldatei der Playlist.
+In den Untertitel-Einstellungen gibt es andere Sprachen.

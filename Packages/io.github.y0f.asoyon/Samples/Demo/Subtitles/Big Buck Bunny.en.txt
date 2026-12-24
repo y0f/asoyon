@@ -1,0 +1,5 @@
+WEBVTT
+
+00:01.000 --> 00:09.000
+These lines come from a subtitle file in the playlist.
+Pick another language in the subtitle settings.

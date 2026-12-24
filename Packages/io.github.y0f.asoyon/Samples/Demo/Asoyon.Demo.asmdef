@@ -1,0 +1,10 @@
+{
+    "name": "Asoyon.Demo",
+    "references": [
+        "UdonSharp.Runtime",
+        "VRC.Udon"
+    ],
+    "includePlatforms": [],
+    "overrideReferences": false,
+    "autoReferenced": true
+}

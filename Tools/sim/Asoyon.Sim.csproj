@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>Asoyon.Sim</AssemblyName>
+    <RootNamespace>asoyon</RootNamespace>
+    <PackageRoot>..\..\Packages\io.github.y0f.asoyon\</PackageRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(PackageRoot)Runtime\Core\**\*.cs" LinkBase="Core" />
+    <Compile Include="$(PackageRoot)Tests\Editor\Core\**\*.cs" LinkBase="Tests\Core" />
+    <Compile Include="$(PackageRoot)Tests\Editor\Sim\**\*.cs" LinkBase="Tests\Sim" />
+    <Compile Include="Shims\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+
+</Project>

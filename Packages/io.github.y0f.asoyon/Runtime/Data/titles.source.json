@@ -1,0 +1,76 @@
+{
+  "definitions": [
+    {
+      "name": "YouTube Music",
+      "hosts": ["music.youtube.com"],
+      "before": "<meta property=\"og:title\" content=\"",
+      "after": "\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta property=\"og:url\" content=\"https://music.youtube.com/\"><meta property=\"og:title\" content=\"Slow Friday - Mirelle &amp; Tomo\"><meta property=\"og:type\" content=\"video.other\">",
+      "expect": "Slow Friday - Mirelle & Tomo"
+    },
+    {
+      "name": "YouTube",
+      "hosts": ["www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"],
+      "before": "<title>",
+      "after": " - YouTube</title>",
+      "reviewed": "2026-12-24",
+      "sample": "<script>window.ytcsi={};</script><title>Night ferry &#39;4K&#39; - YouTube</title><meta name=\"title\" content=\"Night ferry\">",
+      "expect": "Night ferry '4K'"
+    },
+    {
+      "name": "niconico",
+      "hosts": ["www.nicovideo.jp", "nicovideo.jp", "live.nicovideo.jp", "nico.ms"],
+      "before": "property=\"og:title\" content=\"",
+      "after": "\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta data-server=\"1\" property=\"og:title\" content=\"夜のフェリー\" /><meta data-server=\"1\" property=\"og:site_name\" content=\"ニコニコ動画\" />",
+      "expect": "夜のフェリー"
+    },
+    {
+      "name": "Vimeo",
+      "hosts": ["vimeo.com", "www.vimeo.com"],
+      "before": "<meta property=\"og:title\" content=\"",
+      "after": "\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta property=\"og:type\" content=\"video.other\"><meta property=\"og:title\" content=\"The New Vimeo Player\"><meta property=\"og:description\" content=\"x\">",
+      "expect": "The New Vimeo Player"
+    },
+    {
+      "name": "Twitch",
+      "hosts": ["www.twitch.tv", "twitch.tv"],
+      "before": "<title>",
+      "after": " - Twitch</title>",
+      "reviewed": "2026-12-24",
+      "sample": "<head><title>someone - Twitch</title><meta property='og:site_name' content='Twitch'>",
+      "expect": "someone"
+    },
+    {
+      "name": "SoundCloud",
+      "hosts": ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com", "on.soundcloud.com"],
+      "before": "<meta property=\"og:title\" content=\"",
+      "after": "\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta property=\"og:type\" content=\"music.song\"><meta property=\"og:title\" content=\"Flickermood\"><meta property=\"og:image\" content=\"x\">",
+      "expect": "Flickermood"
+    },
+    {
+      "name": "Dailymotion",
+      "hosts": ["www.dailymotion.com", "dailymotion.com", "dai.ly"],
+      "before": "property=\"og:title\" content=\"",
+      "after": " - video Dailymotion\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta property=\"og:title\" content=\"Night ferry - video Dailymotion\"  />",
+      "expect": "Night ferry"
+    },
+    {
+      "name": "Mixcloud",
+      "hosts": ["www.mixcloud.com", "mixcloud.com", "m.mixcloud.com"],
+      "before": "property=\"og:title\" content=\"",
+      "after": "\"",
+      "reviewed": "2026-12-24",
+      "sample": "<meta property=\"og:title\" content=\"Slow Friday 12\"/>",
+      "expect": "Slow Friday 12"
+    }
+  ]
+}

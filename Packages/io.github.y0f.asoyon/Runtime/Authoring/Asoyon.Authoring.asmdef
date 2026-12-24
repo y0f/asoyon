@@ -1,0 +1,12 @@
+{
+    "name": "Asoyon.Authoring",
+    "references": [
+        "Asoyon.Core",
+        "Asoyon.Runtime",
+        "UdonSharp.Runtime",
+        "VRC.Udon"
+    ],
+    "includePlatforms": [],
+    "overrideReferences": false,
+    "autoReferenced": true
+}

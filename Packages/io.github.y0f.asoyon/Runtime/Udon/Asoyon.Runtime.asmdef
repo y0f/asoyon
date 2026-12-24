@@ -1,0 +1,21 @@
+{
+    "name": "Asoyon.Runtime",
+    "references": [
+        "Asoyon.Core",
+        "UdonSharp.Runtime",
+        "VRC.Udon",
+        "Unity.TextMeshPro",
+        "AudioLink",
+        "VRC.Udon.Serialization.OdinSerializer"
+    ],
+    "includePlatforms": [],
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "versionDefines": [
+        {
+            "name": "com.llealloo.audiolink",
+            "expression": "1.0.0",
+            "define": "ASOYON_AUDIOLINK"
+        }
+    ]
+}

@@ -25,6 +25,7 @@
 - Several screens, 3D and 360 video, and a shared video texture for other shaders.
 - Separate controls for desktop, VR and phones, in 19 languages. English is reviewed. The other languages are drafts that a viewer can choose in the settings.
 - A check of your scene before every build. An error stops the build. Each message has a code, and the [list of codes](docs/codes.md) explains it.
+- A demo room to import and build on.
 
 ## Why asoyon?
 

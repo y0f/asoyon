@@ -1,6 +1,6 @@
 # asoyon
 
-Synced video player for VRChat worlds. YouTube, Twitch and live streams with playlists, a shared queue and subtitles. Recovers from failed loads by itself, with separate controls for desktop, VR and phones.
+Synced video player for VRChat worlds that recovers by itself. Playlists, queue and subtitles on PC, Quest and phones.
 
 Made by [y0f](https://github.com/y0f) (jonathan). The [source](https://github.com/y0f/asoyon) is on GitHub.
 

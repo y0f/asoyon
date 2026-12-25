@@ -4,7 +4,7 @@
 
 <h1 align="center">asoyon</h1>
 
-<p align="center">A synced video player for VRChat worlds.<br>YouTube, Twitch, live streams, playlists, a shared queue and subtitles, on PC, Quest and phones.</p>
+<p align="center">A synced video player for VRChat worlds that recovers by itself.<br>YouTube, Twitch, live streams, playlists, a shared queue and subtitles, on PC, Quest and phones.</p>
 
 <p align="center">
   English | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.es.md">Español</a>
@@ -16,12 +16,11 @@
 
 ## What it does
 
-- Plays videos and live streams in sync for everyone, and carries on when the person who keeps the time leaves.
+- Plays videos and live streams in sync for everyone.
 - Playlists made in the editor, a shared queue, a history, repeat, shuffle, A-B loop and playback speed.
-- A second link per video for Quest and phones.
 - Several screens, 3D and 360 video, and a shared video texture for other shaders.
 - Separate controls for desktop, VR and phones, in 19 languages. English is reviewed. The other languages are drafts that a viewer can choose in the settings.
-- A check of your scene before every build. Each message has a code and [a page that explains it](docs/codes.md).
+- A check of your scene before every build. An error stops the build. Each message has a code, and the [list of codes](docs/codes.md) explains it.
 
 ## Why asoyon?
 
@@ -62,7 +61,7 @@ Choose one of four themes in the inspector, or set three colours of your own. Ev
 2. In the inspector, on the tab **Playback**, set **Start with** to **Default Url** and paste a **Video link** to an `.mp4` file.
 3. Press Play.
 
-Live streams do not play in the Unity editor, and YouTube links play there only if the VRChat client has been started once on this computer.
+Live streams do not play in the Unity editor. YouTube links play there with the `yt-dlp` that the VRChat client installs, so start the client once on this computer.
 
 The menu also has presets with a playlist, for streams, with three screens, for mobile worlds and with a screen to carry around. [Getting started](docs/getting-started.md) goes on from here.
 

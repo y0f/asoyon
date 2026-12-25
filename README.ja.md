@@ -4,7 +4,7 @@
 
 <h1 align="center">asoyon</h1>
 
-<p align="center">VRChat ワールド向けの同期ビデオプレイヤー。<br>YouTube、Twitch、ライブ配信、プレイリスト、共有キュー、字幕に対応し、PC、Quest、スマホで使えます。</p>
+<p align="center">VRChat ワールド向けの、自動で復帰する同期ビデオプレイヤー。<br>YouTube、Twitch、ライブ配信、プレイリスト、共有キュー、字幕に対応し、PC、Quest、スマホで使えます。</p>
 
 <p align="center">
   <a href="README.md">English</a> | 日本語 | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.es.md">Español</a>
@@ -16,12 +16,11 @@
 
 ## できること
 
-- 動画とライブ配信を再生し、全員の再生位置をそろえます。同期元の人が抜けると、別の人が自動で引き継ぎます。
+- 動画とライブ配信を再生し、全員の再生位置をそろえます。
 - エディターで作るプレイリスト、みんなで使うキュー、履歴、リピート、シャッフル、A-B リピート、再生速度の変更。
-- 動画ごとに、Quest とスマホ用の別リンクを設定できます。
 - 複数スクリーン、3D 動画と 360 度動画、ほかのシェーダーから使える共有ビデオテクスチャ。
-- デスクトップ、VR、スマホそれぞれに専用の操作画面があり、19 言語に対応しています。確認済みなのは英語だけです。ほかの言語は下書きで、見る人が設定から選べます。
-- ビルドのたびにシーンを自動でチェックします。メッセージにはコードが付き、[それぞれに説明ページ](docs/codes.md)があります。
+- デスクトップ、VR、スマホそれぞれに専用の操作パネルがあり、19 言語に対応しています。確認済みなのは英語だけです。ほかの言語は下書きで、見る人が設定から選べます。
+- ビルドのたびにシーンを自動でチェックします。エラーがあるとビルドは止まります。メッセージにはコードが付き、[コード一覧](docs/codes.md)で説明しています。
 
 ## asoyon の特長
 
@@ -36,7 +35,7 @@
 インスペクターで 4 種類のテーマから選ぶか、好きな 3 色を設定できます。見る人も設定でダークとライトを切り替えられます。
 
 <p align="center">
-  <img src=".github/controls.png" width="800" alt="4 種類のテーマとスマホでの操作画面">
+  <img src=".github/controls.png" width="800" alt="4 種類のテーマとスマホでの操作パネル">
 </p>
 
 ## 必要なもの
@@ -62,9 +61,9 @@
 2. インスペクターの **Playback** タブで **Start with** を **Default Url** にし、**Video link** に `.mp4` ファイルのリンクを貼り付けます。
 3. Play を押します。
 
-Unity エディターではライブ配信は再生できません。YouTube のリンクは、その PC で VRChat クライアントを一度でも起動していれば再生できます。
+Unity エディターではライブ配信は再生できません。YouTube のリンクは、VRChat クライアントがインストールする `yt-dlp` を使って再生します。この PC で VRChat クライアントを一度起動しておいてください。
 
-同じメニューには、プレイリスト付き、配信用、3 スクリーン、モバイル向けワールド用、持ち運べるスクリーンのプリセットもあります。続きは [Getting started](docs/getting-started.md) をどうぞ。
+同じメニューには、プレイリスト付き、配信用、3 スクリーン、モバイル向けワールド用、持ち運べるスクリーンのプリセットもあります。続きは[はじめに](docs/getting-started.md)をどうぞ。
 
 ## 外部アセットとの連携
 
@@ -72,7 +71,7 @@ Unity エディターではライブ配信は再生できません。YouTube の
 
 [AudioLink](https://github.com/llealloo/audiolink) · [LTCGI](https://github.com/PiMaker/ltcgi) · [VRC Light Volumes](https://github.com/REDSIM/VRCLightVolumes) · [VRSL](https://github.com/AcChosen/VR-Stage-Lighting)
 
-自作の UdonSharp スクリプトや Udon Graph からプレイヤーを操作したり、プレイヤーの動きに反応させたりすることもできます。[Scripting](docs/scripting.md) をご覧ください。
+自作の UdonSharp スクリプトや Udon Graph からプレイヤーを操作したり、プレイヤーの動きに反応させたりすることもできます。[スクリプト](docs/scripting.md)をご覧ください。
 
 ## Quest とスマホ
 
@@ -87,7 +86,7 @@ Unity エディターではライブ配信は再生できません。YouTube の
 
 ## 困ったとき・開発への参加
 
-まず[トラブルシューティング](docs/troubleshooting.md)をご覧ください。解決しない場合は [issue](https://github.com/y0f/asoyon/issues) を立て、asoyon と VRChat SDK のバージョン、機種、再生できないリンク、ログの `[asoyon]` を含む行を書いてください。
+まず[トラブルシューティング](docs/troubleshooting.md)をご覧ください。解決しない場合は [issue](https://github.com/y0f/asoyon/issues) を立て、asoyon と VRChat SDK のバージョン、端末、再生できないリンク、ログの `[asoyon]` を含む行を書いてください。
 
 プルリクエストを歓迎します。大きな変更は、先に issue で相談してください。翻訳の修正は最初の一歩にぴったりです。テキストは `Packages/io.github.y0f.asoyon/Runtime/Localization` に、言語ごとのフォルダーで入っています。
 

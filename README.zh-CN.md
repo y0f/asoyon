@@ -4,7 +4,7 @@
 
 <h1 align="center">asoyon</h1>
 
-<p align="center">适用于 VRChat 世界的同步视频播放器。<br>支持 YouTube、Twitch、直播、播放列表、共享队列和字幕，可在 PC、Quest 和手机上使用。</p>
+<p align="center">适用于 VRChat 世界、能自行恢复的同步视频播放器。<br>支持 YouTube、Twitch、直播、播放列表、共享队列和字幕，可在 PC、Quest 和手机上使用。</p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | 简体中文 | <a href="README.es.md">Español</a>
@@ -16,12 +16,11 @@
 
 ## 功能
 
-- 播放视频和直播，并让所有人的进度保持一致。负责同步的玩家离开后，会自动由其他人接手。
+- 播放视频和直播，并让所有人的进度保持一致。
 - 在编辑器中制作的播放列表、共享队列、历史记录、循环、随机播放、A-B 循环和播放速度调节。
-- 每个视频都可以为 Quest 和手机另设一个链接。
 - 多屏幕、3D 和 360 度视频，以及可供其他着色器使用的共享视频纹理。
-- 桌面、VR 和手机各有专用的控制界面，提供 19 种语言。目前只有英语经过校对，其他语言都是草稿，观众可以在设置中选用。
-- 每次构建前自动检查场景。每条消息都有编号和[对应的说明页面](docs/codes.md)。
+- 桌面、VR 和手机各有专用的控制面板，提供 19 种语言。目前只有英语经过校对，其他语言都是草稿，观众可以在设置中选用。
+- 每次构建前自动检查场景。有错误时构建会中止。每条消息都有编号，[编号列表](docs/codes.md)中有对应的说明。
 
 ## 为什么选择 asoyon？
 
@@ -36,7 +35,7 @@
 可以在检查器中选择四种主题之一，或自定三种颜色。每位观众都能在设置中切换深色或浅色。
 
 <p align="center">
-  <img src=".github/controls.png" width="800" alt="四种主题以及手机上的控制界面">
+  <img src=".github/controls.png" width="800" alt="四种主题以及手机上的控制面板">
 </p>
 
 ## 环境要求
@@ -59,12 +58,12 @@
 ## 播放第一个视频
 
 1. 选择 **GameObject > asoyon > Video Player**，播放器会出现在场景视图的正前方。
-2. 在检视面板的 **Playback** 选项卡中，将 **Start with** 设为 **Default Url**，然后在 **Video link** 中粘贴一个 `.mp4` 文件的链接。
+2. 在检查器的 **Playback** 选项卡中，将 **Start with** 设为 **Default Url**，然后在 **Video link** 中粘贴一个 `.mp4` 文件的链接。
 3. 按下 Play。
 
-Unity 编辑器中无法播放直播。YouTube 链接只有在这台电脑上启动过 VRChat 客户端之后，才能在编辑器中播放。
+Unity 编辑器中无法播放直播。YouTube 链接在编辑器中靠 VRChat 客户端安装的 `yt-dlp` 播放，所以请先在这台电脑上启动一次客户端。
 
-同一菜单中还有其他预设：带播放列表、直播用、三块屏幕、面向移动端的世界，以及可以拿着走的屏幕。后续步骤请看 [Getting started](docs/getting-started.md)。
+同一菜单中还有其他预设：带播放列表、直播用、三块屏幕、面向移动端的世界，以及可以拿着走的屏幕。后续步骤请看[入门](docs/getting-started.md)。
 
 ## 集成
 
@@ -72,7 +71,7 @@ Unity 编辑器中无法播放直播。YouTube 链接只有在这台电脑上启
 
 [AudioLink](https://github.com/llealloo/audiolink) · [LTCGI](https://github.com/PiMaker/ltcgi) · [VRC Light Volumes](https://github.com/REDSIM/VRCLightVolumes) · [VRSL](https://github.com/AcChosen/VR-Stage-Lighting)
 
-你自己的 UdonSharp 脚本和 Udon Graph 也可以控制播放器，并响应它的状态变化。详见 [Scripting](docs/scripting.md)。
+你自己的 UdonSharp 脚本和 Udon Graph 也可以控制播放器，并响应它的状态变化。详见[脚本](docs/scripting.md)。
 
 ## Quest 和手机
 

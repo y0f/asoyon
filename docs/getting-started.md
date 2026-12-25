@@ -13,7 +13,7 @@ Choose **GameObject > asoyon**, then one of these:
 | With Playlist | Starts a playlist of three open films and repeats it. Replace them with your own videos |
 | Stream | For live streams: AVPro, low latency, locked at the start |
 | Multi-screen | Three screens |
-| Mobile-first | At most 720p on PC and 480p on Quest and phones. Does not share the video with avatars |
+| Mobile-first | Highest resolution 720p on PC and 480p on Quest and phones, until a viewer changes it. Does not share the video with avatars |
 | Pickup Screen | A small screen that players can pick up. The controls and speakers move with it |
 
 The first player also adds the object `AsoyonScheduler` to the scene. VRChat allows each viewer one video load every five seconds for the whole world, and this object hands out the turns. Keep exactly one.
@@ -27,7 +27,7 @@ To play something when the world opens, go to the tab **Playback** and set **Sta
 - **Default Url** plays one **Video link**. **Link for Quest and phones** is optional.
 - **Playlist** starts one of the [playlists](playlists.md).
 
-A video starts when everyone has loaded it. **Wait for slower viewers** on the same tab limits how many seconds the first ones wait, and 0 starts it without waiting.
+A video starts when everyone has loaded it. **Wait for slower viewers (seconds)** on the same tab limits how long the first ones wait, and 0 starts it without waiting.
 
 **Backend** can stay on **Auto**. AVPro plays streams and most sites. The Unity backend plays plain video files.
 
@@ -47,15 +47,15 @@ Then test with **Build & Test** or a private upload, on every device you support
 
 ## What a viewer can do
 
-- Paste a link and press **Play now** or **Add to queue**, unless the player is locked.
-- Paste a Twitch channel or a VRCDN stream: **Live** turns on by itself. Turn it off if the link is a recording.
-- On desktop, copy the link of what plays from **Video link** at the bottom of the settings. **Show the video link** on the tab **Content** hides it for everyone.
+- Paste a link and press **Play now** or **Add to queue**. While the player is locked, [the lock](permissions.md#the-lock) decides who can.
+- Paste a Twitch channel or a VRCDN stream: **Live** turns on by itself. For another live stream, turn it on yourself.
+- On desktop, copy the link of what plays from **Video link** at the bottom of the settings. Turn off **Show the video link** on the tab **Content** to hide it from everyone.
 - Select a video in a playlist or in the history and press **Play now**, **Play again** or **Add to queue**.
 - Select a video in the queue and press **Play next** to put it first in line.
 - Search a playlist by title. The search field shows when the playlist is longer than the panel.
 - In VR and on phones, go 10 seconds back or ahead with the keys beside **Play**.
 - After a stop, press **Play** to go on with the queue or the playlist.
-- Change their own volume, resolution, sync offset, subtitles, brightness, colours and language in the settings. VRChat saves these choices for this world.
+- Change their own volume on the controls, and the resolution, sync offset, subtitles, brightness, colours and language in the settings. VRChat saves these choices for this world.
 - Set **Colours** to **World**, **Dark** or **Light**. World shows the colours you picked, and the choice changes the panels only for that viewer.
 - Stop following the others with **Follow shared playback**, and pause or seek alone.
 - In VR, turn on a remote for the left or right hand with **Remote hand**.

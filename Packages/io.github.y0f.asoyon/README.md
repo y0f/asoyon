@@ -1,6 +1,6 @@
 # asoyon
 
-A synced video player for VRChat worlds, by [y0f](https://github.com/y0f) (jonathan).
+A synced video player for VRChat worlds, by [y0f](https://github.com/y0f) (jonathan). Everyone in the world sees the same video or live stream at the same moment, with playlists, a shared queue and subtitles, on PC, Quest and phones.
 
 1. Choose **GameObject > asoyon > Video Player**.
 2. In the inspector, on the tab **Playback**, set **Start with** to **Default Url** and paste a **Video link** to an `.mp4` file.

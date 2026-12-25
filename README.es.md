@@ -4,7 +4,7 @@
 
 <h1 align="center">asoyon</h1>
 
-<p align="center">Un reproductor de vídeo sincronizado para mundos de VRChat.<br>YouTube, Twitch, directos, listas de reproducción, cola compartida y subtítulos, en PC, Quest y móviles.</p>
+<p align="center">Un reproductor de vídeo sincronizado para mundos de VRChat que se recupera solo.<br>YouTube, Twitch, directos, listas de reproducción, cola compartida y subtítulos, en PC, Quest y móviles.</p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | Español
@@ -16,12 +16,11 @@
 
 ## Qué hace
 
-- Reproduce vídeos y directos, y mantiene a todos en el mismo punto. Si se va la persona que marca el tiempo, otra toma el relevo.
+- Reproduce vídeos y directos, y mantiene a todos en el mismo punto.
 - Listas de reproducción creadas en el editor, cola compartida, historial, repetición, modo aleatorio, bucle A-B y velocidad de reproducción.
-- Un segundo enlace por vídeo para Quest y móviles.
 - Varias pantallas, vídeo 3D y 360, y una textura de vídeo compartida para otros shaders.
 - Controles propios para escritorio, VR y móviles, en 19 idiomas. Solo el inglés está revisado. Los demás son borradores que cada espectador puede elegir en los ajustes.
-- Una revisión de la escena antes de cada build. Cada mensaje tiene un código y [una página que lo explica](docs/codes.md).
+- Una revisión de la escena antes de cada compilación. Un error detiene la compilación. Cada mensaje tiene un código, y la [lista de códigos](docs/codes.md) lo explica.
 
 ## ¿Por qué asoyon?
 
@@ -62,9 +61,9 @@ Elige uno de los cuatro temas en el inspector o define tres colores propios. Cad
 2. En el inspector, en la pestaña **Playback**, pon **Start with** en **Default Url** y pega en **Video link** el enlace a un archivo `.mp4`.
 3. Pulsa Play.
 
-Los directos no se reproducen en el editor de Unity, y los enlaces de YouTube solo funcionan ahí si el cliente de VRChat se ha abierto alguna vez en ese ordenador.
+Los directos no se reproducen en el editor de Unity. Los enlaces de YouTube se reproducen ahí con el `yt-dlp` que instala el cliente de VRChat, así que abre el cliente una vez en ese ordenador.
 
-El menú también incluye variantes ya preparadas: con lista de reproducción, para directos, con tres pantallas, para mundos móviles y con una pantalla que se puede llevar en la mano. Sigue en [Getting started](docs/getting-started.md).
+El menú también incluye variantes ya preparadas: con lista de reproducción, para directos, con tres pantallas, para mundos móviles y con una pantalla que se puede llevar en la mano. Sigue en [Primeros pasos](docs/getting-started.md).
 
 ## Integraciones
 

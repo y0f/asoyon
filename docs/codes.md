@@ -16,7 +16,7 @@ To hide something, switch it off or move it. Do not delete it.
 
 **The shared state is not sent the right way.** Error. The build stops.
 
-The scripts on the object `Sync` keep everyone at the same moment of the video. They send their state with the sync method Manual. Another method overwrites that state or sends it too often.
+The scripts on the object `Sync` keep everyone at the same moment of the video. They send their state with the sync method Manual. With another method viewers drift apart or see nothing.
 
 **What to do:** Press **Set to Manual**.
 
@@ -24,7 +24,7 @@ The scripts on the object `Sync` keep everyone at the same moment of the video. 
 
 **A video component is missing.** Error. The build stops.
 
-A video backend needs the video component of the VRChat SDK, a mesh renderer and an animator. For AVPro also a VRC AVPro Video Screen. Without them the player hears about a video but cannot show it.
+A video backend needs the video component of the VRChat SDK, a mesh renderer and an animator. The AVPro backend also needs a VRC AVPro Video Screen. Without them the backend cannot show a video.
 
 **What to do:** Press **Restore**. The missing component comes back as it is in the asoyon prefab.
 
@@ -32,9 +32,9 @@ A video backend needs the video component of the VRChat SDK, a mesh renderer and
 
 **A backend has no speaker.** Error. The build stops.
 
-VRChat has two video backends, and each sends its sound to its own speakers. No speaker of this player is set to the backend in the message, so its videos are silent.
+VRChat has two video backends, and each sends its sound to its own speakers. No speaker of this player is set to the backend in the message, so its videos are silent. A speaker without an Audio Source does not count.
 
-**What to do:** Press **Add default speakers**, or select one of your speakers and tick the backend in its Aso Speaker component.
+**What to do:** Press **Add default speakers**, or select one of your speakers and tick the backend under **Used by** in its Aso Speaker component.
 
 ## ASO0005
 
@@ -42,7 +42,7 @@ VRChat has two video backends, and each sends its sound to its own speakers. No 
 
 VRChat allows each viewer to load one video every five seconds, for the whole world together. One object, `AsoyonScheduler`, hands out those turns. Without it no video loads. With two of them the loads get in each other's way and fail with a rate limit.
 
-**What to do:** Press the button. It creates the object, keeps one of several, or switches it on. Leave the object in the scene when you copy or delete players.
+**What to do:** Press **Create it**, **Keep one** or **Switch it on**, whichever the message shows. Leave the object in the scene when you copy or delete players.
 
 ## ASO0006
 
@@ -50,13 +50,13 @@ VRChat allows each viewer to load one video every five seconds, for the whole wo
 
 Two players draw into the same render texture. Screens, mirrors and lights of one player then show the video of the other. It happens when you copy a player with Ctrl+D.
 
-**What to do:** Press **Make own copies**. The second player gets textures of its own in `Assets/AsoyonData`. To avoid it, add players with **GameObject > asoyon**.
+**What to do:** Press **Make own copies**. The second player gets textures of its own in a folder under `Assets/AsoyonData`. To avoid it, add players with **GameObject > asoyon**.
 
 ## ASO0007
 
 **Two players share their video with avatars.** Error. The build stops.
 
-Many avatars and shaders read the video from one shared place, `_Udon_VideoTex`. Two players write to it, so the picture jumps between them.
+Many avatars and shaders read the video from one shared place, `_Udon_VideoTex`. Two players write to it, and it has room for one.
 
 **What to do:** Press **Keep the first**, or choose the player yourself: turn off **Share with avatars** on the tab Screens of the others.
 
@@ -72,23 +72,23 @@ The player draws the video into Custom Render Textures. One of them was deleted,
 
 **Something belongs to no player.** Error. The build stops.
 
-A screen, speaker, control panel, Aso Area or Aso Graph Bridge does not know which player it belongs to. With one player in the scene it finds that player by itself. With more players you have to choose.
+A screen, speaker, control panel, Aso Area or Aso Graph Bridge does not know which player it belongs to, or its player is not in this scene. With one player in the scene it finds that player by itself. With more players you have to choose.
 
-**What to do:** Press **Select** and set the player in the inspector, or make the object a child of the player.
+**What to do:** Press **Select** and set **Player** in the inspector, or make the object a child of the player.
 
 ## ASO0010
 
 **Something else is on the Sync object.** Error. The build stops.
 
-The object `Sync` belongs to the player alone. Everything on one object shares one owner in VRChat. Another synced script or a VRC Object Sync there takes that ownership away, and then nobody can control the video. An Aso Graph Bridge also needs an object of its own.
+The object `Sync` belongs to the player alone. Everything on one object shares one owner in VRChat. Another synced script or a VRC Object Sync there would fight with the player over that ownership. An Aso Graph Bridge also needs an object of its own.
 
-**What to do:** Move the other component to its own object. If the player should move or be picked up, put the VRC Object Sync on the parent. Remove a second Aso Config if there is one.
+**What to do:** Move the other component to its own object. Put a VRC Object Sync on the object that moves. Remove a second Aso Config if there is one.
 
 ## ASO0011
 
 **A list has an empty line.** Error if a script that was there is missing. Otherwise a warning.
 
-A list on the tab Integrations has an empty line. The build leaves it out. If a script was deleted, the player would run without it, so the build stops.
+One of the lists **Listeners**, **Hooks** and **Link filters** on the tab Integrations has an empty line. The build leaves it out. If a script was deleted, the player would run without it, so the build stops.
 
 **What to do:** Press **Remove empty lines**, or fill the line with the right script.
 
@@ -98,29 +98,29 @@ A list on the tab Integrations has an empty line. The build leaves it out. If a 
 
 A screen in the mode Direct needs the asoyon screen material. This one has a material with another shader and will not show the video.
 
-**What to do:** Press **Use Output Texture** to keep your material. Then the material has to read the shared video texture. Or give the screen the material `asoyon Screen`.
+**What to do:** Press **Use Output Texture** to keep your material. The screen then puts the shared video texture into it. Or give the screen the material `asoyon Screen`.
 
 ## ASO0013
 
 **A setup component is left in the build.** Error. The build stops.
 
-The components you set up, such as Aso Config, are only for the editor. During the build asoyon copies their settings and removes them. One was left over, because something added it after that step.
+The components you set up, such as Aso Config, are only for the editor. During the build asoyon copies their settings and removes them. One could not be removed. The message in the Console names it.
 
-**What to do:** Look for an editor script or package that creates objects during the build, and create the asoyon objects before it. If you have no such script, please report it.
+**What to do:** Build again. If it returns, please [report it](troubleshooting.md#report-a-problem).
 
 ## ASO0014
 
 **The player is switched off.** Warning. The build goes on.
 
-The player is switched off in the saved scene. VRChat gives objects that start switched off their state late, so someone who joins may see nothing until the next change.
+The player is switched off in the saved scene. A viewer who joins may then miss what is playing.
 
-**What to do:** Press **Switch it on**. To hide a player or to stop it for one visitor, toggle its screens, speakers and controls and leave the object `Sync` on. An object that is off sends nothing to the others: when the visitor who runs the player switches it off, another visitor has to take over first.
+**What to do:** Press **Switch it on**. To hide a player, hide its screens and leave the object `Sync` on.
 
 ## ASO0015
 
 **Speed does not work on AVPro.** Warning. The build goes on.
 
-The SDK has no script for AVPro in the editor. asoyon needs a small file for it to change the speed of a video in the finished world. Without the file everything plays, at normal speed.
+To change the speed of a video on AVPro, asoyon needs a small helper file in the project. Without the file videos play, but the speed cannot be changed on AVPro.
 
 **What to do:** Press **Install**.
 
@@ -128,9 +128,9 @@ The SDK has no script for AVPro in the editor. asoyon needs a small file for it 
 
 **The build changed the scripts of the scene.** Error. The build stops.
 
-During the build the number of scripts in the scene changed in a way that asoyon did not do. The world could then behave differently for some viewers.
+While asoyon prepared the scene for the build, an Udon Behaviour was added or removed. That must not happen, so the build stops. The message is in the Console.
 
-**What to do:** Build again. If it returns, look for an editor script or package that adds or removes Udon scripts during the build. If you have none, please report it.
+**What to do:** Build again. If it returns, please [report it](troubleshooting.md#report-a-problem).
 
 ## ASO0017
 
@@ -138,7 +138,7 @@ During the build the number of scripts in the scene changed in a way that asoyon
 
 An Aso Area notices a viewer who walks into a collider on the same object that has **Is Trigger** on. This area has no collider, or only solid ones, so it would notice nobody.
 
-In a world that was built anyway, such an area keeps nobody out: the player loads the video for every viewer, as it does without areas.
+Until it has one, such an area keeps nobody out: the player loads the video for every viewer, as it does without areas.
 
 **What to do:** Press **Turn on Is Trigger**. If the object has no collider, add one that covers the room, such as a Box Collider, and turn on **Is Trigger**.
 
@@ -146,7 +146,7 @@ In a world that was built anyway, such an area keeps nobody out: the player load
 
 **A test script is in the scene.** Error. The build stops.
 
-This script is for testing asoyon itself. It is not part of a world build.
+This script is for testing asoyon itself. It does not work in a world.
 
 **What to do:** Press **Remove**.
 
@@ -164,15 +164,15 @@ A video in a playlist, or the link the player starts with, has no address.
 
 The link is longer than the player sends to others. The usual limit is 512 characters, and 256 for subtitles.
 
-**What to do:** Press the button to open it and use a shorter link. Often everything after the video id can go. If you need long links, raise **Longest link** on the tab Advanced.
+**What to do:** Press the button to open it and use a shorter link. Often everything after the video id can go. If you need long links, raise **Longest link** on the tab Advanced, up to 1,024. Subtitle links cannot be longer than 256.
 
 ## ASO0022
 
-**A link is not secure.** Error on Android and iOS if neither of the two links starts with `https://`. Otherwise a warning.
+**A link is not secure.** Error in a build for Android or iOS if neither the link nor its mobile link starts with `https://`. Otherwise a warning.
 
 The link starts with `http://`. Quest and phones refuse such links. On PC they work.
 
-**What to do:** Use a link that starts with `https://`. If the site has none, enter another one in **Link for Quest and phones**.
+**What to do:** Use a link that starts with `https://`. If the site has none, enter another one in **Mobile link** of the video, or in **Link for Quest and phones** for the link the player starts with.
 
 ## ASO0023
 
@@ -199,7 +199,7 @@ Every video of a playlist is stored in the world. With more than 5,000 the world
 
 **A live stream is set to the Unity backend.** Warning. The build goes on.
 
-Links with `rtsp://`, `rtspt://` or `rtmp://` are live streams. The Unity backend cannot play them.
+Links that start with `rtsp://`, `rtspt://`, `rtspu://`, `rtsps://`, `rtmp://` or `rtmps://` are live streams. The Unity backend cannot play them.
 
 **What to do:** Press **Set to AVPro**, or set the backend of the video to Auto.
 
@@ -209,7 +209,7 @@ Links with `rtsp://`, `rtspt://` or `rtmp://` are live streams. The Unity backen
 
 A subtitle file is missing, is larger than 512 KB, is not UTF-8 text, or has no line with a time in it.
 
-**What to do:** Drop the original `.srt` or `.vtt` file on the subtitle again. asoyon then converts it to text it can read. Check in a text editor that it has lines such as `00:00:01,000 --> 00:00:04,000`. An empty line can simply be removed.
+**What to do:** Press the button to open the video and drop the original `.srt` or `.vtt` file on the subtitle again. asoyon then converts it to text it can read. Check in a text editor that it has lines such as `00:00:01,000 --> 00:00:04,000`. Split a file that is too large, or remove its styling. An empty line can simply be removed.
 
 ## ASO0028
 
@@ -223,7 +223,7 @@ Your playlists have subtitles, but this screen has no text object to show them o
 
 **A name on the allowlist is empty or double.** Warning. The build goes on.
 
-The list of trusted names has an empty line or the same name twice. Someone may have been forgotten.
+The allowlist has an empty line or the same name twice. A name may be missing.
 
 **What to do:** Press **Clean up** and check that everyone is on the list. The names must be written exactly as VRChat shows them.
 
@@ -231,17 +231,17 @@ The list of trusted names has an empty line or the same name twice. Someone may 
 
 **Nobody can unlock in public and group instances.** Warning. The build goes on.
 
-Only the owner of the instance can lock and unlock the player. Public and group instances have no owner, so there nobody can.
+Only the owner of the instance can unlock the player. Public and group instances have no owner, so there nobody can.
 
-**What to do:** Open the tab Permissions and add your VRChat name to the allowlist, or let the instance master do it: turn on **Instance master** and set **Who can lock and unlock** to Master.
+**What to do:** Press **Open Permissions** and add your VRChat name to the allowlist, or let the instance master do it: turn on **Instance master** and set **Who can lock and unlock** to Master.
 
 ## ASO0032
 
 **A number is outside its limits.** Error. The build stops.
 
-A setting has a value that the player does not support, or the longest links together do not fit in what the player can send. A script or an old version may have written it.
+A setting has a value that the player does not support, the slowest speed is above the fastest, or the longest links together do not fit in what the player can send.
 
-**What to do:** Press **Bring within limits**, then check the tab Advanced and the speeds on the tab Playback.
+**What to do:** Press **Bring within limits**, then check the settings that the message names.
 
 ## ASO0033
 
@@ -249,7 +249,7 @@ A setting has a value that the player does not support, or the longest links tog
 
 The player starts locked, and with these settings nobody who joins can unlock it.
 
-**What to do:** Open the tab Permissions and add your VRChat name to the allowlist, or lower **Who can lock and unlock**.
+**What to do:** Press **Open Permissions** and add your VRChat name to the allowlist, or let the instance master do it: turn on **Instance master** and set **Who can lock and unlock** to Master.
 
 ## ASO0034
 
@@ -257,7 +257,7 @@ The player starts locked, and with these settings nobody who joins can unlock it
 
 The filter compares the name of a site. This line is not such a name, for example because it is a whole link, so it matches nothing.
 
-**What to do:** Press the button to use the suggested name. Write `youtube.com` for one site, or `*.youtube.com` for everything below it.
+**What to do:** Press the button to use the suggested name, or **Remove it** when there is none. Write `youtube.com` for one site, or `*.youtube.com` for that site and every name below it.
 
 ## ASO0040
 
@@ -285,7 +285,7 @@ LTCGI reads small versions of the video, the mipmaps, to blur a reflection. The 
 
 ## ASO0043
 
-**A light does not follow the video.** Error. The build stops.
+**A light does not follow the video.** Error. The build stops. A message about the Light Volumes package itself is a warning.
 
 A Light Volumes light takes its colours from the video, but the option to follow changes is off. It would keep the colours of the first moment.
 
@@ -329,7 +329,7 @@ Screens in the mode Output Texture, lights and mirrors share one texture. Its si
 
 A text of the controls is missing or unknown, or the files with the texts are damaged.
 
-**What to do:** If the message names an object, select it and choose a text that exists. Otherwise install the package again in the Creator Companion.
+**What to do:** If the message names an object, press **Select** and correct its **Key**. Otherwise install the package again in the Creator Companion.
 
 ## ASO0051
 
@@ -343,14 +343,15 @@ The controls use a font that lacks letters of a language you switched on. Viewer
 
 **Subtitles have letters the font cannot draw.** Error. The build stops.
 
-Your subtitles use letters that the font of the player does not have. asoyon brings the common letters of its languages. Rare characters are left out to keep the package small.
+The subtitle files of your playlists use letters that the font of the player does not have.
 
 **What to do:**
 
-1. Drop a font that has the letters into the project, as `.ttf` or `.otf`. Noto Sans CJK is free and has almost all Japanese, Chinese and Korean characters.
-2. Press **Make a font**, pick it and press the button.
+1. Drop a font that has the letters into the project, as `.ttf` or `.otf`. Noto Sans CJK is free and has Japanese, Chinese and Korean.
+2. Press **Make a font**, pick the font and press **Make the font**.
+3. If the window says that letters are still missing, pick a second font for them.
 
-asoyon makes a small font of only the missing letters in `Assets/AsoyonData/Fonts`. Subtitles that viewers bring themselves are not checked: a letter without a picture shows as a dot, with a short notice.
+asoyon makes a small font of only the missing letters in `Assets/AsoyonData/Fonts`. Subtitles that load from a link are not checked. Their missing letters come from the fonts of VRChat, see [ASO0055](#aso0055).
 
 ## ASO0053
 
@@ -358,7 +359,7 @@ asoyon makes a small font of only the missing letters in `Assets/AsoyonData/Font
 
 Two of the colours you picked are close to each other, so text or buttons are hard to see.
 
-**What to do:** Open the tab Appearance and move the text and the background further apart, or press one of the presets, such as **Grayish black**.
+**What to do:** Press **Open Appearance** and change the colours as the message says, or press one of the presets, such as **Grayish black**.
 
 ## ASO0054
 
@@ -372,7 +373,7 @@ TextMesh Pro takes letters that a font lacks from another font. With **Match Mat
 
 **The fonts of VRChat are not used.** Warning. The build goes on.
 
-VRChat has fonts for almost every script and uses them for letters that your fonts lack. It does so only while the list **Fallback Font Assets** in the TextMesh Pro settings is empty. Subtitles that visitors add by link can otherwise miss letters, for example in Japanese, Chinese or Korean.
+VRChat has fonts of its own and uses them for letters that your fonts lack. It does so only while the list **Fallback Font Assets** in the TextMesh Pro settings is empty. Subtitles that visitors add can otherwise miss letters.
 
 **What to do:** Press **Empty the list**. It is a setting of the whole project, under **Edit > Project Settings > TextMesh Pro > Settings**. If other texts of your world need those fonts, add them as fallbacks to the font of those texts instead.
 
@@ -380,7 +381,7 @@ VRChat has fonts for almost every script and uses them for letters that your fon
 
 **This VRChat SDK was not tested.** Error with an SDK before 3.10.7, warning from 3.11.
 
-asoyon was made for the VRChat Worlds SDK 3.10.7 and later versions of 3.10. Older ones lack functions it needs. Newer ones were not tested.
+asoyon needs the VRChat Worlds SDK 3.10.7 or a later version of 3.10. It was not tested with 3.11 and later.
 
 **What to do:** Open the project in the Creator Companion and update the Worlds SDK or asoyon. If you use a newer SDK, test your world before you publish it.
 

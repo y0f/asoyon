@@ -1,0 +1,53 @@
+name: Report a problem
+description: A video that does not play, viewers out of step, a wrong message of the scene check or anything else that is broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Read [Troubleshooting](https://github.com/y0f/asoyon/blob/main/docs/troubleshooting.md) first. It covers the common causes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you saw. Name the link if you can share it.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of asoyon, of the VRChat SDK and of VRChat itself.
+      placeholder: asoyon 0.1.0, SDK 3.10.7, VRChat 2026.4.2
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - Unity editor
+        - PC, desktop
+        - PC, VR
+        - Quest
+        - Android phone or tablet
+        - iPhone or iPad
+    validations:
+      required: true
+  - type: input
+    id: instance
+    attributes:
+      label: Kind of instance
+      placeholder: Public, Group Public, Friends, Invite, a local test
+  - type: input
+    id: code
+    attributes:
+      label: Code of the scene check
+      description: If **Tools > asoyon > Validate Scene** shows a message, its code.
+      placeholder: ASO0015
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines with `[asoyon]` from the VRChat log or the Unity Console. They name the site of each link, and in the Unity Console the whole link. Remove what you do not want to share.
+      render: text

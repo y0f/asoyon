@@ -3,7 +3,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests
 {
-    // FinishWrites, Flush and EV_POST_SERIALIZE.
     public class AsoAuthorityFlushTests
     {
         private const int Me = C2Bag.Me;
@@ -184,7 +183,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, Sent(bag, AsoK.CMD_SERIALIZE_QUEUE));
             Assert.AreNotEqual(announced, bi[AsoK.I_REV], "the object counts as changed again");
 
-            // The owner could leave now: nobody holds the new queue with the old core.
+            // If the owner left here, nobody would hold the new queue with the old core.
             C2Bag.Pass(bag, 0.9);
             Flush(bag);
             Assert.AreEqual(0, Sent(bag, AsoK.CMD_SERIALIZE_CORE));
@@ -292,7 +291,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.SYNC_CORE, bi[AsoK.I_SYNC_MASK], "kept until it is allowed");
             Assert.AreEqual(1, Sent(bag, AsoK.CMD_TIMER));
 
-            // A real change is never held back by the repair spacing.
             AsoAuthority.Touch(bag);
             Flush(bag);
             Assert.AreEqual(1, Sent(bag, AsoK.CMD_SERIALIZE_CORE));

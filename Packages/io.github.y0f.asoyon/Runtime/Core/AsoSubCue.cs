@@ -3,7 +3,7 @@ namespace Asoyon.Core
 {
     public static class AsoSubCue
     {
-        // An active cue is found behind at most this many later starts, which bounds the cost of a lookup.
+        // Limits the cost of a lookup: an active cue is found behind at most this many later starts.
         public const int LOOKBACK = 8;
 
         // aso-lint: hot
@@ -32,6 +32,17 @@ namespace Asoyon.Core
                 if (endsMs[i] > tMs) first = i;
             }
             return first;
+        }
+
+        // The next active cue after the first one, or -1.
+        public static int FindSecond(int[] startsMs, int[] endsMs, int count, int tMs, int first)
+        {
+            if (first < 0) return -1;
+            for (int i = first + 1; i < count && startsMs[i] <= tMs; i++)
+            {
+                if (endsMs[i] > tMs) return i;
+            }
+            return -1;
         }
 
         private static bool IsLastStarted(int[] startsMs, int count, int index, int tMs)

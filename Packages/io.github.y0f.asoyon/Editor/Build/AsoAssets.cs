@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // The assets of the package that a player uses when its settings name no other.
+    // Defaults for a player whose settings name no other asset.
     public static class AsoAssets
     {
         public const string Pkg = "Packages/io.github.y0f.asoyon";

@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // A baked AsoOutput on copies, so no packaged asset is written by a test.
+    // A baked AsoOutput on copies, so that no test writes a packaged asset.
     public sealed class AsoOutputRig : IDisposable
     {
         public readonly AsoOutput Output;

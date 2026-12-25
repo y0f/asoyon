@@ -13,7 +13,7 @@ namespace Asoyon.Tests
         public AsoKernelMismatch(string message) : base(message) { }
     }
 
-    // The Udon-compiled kernel of AsoKernelHost on a virtual machine of its own, without a scene: one per thread runs beside the others.
+    // The Udon-compiled kernel of AsoKernelHost on its own virtual machine without a scene, so each thread can run one.
     public sealed class AsoUdonKernel
     {
         private static readonly object[] None = { null };
@@ -59,7 +59,7 @@ namespace Asoyon.Tests
         }
     }
 
-    // Runs every call on the C# kernel and on the Udon kernel, each with a bag of its own, and compares everything they leave behind.
+    // Runs every call on the C# kernel and the Udon kernel, each with its own bag, and compares the bags and results.
     public sealed class AsoTwinKernel : ISimKernel
     {
         private readonly AsoUdonKernel udon;
@@ -193,7 +193,7 @@ namespace Asoyon.Tests
             Compare(bag);
         }
 
-        // After a call both bags are equal, so what differs before the next one was written by the simulated shell: the network, the config.
+        // Both bags are equal after a call, so any difference before the next one was written by the simulated shell and is copied.
         private void Follow(object[] bag)
         {
             for (int slot = 0; slot < bag.Length; slot++)

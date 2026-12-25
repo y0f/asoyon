@@ -4,7 +4,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Advance, LeaveCurrent and PickNext.
     public class AsoAuthorityAdvanceTests
     {
         private const int Me = C2Bag.Me;
@@ -181,7 +180,7 @@ namespace Asoyon.Tests
             int[] bi = C2Bag.I(bag);
             int waiting = Enqueue(bag, 1);
             int owed = Enqueue(bag, 2);
-            // After a takeover: the queue says `owed` was started, this core never played it.
+            // After a takeover: the queue marks `owed` as started, but this core never played it.
             bi[AsoK.I_QPLAYING_ID] = owed;
             bi[AsoK.I_ENTRY_ID] = 0;
 
@@ -290,6 +289,77 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.RES_OK, Next(bag));
             Assert.AreEqual(0, bi[AsoK.I_TRACK_INDEX]);
             Assert.AreEqual(AsoK.PHASE_LOADING, Phase(bag));
+        }
+
+        private static void RepeatAll(object[] bag)
+        {
+            C2Bag.I(bag)[AsoK.I_FLAGS] |= AsoK.REPEAT_ALL << AsoK.F_REPEAT_SHIFT;
+        }
+
+        [Test]
+        public void Advance_RepeatAllStartsASingleVideoAgain()
+        {
+            object[] bag = Instance();
+            RepeatAll(bag);
+            string url = C2Bag.MainUrl(bag);
+            Assert.AreEqual(AsoK.RES_OK, Next(bag));
+            Assert.AreEqual(AsoK.PHASE_LOADING, Phase(bag));
+            Assert.AreNotEqual(Media, MediaId(bag));
+            Assert.AreEqual(url, C2Bag.MainUrl(bag));
+            Assert.AreEqual(0, C2Bag.HistoryIds(bag).Length, "one video that goes round does not fill the history");
+        }
+
+        [Test]
+        public void Advance_RepeatAllPlaysTheQueueRound()
+        {
+            object[] bag = Instance();
+            int[] bi = C2Bag.I(bag);
+            C2Bag.Cfg(bag)[AsoK.CI_QUEUE_PER_PLAYER] = 2;
+            int first = Enqueue(bag, 1);
+            int second = Enqueue(bag, 2);
+            Next(bag);
+            RepeatAll(bag);
+
+            Next(bag);
+            int[] ids = C2Bag.QueueIds(bag);
+            Assert.AreEqual(second, bi[AsoK.I_ENTRY_ID]);
+            Assert.AreEqual(2, ids.Length);
+            Assert.AreEqual(second, ids[0]);
+            Assert.AreNotEqual(first, ids[1], "an id in the history is not used again");
+
+            Next(bag);
+            Assert.AreEqual(ids[1], bi[AsoK.I_ENTRY_ID]);
+            Assert.AreEqual(Video + "?q1", C2Bag.MainUrl(bag));
+            Assert.AreEqual(A, bi[AsoK.I_ADDED_BY]);
+            Assert.AreEqual(2, C2Bag.QueueIds(bag).Length);
+        }
+
+        [Test]
+        public void Advance_RepeatAllPlaysTheOnlyQueueEntryAgain()
+        {
+            object[] bag = Instance();
+            Enqueue(bag, 1);
+            Next(bag);
+            RepeatAll(bag);
+            Next(bag);
+            Assert.AreEqual(AsoK.PHASE_LOADING, Phase(bag));
+            Assert.AreEqual(Video + "?q1", C2Bag.MainUrl(bag));
+            Assert.AreEqual(1, C2Bag.QueueIds(bag).Length);
+            Assert.AreEqual(C2Bag.QueueIds(bag)[0], C2Bag.I(bag)[AsoK.I_QPLAYING_ID]);
+        }
+
+        [TestCase(AsoK.REASON_SKIP)]
+        [TestCase(AsoK.REASON_FAIL)]
+        public void Advance_RepeatAllDoesNotKeepWhatWasSkippedOrFailed(int reason)
+        {
+            object[] bag = Instance();
+            RepeatAll(bag);
+            Enqueue(bag, 1);
+            AsoAuthority.Advance(bag, MediaId(bag), reason, 1);
+            Assert.AreEqual(Video + "?q1", C2Bag.MainUrl(bag));
+            AsoAuthority.Advance(bag, MediaId(bag), reason, 1);
+            Assert.AreEqual(0, C2Bag.QueueIds(bag).Length);
+            Assert.AreEqual(reason == AsoK.REASON_FAIL ? AsoK.PHASE_FAILED : AsoK.PHASE_ENDED, Phase(bag));
         }
 
         [TestCase(2)]

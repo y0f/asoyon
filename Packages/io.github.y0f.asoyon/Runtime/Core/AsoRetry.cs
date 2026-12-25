@@ -7,6 +7,7 @@ namespace Asoyon.Core
         public const int LIVE_ATTEMPTS = 10;
         public const int RATE_LIMITED_FREE = 6;
         public const int STALL_MAX = 2;
+        public const int STALL_STEP_MAX = 5;
         public const int DEAD_CAP = 8;
         public const double DEAD_SECONDS = 600.0;
         public const double BACKOFF_BASE = 5.25;
@@ -22,7 +23,7 @@ namespace Asoyon.Core
             return AsoK.FAIL_UNKNOWN;
         }
 
-        // The backoff step n is the attempt the delay follows: a plan that costs an attempt continues at attempt n + 1.
+        // Backoff step n is the wait after attempt n; a plan that costs an attempt continues at attempt n + 1.
         public static int Next(int failClass, int attempt, int stallCount, int rateLimitedRun, bool liveOrMaybeLive, bool hasAlt, bool otherBackendCanPlay)
         {
             int a = attempt < 1 ? 1 : attempt;
@@ -41,8 +42,12 @@ namespace Asoyon.Core
             }
             if (failClass == AsoK.FAIL_STALL)
             {
-                if (stallCount >= STALL_MAX) return Stop(failClass);
-                return Retry(failClass, a, 0, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
+                int plan = Retry(failClass, a, 0, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
+                if (stallCount < STALL_MAX) return plan;
+                // The media itself plays, so the plan has no end and the load stays the same: only the waits grow.
+                int step = stallCount - STALL_MAX + 1;
+                if (step > STALL_STEP_MAX) step = STALL_STEP_MAX;
+                return GivenUp(plan | (step << AsoK.PLAN_BACKOFF_SHIFT), stallCount == STALL_MAX);
             }
             if (failClass == AsoK.FAIL_BLOCKED)
             {
@@ -57,8 +62,17 @@ namespace Asoyon.Core
                 return Stop(failClass);
             }
 
-            if (a >= max) return Stop(liveOrMaybeLive ? AsoK.FAIL_STREAM_OFFLINE : failClass);
-            return Retry(failClass, a + 1, a, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
+            if (a < max) return Retry(failClass, a + 1, a, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
+            if (!liveOrMaybeLive) return Stop(failClass);
+            // A stream can come back at any time. The attempt alternates past the limit, so the alternate keeps its turn.
+            int next = a == max + 1 ? max + 2 : max + 1;
+            return GivenUp(Retry(AsoK.FAIL_STREAM_OFFLINE, next, next - 1, true, hasAlt, false), a == max);
+        }
+
+        // The client goes on by itself, but the instance need not wait for it.
+        private static int GivenUp(int plan, bool first)
+        {
+            return plan | AsoK.PLAN_REPORT_FAILED | (first ? AsoK.PLAN_RAISE_ERROR : 0);
         }
 
         public static double Delay(int plan, double random01)
@@ -66,12 +80,9 @@ namespace Asoyon.Core
             if ((plan & AsoK.PLAN_RETRY) == 0) return 0.0;
             int n = (plan >> AsoK.PLAN_BACKOFF_SHIFT) & 0xFF;
             if (n < 1) return 0.0;
-            double seconds = BACKOFF_BASE;
-            for (int i = 1; i < n && seconds < BACKOFF_MAX; i++) seconds *= 2.0;
-            if (seconds > BACKOFF_MAX) seconds = BACKOFF_MAX;
             if (!AsoNum.IsFinite(random01) || random01 < 0.0) random01 = 0.0;
             if (random01 > 1.0) random01 = 1.0;
-            return seconds * (1.0 + BACKOFF_JITTER * random01);
+            return Backoff(n) * (1.0 + BACKOFF_JITTER * random01);
         }
 
         public static bool IsPermanent(int failClass)
@@ -82,11 +93,29 @@ namespace Asoyon.Core
 
         public static double PlanSeconds(double loadTimeout, double slotInterval)
         {
-            return VOD_ATTEMPTS * (loadTimeout + slotInterval)
-                + (1.0 + BACKOFF_JITTER) * (BACKOFF_BASE + 2.0 * BACKOFF_BASE + 4.0 * BACKOFF_BASE);
+            return PlanSeconds(VOD_ATTEMPTS, loadTimeout, slotInterval);
         }
 
-        // I_DEAD_NEXT counts every stop, so a zeroed bag holds no entry; a forgotten entry has the time NO_TIME.
+        public static double LivePlanSeconds(double loadTimeout, double slotInterval)
+        {
+            return PlanSeconds(LIVE_ATTEMPTS, loadTimeout, slotInterval);
+        }
+
+        private static double PlanSeconds(int attempts, double loadTimeout, double slotInterval)
+        {
+            double waits = 0.0;
+            for (int n = 1; n < attempts; n++) waits += Backoff(n);
+            return attempts * (loadTimeout + slotInterval) + (1.0 + BACKOFF_JITTER) * waits;
+        }
+
+        private static double Backoff(int step)
+        {
+            double seconds = BACKOFF_BASE;
+            for (int i = 1; i < step && seconds < BACKOFF_MAX; i++) seconds *= 2.0;
+            return seconds > BACKOFF_MAX ? BACKOFF_MAX : seconds;
+        }
+
+        // I_DEAD_NEXT returns to DEAD_CAP and never to 0, so 0 means empty. A forgotten entry has the time NO_TIME.
         public static void RememberDead(object[] bag, int urlHash)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -131,6 +160,11 @@ namespace Asoyon.Core
             {
                 if (hashes[i] == urlHash) times[i] = AsoK.NO_TIME;
             }
+        }
+
+        public static void ForgetAllDead(object[] bag)
+        {
+            ((int[])bag[AsoK.BAG_I])[AsoK.I_DEAD_NEXT] = 0;
         }
 
         private static int Used(int next)

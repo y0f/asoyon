@@ -7,8 +7,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // The behaviours a creator does not set up. AsoUI is in the list and AsoListener is not: a creator's own listeners
-    // keep Unity's inspector.
+    // Inspector for behaviours a creator does not set up. AsoListener is left out so that a creator's own listeners keep Unity's inspector.
     public abstract class AsoInternalEditor : UnityEditor.Editor
     {
         private static readonly Dictionary<Type, string> Purpose = new Dictionary<Type, string>
@@ -50,7 +49,7 @@ namespace Asoyon.Editor
         {
             UdonSharpBehaviour behaviour = (UdonSharpBehaviour)target;
             AsoConfig config = behaviour.GetComponentInParent<AsoConfig>(true);
-            AsoGui.Title(ObjectNames.NicifyVariableName(behaviour.GetType().Name.Substring(4)), Purpose[behaviour.GetType()]);
+            AsoGui.Title(TitleOf(behaviour.GetType()), Purpose[behaviour.GetType()]);
 
             if (behaviour is AsoUI) Panel(config);
             if (behaviour is AsoShortcuts) Shortcuts();
@@ -65,7 +64,12 @@ namespace Asoyon.Editor
             if (config != null && !Application.isPlaying) Baked(behaviour);
         }
 
-        // A panel outside the player needs to know which one it controls.
+        public static string TitleOf(Type type)
+        {
+            return ObjectNames.NicifyVariableName(type.Name.Substring("Aso".Length)).Replace("AV Pro", "AVPro");
+        }
+
+        // A panel outside the player needs a reference to the player it controls.
         private void Panel(AsoConfig config)
         {
             if (config != null) return;

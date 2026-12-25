@@ -53,7 +53,7 @@ namespace Asoyon.Tests
             IParameterSymbol provider = method.Parameters.FirstOrDefault(p => AsoLintSyntax.Is(p.Type, "System.IFormatProvider"));
             if (provider != null)
             {
-                // A null provider is the current culture.
+                // A null provider means the current culture.
                 return IsInvariant(model, Bound(arguments, provider)) ? null : name + " with a provider other than CultureInfo.InvariantCulture";
             }
 

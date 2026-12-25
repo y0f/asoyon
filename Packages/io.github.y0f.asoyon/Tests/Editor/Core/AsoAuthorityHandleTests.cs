@@ -5,7 +5,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Request handling on the authority: dedupe, window, cold requests, throttle, guards, and what Apply does per kind.
     public class AsoAuthorityHandleTests
     {
         private const int Me = C2Bag.Me;
@@ -127,7 +126,7 @@ namespace Asoyon.Tests
             int disc = DiscSeq(bag);
             C2Bag.ClearCommands(bag);
 
-            // Request 1 shared its slot with request 9, which overwrote it.
+            // Request 9 overwrote the slot that request 1 shared with it.
             Seek(bag, A, 1, 10.0);
             Assert.AreEqual(new[] { A, 1, AsoK.RES_STALE }, C2Bag.Single(bag, AsoK.CMD_SEND_ACK));
             Assert.AreEqual(90.0, AnchorMedia(bag));
@@ -147,7 +146,6 @@ namespace Asoyon.Tests
             for (int reqId = 3; reqId <= 9; reqId++) Seek(bag, A, reqId, 10.0 * reqId);
             int before = DiscSeq(bag);
 
-            // Inside the window and not in its slot: new, although newer ids arrived first.
             Seek(bag, A, 2, 20.0);
             Assert.AreEqual(20.0, AnchorMedia(bag));
             Assert.AreNotEqual(before, DiscSeq(bag));
@@ -180,7 +178,7 @@ namespace Asoyon.Tests
         public void AColdSeekIsAppliedOnlyAgainstTheStateItWasIssuedFor()
         {
             object[] bag = Instance();
-            // The authority has stored nothing for this caller: the request was issued before it first heard from them.
+            // The caller's first request is cold: this authority has no stored request to compare it with.
             Seek(bag, A, 40, 100.0, Disc - 1);
             Assert.AreEqual(new[] { A, 40, AsoK.RES_STALE }, C2Bag.Single(bag, AsoK.CMD_SEND_ACK));
             Assert.AreEqual(0.0, AnchorMedia(bag));
@@ -214,7 +212,7 @@ namespace Asoyon.Tests
             int disc = DiscSeq(bag);
             C2Bag.ClearCommands(bag);
 
-            // Issued before this authority first heard from the caller, against a discSeq that is gone.
+            // Below the first stored id, and issued against an old discSeq.
             Seek(bag, A, 12, 50.0, Disc);
             Assert.AreEqual(new[] { A, 12, AsoK.RES_STALE }, C2Bag.Single(bag, AsoK.CMD_SEND_ACK));
             Assert.AreEqual(disc, DiscSeq(bag));
@@ -222,7 +220,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(20, C2Bag.Rs(bag, A, AsoK.RS_REQ_LOW));
             Assert.AreEqual(28, C2Bag.Rs(bag, A, AsoK.RS_REQ_HIGH));
 
-            // Too old to be remembered, so it is refused against the current state too.
+            // Outside the dedupe window, so it is refused even against the current discSeq.
             Seek(bag, A, 13, 50.0, disc);
             Assert.AreEqual(110.0, AnchorMedia(bag));
         }
@@ -244,7 +242,7 @@ namespace Asoyon.Tests
         public void ASeekResentToANewAuthorityIsNotAppliedTwice()
         {
             object[] bag = Instance();
-            // The previous authority applied the first copy; this one received that state (a new discSeq) and has an empty table.
+            // The previous authority applied the first copy; this one has that state but an empty dedupe table.
             C2Bag.I(bag)[AsoK.I_DISC_SEQ] = Disc + 1;
             C2Bag.D(bag)[AsoK.D_ANCHOR_MEDIA] = 100.0;
             Seek(bag, A, 7, 100.0, Disc);
@@ -351,7 +349,7 @@ namespace Asoyon.Tests
             object[] bag = Instance();
             int[] bi = C2Bag.I(bag);
             bi[AsoK.I_CONFIRMED] = 0;
-            // The owner asked for a speed change while it was not yet confirmed: the request waits in the pending table.
+            // The owner asked for a speed change before it was confirmed, so the request waits in the pending table.
             AsoRequests.OnLocalRequest(bag, C2Bag.Ints(AsoK.REQ_SET_SPEED, 1, Media), C2Bag.Doubles(1.5), C2Bag.Objects());
             Assert.AreEqual(1, bi[AsoK.I_PENDING_COUNT]);
             Assert.AreEqual(1.0, C2Bag.D(bag)[AsoK.D_SPEED]);
@@ -893,7 +891,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(2, ((string[])bag[AsoK.BAG_SUB_LANG]).Length);
             Assert.AreEqual(2, ((int[])bag[AsoK.BAG_SUB_BY]).Length);
 
-            // The tracks moved up: the resend names index 0 again, which now holds another URL.
+            // The tracks moved up, so index 0 of the resend holds another URL.
             Assert.AreEqual(AsoK.RES_STALE, Apply(bag, AsoK.REQ_REMOVE_SUBTITLE, remove));
             Assert.AreEqual(2, ((VRCUrl[])bag[AsoK.BAG_SUB_URL]).Length);
             Assert.AreEqual(AsoK.RES_STALE, Apply(bag, AsoK.REQ_REMOVE_SUBTITLE, C2Bag.Ints(Media, 3, 0)), "an empty index");
@@ -911,6 +909,23 @@ namespace Asoyon.Tests
             Assert.IsTrue(Touched(bag));
             Assert.AreEqual(AsoK.RES_OK, Apply(bag, AsoK.REQ_SET_TITLE, C2Bag.Ints(Media), null, C2Bag.Objects(null, null)));
             Assert.AreEqual("", ((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE]);
+        }
+
+        // Whoever picks a link wants it tried, also by a client that saw it fail a moment ago.
+        [TestCase(AsoK.REQ_PLAY_URL, true)]
+        [TestCase(AsoK.REQ_ENQUEUE, false)]
+        public void Apply_AStartByAPersonRenewsTheReloadStamp(int kind, bool whilePlaying)
+        {
+            object[] bag = Instance();
+            object[] urls = C2Bag.Objects(C2Bag.Url("https://example.com/again.mp4"), C2Bag.Url(""), "");
+            Assert.AreEqual(AsoK.RES_OK, Apply(bag, kind, C2Bag.Ints(kind == AsoK.REQ_ENQUEUE ? C2Bag.UserEntryId(A, 1) : Media), C2Bag.Doubles(-1.0), urls));
+            Assert.AreEqual(whilePlaying, C2Bag.I(bag)[AsoK.I_RELOAD_SEQ] != 0, "an entry that waits starts nothing");
+            if (whilePlaying) return;
+
+            bag = Instance();
+            C2Bag.I(bag)[AsoK.I_PHASE] = AsoK.PHASE_ENDED;
+            Assert.AreEqual(AsoK.RES_OK, Apply(bag, kind, C2Bag.Ints(C2Bag.UserEntryId(A, 1)), C2Bag.Doubles(-1.0), urls));
+            Assert.AreNotEqual(0, C2Bag.I(bag)[AsoK.I_RELOAD_SEQ], "an entry that starts at once");
         }
 
         [Test]

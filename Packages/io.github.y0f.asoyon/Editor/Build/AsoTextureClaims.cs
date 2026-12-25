@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Two players that draw into one render texture show each other's video. ASO0006 reports it at build time; until it is fixed,
-    // the later player gets copies that live in the processed scene only.
+    // Two players that draw into one render texture show the same video. ASO0006 reports it at build time;
+    // here the later player gets copies that exist only in the processed scene.
     public sealed class AsoTextureClaims
     {
         private readonly HashSet<Object> taken = new HashSet<Object>();

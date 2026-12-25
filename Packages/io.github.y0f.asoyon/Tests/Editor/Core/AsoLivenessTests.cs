@@ -15,8 +15,7 @@ namespace Asoyon.Tests
             return took;
         }
 
-        // Runs ticks until this client asks for the ownership and returns how long that took, or -1.
-        // A hollow owner repeats its beat every BEAT_INTERVAL.
+        // Seconds until this client asks for the ownership, or -1. A hollow owner repeats its beat every BEAT_INTERVAL.
         private static double TimeToTake(AsoRoleRig rig, double limit, int hollowOwner = 0)
         {
             double start = rig.now;
@@ -34,8 +33,6 @@ namespace Asoyon.Tests
             return -1.0;
         }
 
-        // ---- transfer rule
-
         [TestCase(5, 5, AsoK.TRANSFER_OPEN, false, true)]
         [TestCase(5, 5, AsoK.TRANSFER_OPEN, true, true)]
         [TestCase(5, 7, AsoK.TRANSFER_OPEN, false, false)]
@@ -52,14 +49,12 @@ namespace Asoyon.Tests
             Assert.AreEqual(allowed, AsoLiveness.AllowTransfer(requester, requested, mode, ownerGone));
         }
 
-        // ---- wake
-
         [Test]
         public void AViewerThatWokeTakesNoOwnershipBeforeTheWakeHoldHasPassed()
         {
             AsoRoleRig rig = AsoRoleRig.Viewer(Me, Owner, Owner, Me, 7);
             rig.Run(2.0);
-            // It slept for a minute. The owner left meanwhile, and the ownership view still names it.
+            // The owner left while this client slept, and the ownership view still names it.
             rig.Players(Me, 7);
             rig.Step(60.0);
             Assert.AreEqual(rig.now, rig.bd[AsoK.D_WOKE_AT]);
@@ -96,8 +91,6 @@ namespace Asoyon.Tests
             Assert.Less(rig.now - woke, rig.cd[AsoK.CD_WAKE_HOLD] + rig.cd[AsoK.CD_CLAIM_CONFIRM] + 1.0);
             Assert.IsFalse(rig.Confirmed, "it is unconfirmed like an owner that woke");
         }
-
-        // ---- ranking
 
         [TestCase(new[] { 2, 0, 5, 0 }, 0)]
         [TestCase(new[] { 2, 0, 3, 0, 5, 0 }, 1)]
@@ -158,8 +151,6 @@ namespace Asoyon.Tests
             rig.Step();
             Assert.AreEqual(2, AsoLiveness.Rank(rig.bag));
         }
-
-        // ---- dead owner
 
         [Test]
         public void OwnerDead_AnOwnerThatWasHeardFromIsAlive()
@@ -240,8 +231,6 @@ namespace Asoyon.Tests
             rig.Step(0.01);
             Assert.IsFalse(AsoLiveness.OwnerDead(rig.bag), "one hollow beat does not speak for ever");
         }
-
-        // ---- takeover
 
         [TestCase(new[] { 2, 0, 5, 0, 7, 0 }, 0.0)]
         [TestCase(new[] { 2, 0, 3, 0, 5, 0 }, 3.0)]
@@ -475,8 +464,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.NO_TIME, rig.bd[AsoK.D_TOOK_AT]);
             Assert.AreEqual(AsoK.NO_TIME, rig.bd[AsoK.D_TAKEOVER_AT]);
         }
-
-        // ---- scenarios
 
         [Test]
         public void OwnerLeft_TheHoldLetsVRChatNameTheNextOwner()

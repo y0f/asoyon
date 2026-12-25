@@ -5,7 +5,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // One client driven through Post and Step, the way the pump drives it.
     internal sealed class KernelRig
     {
         public const int Me = 2;
@@ -91,7 +90,7 @@ namespace Asoyon.Tests
             Step();
         }
 
-        // The commands of the last step with this code, as (i0, i1, i2).
+        // Each command as (i0, i1, i2).
         public List<int[]> Last(int code)
         {
             List<int[]> found = new List<int[]>();
@@ -112,7 +111,6 @@ namespace Asoyon.Tests
             return total;
         }
 
-        // Alone in the instance: boots it after SETTLE_FALLBACK and acts as its confirmed authority.
         public static KernelRig Solo()
         {
             KernelRig rig = new KernelRig();
@@ -125,7 +123,6 @@ namespace Asoyon.Tests
             return rig;
         }
 
-        // Authority of an instance with one other player.
         public static KernelRig Pair()
         {
             KernelRig rig = Solo();
@@ -140,8 +137,6 @@ namespace Asoyon.Tests
     {
         private const int Me = KernelRig.Me;
         private const int Other = KernelRig.Other;
-
-        // ---- Init ----
 
         [Test]
         public void Init_AllocatesEveryArrayOfTheBagLayout()
@@ -262,8 +257,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, rig.I[AsoK.I_FLAGS]);
         }
 
-        // ---- Step: what every step does ----
-
         [Test]
         public void Step_StoresTheClocksTheOwnerAndTheSample()
         {
@@ -376,15 +369,13 @@ namespace Asoyon.Tests
             Assert.IsFalse(rig.Post(-4));
             Assert.AreEqual(0, AsoKernel.Pending(rig.Bag));
             Assert.IsTrue(rig.Post(AsoK.EV_USER, AsoK.USER_RESYNC));
-            // An empty record that came in some other way is discarded and does not block what waits behind it.
+            // An empty record is discarded and does not block the records behind it.
             ((int[])rig.Bag[AsoK.BAG_INBOX_I])[rig.I[AsoK.I_INBOX_HEAD] * AsoK.INBOX_STRIDE] = 0;
             Assert.IsTrue(rig.Post(AsoK.EV_USER, AsoK.USER_RESYNC));
             rig.Step();
             rig.Step();
             Assert.AreEqual(0, AsoKernel.Pending(rig.Bag));
         }
-
-        // ---- Emit ----
 
         [Test]
         public void Emit_AppendsTheCommandAtTheCommandCount()
@@ -452,8 +443,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.CMD_RAISE, rig.CmdI[4]);
         }
 
-        // ---- timers ----
-
         [Test]
         public void ArmTimer_SetsTheDueTimeAndEmitsTheCommand()
         {
@@ -497,7 +486,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, rig.I[AsoK.I_SPILL_COUNT], "only the valid timer asked for an event");
         }
 
-        // T_REPORT is the probe: its handler sends the report, which a viewer does with one command.
+        // T_REPORT is the probe because a viewer handles it with exactly one command.
         private static KernelRig ViewerWithReportTimer(double delay)
         {
             KernelRig rig = new KernelRig();
@@ -528,7 +517,7 @@ namespace Asoyon.Tests
         [TestCase(0.3)]
         public void TimerEvent_ThatArrivesTooEarlyIsAskedForAgainOnce(double early)
         {
-            // Udon counts the delay in frame time: a timer armed late in a long frame comes early by what had passed of that frame.
+            // Udon counts the delay in frame time, so a timer armed late in a long frame fires early.
             KernelRig rig = ViewerWithReportTimer(1.0);
             rig.Send(AsoK.EV_TIMER, AsoK.T_REPORT, 0, 0, 0, 0, 0.0, 1.0 - early);
             CollectionAssert.AreEqual(new[] { AsoK.CMD_TIMER, AsoK.T_REPORT, 0, 0 }, new List<int>(rig.CmdI).GetRange(0, 4));
@@ -541,7 +530,7 @@ namespace Asoyon.Tests
         [Test]
         public void TimerEvent_ThatComesEarlyAgainIsAskedForWheneverHalfOfTheWaitIsLeft()
         {
-            // The event of an earlier due time asks first, and the one that was asked for then comes early as well.
+            // The event of an earlier due time arrives first and asks for another, which then fires early too.
             KernelRig rig = ViewerWithReportTimer(1.0);
             Assert.AreEqual(1, rig.Send(AsoK.EV_TIMER, AsoK.T_REPORT, 0, 0, 0, 0, 0.0, 0.1));
             Assert.AreEqual(0, rig.Send(AsoK.EV_TIMER, AsoK.T_REPORT, 0, 0, 0, 0, 0.0, 0.1));
@@ -608,8 +597,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, rig.I[AsoK.I_TIMER_ARMED + AsoK.T_TICK]);
         }
 
-        // ---- tick ----
-
         [Test]
         public void Init_StartsTheTickChain()
         {
@@ -635,7 +622,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(0.0, rig.CmdD[0], "at once: when the late event comes after all, the shell drops the second of the two");
             rig.Send(AsoK.EV_ACK, Other, 0, 0, 0, 0, 0.0, 0.5);
             Assert.AreEqual(2, rig.Total(AsoK.CMD_TIMER, AsoK.T_TICK));
-            // Steps so far apart that each of them reads as a freeze ask for it too.
+            // A step that reads as a freeze re-arms the tick too.
             rig.Send(AsoK.EV_ACK, Other, 0, 0, 0, 0, 0.0, rig.Cfg[AsoK.CD_LOCAL_GAP] + 1.0);
             Assert.AreEqual(3, rig.Total(AsoK.CMD_TIMER, AsoK.T_TICK));
             rig.Tick(rig.Cfg[AsoK.CD_LOCAL_GAP] + 1.0);
@@ -748,7 +735,7 @@ namespace Asoyon.Tests
             rig.Tick(0.5);
             Assert.AreEqual(AsoK.R_CLAIM, rig.I[AsoK.I_ROLE]);
             int rev = rig.I[AsoK.I_REV];
-            // The claim is over in this step, and its event is the heartbeat of a foreign epoch.
+            // The claim ends in the step that delivers the heartbeat of a foreign epoch.
             rig.Send(AsoK.EV_NET_BEAT, Other, (Other << 20) | 90, (Other << 20) | 90, (Other << 20) | 90, (Other << 20) | 90, 0.0, 1.2);
             Assert.AreEqual(AsoK.R_CLAIM, rig.I[AsoK.I_ROLE]);
             Assert.AreNotEqual(rev, rig.I[AsoK.I_REV], "it was the authority for a moment");
@@ -810,8 +797,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, rig.Total(AsoK.CMD_SERIALIZE_QUEUE));
             Assert.AreEqual(1, rig.Total(AsoK.CMD_SERIALIZE_HISTORY));
         }
-
-        // ---- dispatch ----
 
         [Test]
         public void Dispatch_Roster()
@@ -1085,8 +1070,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.RES_OK, AsoKernel.Precheck(rig.Bag, AsoK.REQ_SET_REPEAT, rig.ArgI, rig.ArgD, rig.ArgO, Me, 0));
             CollectionAssert.AreEqual(before, rig.I);
         }
-
-        // ---- 5.13 late join, 5.14 local state machine, through the kernel ----
 
         private static void ReceivePlaying(KernelRig rig, int mediaId, double startedAgo, bool paused)
         {

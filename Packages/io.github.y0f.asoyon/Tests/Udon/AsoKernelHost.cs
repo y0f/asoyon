@@ -3,7 +3,7 @@ using UdonSharp;
 
 namespace Asoyon.Tests
 {
-    // The Udon-compiled kernel behind variables: the caller sets the arguments, runs _Run and reads the result and the arrays it passed.
+    // The Udon-compiled kernel behind variables: set the arguments, send _Run, then read the result and the passed arrays.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoKernelHost : UdonSharpBehaviour
     {

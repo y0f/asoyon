@@ -44,14 +44,14 @@ namespace Asoyon.Editor
             stale = false;
             next = EditorApplication.timeSinceStartup + Pause;
             findings.Clear();
-            // In play mode the scene is a baked copy without the components the rules read.
+            // In play mode the scene is a baked copy without the authoring components.
             if (!EditorApplication.isPlayingOrWillChangePlaymode) findings.AddRange(AsoValidatorRules.Check(EditorSceneManager.GetActiveScene(), platform));
             Repaint();
         }
 
         private void OnEnable()
         {
-            // A compile keeps the fields of the window and loses the findings.
+            // A recompile keeps the serialized fields but loses the findings.
             stale = true;
             next = 0.0;
             EditorApplication.hierarchyChanged += Changed;
@@ -96,7 +96,7 @@ namespace Asoyon.Editor
 
         private void OnGUI()
         {
-            // A slider that is dragged changes something on every frame.
+            // Dragging a slider changes something every frame, so runs are rate-limited.
             if (stale && Event.current.type == EventType.Layout && EditorApplication.timeSinceStartup >= next) Run();
             EditorGUILayout.BeginVertical(EditorStyles.inspectorDefaultMargins);
             EditorGUILayout.Space(4);
@@ -183,7 +183,7 @@ namespace Asoyon.Editor
             finding.Fix();
             Changed();
             next = 0.0;
-            // The layout of this event no longer matches the scene.
+            // The layout of this event does not match the changed scene.
             GUIUtility.ExitGUI();
         }
     }

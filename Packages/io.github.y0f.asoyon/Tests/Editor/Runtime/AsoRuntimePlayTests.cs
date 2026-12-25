@@ -15,8 +15,8 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // AsoPrefs and AsoStrings as compiled Udon programs in ClientSim, across two visits of one world.
-    // A domain reload clears every local of the test at EnterPlayMode and ExitPlayMode, so each phase finds its objects again.
+    // AsoPrefs and AsoStrings as compiled Udon programs in ClientSim, across two visits to one world.
+    // The domain reload at EnterPlayMode and ExitPlayMode clears every local, so each phase finds its objects again.
     public class AsoRuntimePlayTests
     {
         private const string Prefix = "aso:test";
@@ -24,7 +24,7 @@ namespace Asoyon.Tests
         private const string SceneKey = "Asoyon.AsoRuntimePlayTests.scene";
         private const string NoStoreMarker = "none";
 
-        // ClientSim keeps every local PlayerData and PlayerObject save of the project here, so the test parks the folder and puts it back.
+        // ClientSim keeps all PlayerData and PlayerObject saves of the project in this folder, so the test moves it away and back.
         private static string ParkedFolder
         {
             get { return StoreFolder + ".aso-test"; }
@@ -102,7 +102,7 @@ namespace Asoyon.Tests
             return false;
         }
 
-        // The session state outlives the domain reloads of the test; a static field does not.
+        // Uses SessionState because a static field does not survive the domain reloads.
         [UnityTearDown]
         public IEnumerator PutEverythingBack()
         {

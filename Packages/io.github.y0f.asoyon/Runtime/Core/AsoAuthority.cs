@@ -116,7 +116,7 @@ namespace Asoyon.Core
             bool adder = false;
             if (kind == AsoK.REQ_QUEUE_REMOVE)
             {
-                // An entry that is gone is the caller's to ask about: Apply answers RES_STALE.
+                // For an entry that is gone everyone may ask: Apply answers RES_STALE.
                 int at = AsoQueue.IndexOf(bag, argI[0]);
                 int[] by = (int[])bag[AsoK.BAG_Q_BY];
                 own = at < 0 || by == null || at >= by.Length || by[at] == callerId;
@@ -130,7 +130,14 @@ namespace Asoyon.Core
                     adder = subBy != null && argI[1] < subBy.Length && subBy[argI[1]] == callerId;
                 }
             }
-            return AsoPerm.Check(bag, AsoPerm.ActionOf(kind, own), AsoPerm.Tier(bag, callerId, callerFlags), adder);
+            int tier = AsoPerm.Tier(bag, callerId, callerFlags);
+            if (kind == AsoK.REQ_RELOAD_ALL)
+            {
+                // Apply answers RES_STALE when the media has changed, as after a restart by someone else.
+                if (argI[0] != 0 && argI[0] != bi[AsoK.I_MEDIA_ID]) return AsoK.RES_OK;
+                return AsoPerm.CheckReloadAll(bag, tier);
+            }
+            return AsoPerm.Check(bag, AsoPerm.ActionOf(kind, own), tier, adder);
         }
 
         private static int CheckUrls(object[] bag, int kind, object[] argO)
@@ -164,7 +171,7 @@ namespace Asoyon.Core
         {
             if (scheme == "https" || scheme == "http") return true;
             if (subtitle) return false;
-            return scheme == "rtsp" || scheme == "rtmp" || scheme == "rtspt" || scheme == "rtspu" || scheme == "rtmps" || scheme == "rtsps";
+            return AsoUrl.IsLive(scheme);
         }
 
         private static int CheckSupported(object[] bag, int kind)
@@ -202,8 +209,7 @@ namespace Asoyon.Core
             bi[AsoK.I_IN_HANDLE] = 1;
             HandleRequest(bag, callerId, callerFlags, kind, reqId, argI, argD, argO);
             bi[AsoK.I_IN_HANDLE] = 0;
-            // Own requests that Confirm released while this one was being handled. They are sent from here, as the
-            // last statement, because a nested Handle would overwrite this call's parameters in Udon.
+            // Confirm may have released own requests meanwhile. They go out last: a nested Handle would overwrite this call's parameters in Udon.
             if (bi[AsoK.I_SEND_AFTER_HANDLE] != 0)
             {
                 bi[AsoK.I_SEND_AFTER_HANDLE] = 0;
@@ -255,8 +261,7 @@ namespace Asoyon.Core
                 Ack(bag, callerId, reqId, AsoK.RES_STALE);
                 return;
             }
-            // Confirm releases every request this client kept while it was not acting, which can be more than the stage or the limit per
-            // caller takes: the rest waits, without using a try (V14).
+            // Confirm can release more own requests than the stage or the throttle takes: the rest waits without using a try.
             if (callerId == bi[AsoK.I_LOCAL_ID] && bi[AsoK.I_GUARDS] != 0 && FreeStage(bag) < 0)
             {
                 Ack(bag, callerId, reqId, AsoK.RES_NOT_OWNER);
@@ -345,7 +350,7 @@ namespace Asoyon.Core
             {
                 if (st[i * AsoK.ST_STRIDE + AsoK.ST_KIND] == 0) return i;
             }
-            // A record whose verdict never came (a dropped event) is given up after a while, so four of them cannot block every request.
+            // A verdict that never came (a dropped event) expires, so stale records cannot block every request.
             for (int i = 0; i < AsoK.STAGE_CAP; i++)
             {
                 if (now - sd[i * AsoK.SD_STRIDE + AsoK.SD_STAGED_AT] > STAGE_STALE) return i;
@@ -397,7 +402,7 @@ namespace Asoyon.Core
                 int[] rs = (int[])bag[AsoK.BAG_ROSTER_I];
                 int at = row * AsoK.RS_STRIDE;
                 if (rs[at + AsoK.RS_REQ_HIGH] == 0) rs[at + AsoK.RS_REQ_LOW] = reqId;
-                // A verdict can come after eight newer requests: their slot is not given back to an older one.
+                // A verdict can come after eight newer requests: do not give their slot back to an older one.
                 if (rs[at + AsoK.RS_REQ_HIGH] == 0 || reqId > rs[at + AsoK.RS_REQ_HIGH] - AsoK.DEDUPE_RING)
                 {
                     int slot = reqId % AsoK.DEDUPE_RING;
@@ -447,6 +452,7 @@ namespace Asoyon.Core
                     bi[AsoK.I_HIST_CURSOR] = -1;
                     StartEntry(bag, main, (VRCUrl)ao[o0 + 1], "", 0, callerId, a1 & AsoK.EF_REQUEST_MASK, null, "",
                                ad[d0] >= 0.0 ? ad[d0] : AsoUrl.StartSeconds(UrlText(main)), false);
+                    RearmClients(bag);
                     return AsoK.RES_OK;
 
                 case AsoK.REQ_PLAY_TRACK:
@@ -454,10 +460,13 @@ namespace Asoyon.Core
                     bi[AsoK.I_HIST_CURSOR] = -1;
                     bi[AsoK.I_LIST_INDEX] = a1;
                     StartMedia(bag, AsoK.ENTRY_FROM_PLAYLIST, a2, TrackStart(bag, a1, a2));
+                    RearmClients(bag);
                     return AsoK.RES_OK;
 
                 case AsoK.REQ_PLAY_ENTRY:
-                    return PlayEntry(bag, a1);
+                    result = PlayEntry(bag, a1);
+                    if (result == AsoK.RES_OK) RearmClients(bag);
+                    return result;
 
                 case AsoK.REQ_ENQUEUE:
                     result = AsoQueue.Enqueue(bag, a0, (VRCUrl)ao[o0], UrlOrEmpty(ao[o0 + 1]), Title(ao[o0 + 2]), callerId,
@@ -467,6 +476,7 @@ namespace Asoyon.Core
                     if (bi[AsoK.I_PHASE] == AsoK.PHASE_IDLE || bi[AsoK.I_PHASE] == AsoK.PHASE_ENDED || bi[AsoK.I_PHASE] == AsoK.PHASE_FAILED)
                     {
                         Advance(bag, bi[AsoK.I_MEDIA_ID], AsoK.REASON_END, 1);
+                        RearmClients(bag);
                     }
                     return AsoK.RES_OK;
 
@@ -530,7 +540,7 @@ namespace Asoyon.Core
                     return EditAB(bag, a, b);
 
                 case AsoK.REQ_ADVANCE:
-                    return Advance(bag, a0, AsoK.REASON_END, a1);
+                    return Advance(bag, a0, AsoK.REASON_SKIP, a1);
 
                 case AsoK.REQ_STOP:
                     if (bi[AsoK.I_PHASE] == AsoK.PHASE_IDLE && bi[AsoK.I_MEDIA_ID] == 0 && bi[AsoK.I_QPLAYING_ID] == 0) return AsoK.RES_OK;
@@ -609,7 +619,7 @@ namespace Asoyon.Core
             int at = AsoQueue.IndexOf(bag, id);
             if (at >= 0)
             {
-                // The entry that is playing is started again where it is; any other entry takes the mark.
+                // The playing entry restarts in place; any other entry takes the mark.
                 bool current = bi[AsoK.I_QPLAYING_ID] == id && bi[AsoK.I_ENTRY_ID] == id;
                 LeaveCurrent(bag, false, current);
                 bi[AsoK.I_HIST_CURSOR] = -1;
@@ -629,7 +639,7 @@ namespace Asoyon.Core
                 if (ids[i] == id) at = i;
             }
             if (at < 0) return AsoK.RES_STALE;
-            // Read before LeaveCurrent: its push moves the history, and may evict this entry.
+            // Read before LeaveCurrent: its push moves the history and may evict this entry.
             VRCUrl main = ((VRCUrl[])bag[AsoK.BAG_H_MAIN])[at];
             VRCUrl alt = ((VRCUrl[])bag[AsoK.BAG_H_ALT])[at];
             string title = ((string[])bag[AsoK.BAG_H_TITLE])[at];
@@ -899,7 +909,7 @@ namespace Asoyon.Core
         public static void ExtendStart(object[] bag)
         {
             double[] bd = (double[])bag[AsoK.BAG_D];
-            // discSeq stays: nobody should be playing, and a client that is returns to its hold.
+            // discSeq stays: nobody should be playing yet, and a client that is returns to its hold.
             bd[AsoK.D_ANCHOR_SERVER] = bd[AsoK.D_NOW_SERVER];
             bd[AsoK.D_START_DELAY] = ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_START_MAX_WAIT];
             Touch(bag);
@@ -923,7 +933,7 @@ namespace Asoyon.Core
             double duration = bd[AsoK.D_DURATION];
             if (duration > 0.0 && p > duration - 1.0) p = duration - 1.0;
             if (!(p > 0.0)) p = 0.0;
-            // Fold leaves a position before A where it is, and the anchor never lies outside the range (I18).
+            // Fold leaves a position before A where it is, but the anchor must lie inside the range.
             if (bd[AsoK.D_AB_END] > bd[AsoK.D_AB_START] && p < bd[AsoK.D_AB_START]) p = bd[AsoK.D_AB_START];
             double remaining = Remaining(bag);
             bool held = (bi[AsoK.I_FLAGS] & (AsoK.F_PAUSED | AsoK.F_START_PENDING)) != 0;
@@ -968,10 +978,10 @@ namespace Asoyon.Core
             }
             else if ((bi[AsoK.I_FLAGS] & AsoK.F_PAUSED) != 0)
             {
-                // What failed during the pause is no reason to skip now: every client that gave up tries again (I8).
+                // A failure during the pause is no reason to skip: every client that gave up tries again.
                 AsoGate.ForgetFailures(bag);
                 Replay(bag);
-                bi[AsoK.I_RELOAD_SEQ] = AsoRole.NewStamp(bag, AsoK.STAMP_RELOAD);
+                RearmClients(bag);
             }
             if (bd[AsoK.D_DURATION] != -1.0)
             {
@@ -983,7 +993,7 @@ namespace Asoyon.Core
             Touch(bag);
         }
 
-        // The failure rules run neither in ENDED nor in a pause, so their times are those of the run before it: a new period starts.
+        // The failure rules do not run in ENDED or in a pause, so their times are stale: start a new period.
         private static void Replay(object[] bag)
         {
             double[] bd = (double[])bag[AsoK.BAG_D];
@@ -996,7 +1006,21 @@ namespace Asoyon.Core
         {
             Reanchor(bag);
             ((double[])bag[AsoK.BAG_D])[AsoK.D_SPEED] = AsoNum.ToFloatSat(r);
+            HoldForReload(bag);
             Disc(bag);
+        }
+
+        // A backend that takes a new speed only while it loads makes everyone load again: the room waits at the anchor as at a start.
+        private static void HoldForReload(object[] bag)
+        {
+            int[] bi = (int[])bag[AsoK.BAG_I];
+            double[] bd = (double[])bag[AsoK.BAG_D];
+            bool running = bi[AsoK.I_PHASE] == AsoK.PHASE_LOADING || bi[AsoK.I_PHASE] == AsoK.PHASE_PLAYING;
+            if ((bi[AsoK.I_SAMPLE_FLAGS] & AsoK.SAMPLE_SPEED_FIXED) == 0 || !running || (bi[AsoK.I_FLAGS] & AsoK.F_PAUSED) != 0) return;
+            AsoGate.ForgetReady(bag);
+            bi[AsoK.I_PHASE] = AsoK.PHASE_LOADING;
+            bi[AsoK.I_FLAGS] |= AsoK.F_START_PENDING;
+            bd[AsoK.D_START_DELAY] = ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_START_MAX_WAIT];
         }
 
         public static void EditRepeat(object[] bag, int mode)
@@ -1031,13 +1055,12 @@ namespace Asoyon.Core
             double[] bd = (double[])bag[AsoK.BAG_D];
             double[] cd = (double[])bag[AsoK.BAG_CFG_D];
             bool range = b > a;
-            // B never lies beyond the known end.
             if (range && bd[AsoK.D_DURATION] > 0.0 && b > bd[AsoK.D_DURATION]) b = bd[AsoK.D_DURATION];
-            // The bounds are synced as float: the authority keeps the values every client will hold, so the anchor is inside the range for all of them.
+            // The bounds are synced as float: use the rounded values, so the anchor is inside the range for every client.
             a = AsoNum.ToFloatSat(a);
             b = AsoNum.ToFloatSat(b);
             if (range && b - a < cd[AsoK.CD_AB_MIN]) return AsoK.RES_INVALID;
-            // Fold under the old loop first, and read the position before the range changes, so it is not folded into the new one.
+            // Fold under the old loop and read the position before the range changes.
 #if !COMPILER_UDONSHARP
             if (!AsoMut.Off(bag, AsoMut.REANCHOR_ON_LOOP_EDIT))
 #endif
@@ -1063,7 +1086,7 @@ namespace Asoyon.Core
             double[] bd = (double[])bag[AsoK.BAG_D];
             VRCUrl[] urls = (VRCUrl[])bag[AsoK.BAG_U];
             LeaveCurrent(bag, false, false);
-            // A mark that named another entry: that entry waits again, a stop starts nothing.
+            // A mark that names another entry is cleared, so that entry waits again.
             if (bi[AsoK.I_QPLAYING_ID] != 0)
             {
                 bi[AsoK.I_QPLAYING_ID] = 0;
@@ -1090,10 +1113,16 @@ namespace Asoyon.Core
             Touch(bag);
         }
 
+        // Every client forgets its failed links and its used attempts.
+        private static void RearmClients(object[] bag)
+        {
+            ((int[])bag[AsoK.BAG_I])[AsoK.I_RELOAD_SEQ] = AsoRole.NewStamp(bag, AsoK.STAMP_RELOAD);
+        }
+
         public static void EditReloadAll(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
-            bi[AsoK.I_RELOAD_SEQ] = AsoRole.NewStamp(bag, AsoK.STAMP_RELOAD);
+            RearmClients(bag);
             Touch(bag);
             bool over = bi[AsoK.I_PHASE] == AsoK.PHASE_ENDED || bi[AsoK.I_PHASE] == AsoK.PHASE_FAILED;
             if (over && UrlText(((VRCUrl[])bag[AsoK.BAG_U])[AsoK.U_MAIN]).Length > 0) StartMedia(bag, AsoK.ENTRY_CURRENT, 0, 0.0);
@@ -1135,19 +1164,33 @@ namespace Asoyon.Core
             if (direction < 0 && WillPush(bi)) return PreviousAfterPush(bag, failed);
             int failClass = failed ? CommonFailClass(bag) : AsoK.FAIL_NONE;
             bool hadMedia = bi[AsoK.I_MEDIA_ID] != 0;
-            LeaveCurrent(bag, failed, false);
+            bool again = reason == AsoK.REASON_END && direction > 0 && PlaysAgain(bag);
+            bool queued = bi[AsoK.I_QPLAYING_ID] != 0 && bi[AsoK.I_QPLAYING_ID] == bi[AsoK.I_ENTRY_ID];
+            if (again && !queued && AsoQueue.FirstWaiting(bag) < 0)
+            {
+                bi[AsoK.I_FAIL_STREAK] = 0;
+                StartMedia(bag, AsoK.ENTRY_CURRENT, 0, UrlStart(((VRCUrl[])bag[AsoK.BAG_U])[AsoK.U_MAIN]));
+                LogAdvance(bag, false, direction);
+                return AsoK.RES_OK;
+            }
+            LeaveCurrent(bag, failed, again && queued);
+            if (again && queued)
+            {
+                AsoQueue.RequeueMarked(bag);
+                TouchQueue(bag);
+            }
             bi[AsoK.I_FAIL_STREAK] = failed ? bi[AsoK.I_FAIL_STREAK] + 1 : 0;
             int next = PickNext(bag, direction);
             if (next == PICK_NONE)
             {
                 int stopped = failed ? AsoK.PHASE_FAILED : AsoK.PHASE_ENDED;
-                // The media id stays, so expectMediaId does not make a second advance at the end idempotent: it changes nothing (I13).
+                // The media id stays, so expectMediaId does not stop a second advance at the end: it must change nothing.
                 if ((!hadMedia || bi[AsoK.I_PHASE] == stopped) && bi[AsoK.I_FAIL_REASON] == failClass
                     && (bi[AsoK.I_FLAGS] & (AsoK.F_PAUSED | AsoK.F_START_PENDING)) == 0)
                 {
                     return AsoK.RES_OK;
                 }
-                // The anchor is left alone: clients keep their last frame.
+                // The anchor stays: clients keep their last frame.
                 if (hadMedia) bi[AsoK.I_PHASE] = stopped;
                 bi[AsoK.I_FAIL_REASON] = failClass;
                 bi[AsoK.I_FLAGS] &= ~(AsoK.F_PAUSED | AsoK.F_START_PENDING);
@@ -1165,6 +1208,16 @@ namespace Asoyon.Core
             return AsoK.RES_OK;
         }
 
+        // Repeat all without a playlist, for media that played to its end. The history goes forward first when the room went back in it.
+        private static bool PlaysAgain(object[] bag)
+        {
+            int[] bi = (int[])bag[AsoK.BAG_I];
+            return (bi[AsoK.I_FLAGS] & AsoK.F_REPEAT_MASK) >> AsoK.F_REPEAT_SHIFT == AsoK.REPEAT_ALL
+                && (bi[AsoK.I_PHASE] == AsoK.PHASE_LOADING || bi[AsoK.I_PHASE] == AsoK.PHASE_PLAYING)
+                && ((double[])bag[AsoK.BAG_D])[AsoK.D_DURATION] != -1.0
+                && bi[AsoK.I_HIST_CURSOR] <= 0 && TrackCount(bag, bi[AsoK.I_LIST_INDEX]) == 0;
+        }
+
         public static void LeaveCurrent(object[] bag, bool failed, bool keepQueueMark)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -1174,7 +1227,7 @@ namespace Asoyon.Core
                 bi[AsoK.I_HLAST_MEDIA_ID] = bi[AsoK.I_MEDIA_ID];
                 TouchHistory(bag);
             }
-            // A mark that names another entry is kept: the queue says that entry was started, this core never played it (V03).
+            // Keep a mark that names another entry: the queue says it was started, but this core never played it.
             int marked = bi[AsoK.I_QPLAYING_ID];
             if (!keepQueueMark && marked != 0 && (marked == bi[AsoK.I_ENTRY_ID]
 #if !COMPILER_UDONSHARP
@@ -1203,15 +1256,18 @@ namespace Asoyon.Core
         private static bool HasEarlier(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
-            // Media that is still to be pushed has the newest entry before it.
+            // The newest history entry precedes media that is still to be pushed.
             if (WillPush(bi)) return HistoryCount(bag) > 0;
-            int k = bi[AsoK.I_HIST_CURSOR] >= 0 ? bi[AsoK.I_HIST_CURSOR] + 1
-                    : (bi[AsoK.I_HLAST_MEDIA_ID] == bi[AsoK.I_MEDIA_ID] ? 1 : 0);
-            return k < HistoryCount(bag);
+            return EarlierIndex(bi) < HistoryCount(bag);
         }
 
-        // Previous from media that LeaveCurrent pushes: the push moves the history and may evict the entry to play,
-        // so the entry is read first. The cursor names it where it then is, or the oldest entry when it is gone.
+        private static int EarlierIndex(int[] bi)
+        {
+            if (bi[AsoK.I_HIST_CURSOR] >= 0) return bi[AsoK.I_HIST_CURSOR] + 1;
+            return bi[AsoK.I_HLAST_MEDIA_ID] == bi[AsoK.I_MEDIA_ID] ? 1 : 0;
+        }
+
+        // LeaveCurrent's push may evict the entry to play, so it is read first. The cursor then points at it, or at the oldest entry if it is gone.
         private static int PreviousAfterPush(object[] bag, bool failed)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -1243,8 +1299,7 @@ namespace Asoyon.Core
             int history = HistoryCount(bag);
             if (direction < 0)
             {
-                int k = bi[AsoK.I_HIST_CURSOR] >= 0 ? bi[AsoK.I_HIST_CURSOR] + 1
-                        : (bi[AsoK.I_HLAST_MEDIA_ID] == bi[AsoK.I_MEDIA_ID] ? 1 : 0);
+                int k = EarlierIndex(bi);
                 if (k >= history) return PICK_NONE;
                 bi[AsoK.I_HIST_CURSOR] = k;
                 return (AsoK.ENTRY_FROM_HISTORY << PICK_SHIFT) | k;
@@ -1257,7 +1312,7 @@ namespace Asoyon.Core
             bi[AsoK.I_HIST_CURSOR] = -1;
             if (bi[AsoK.I_QPLAYING_ID] != 0)
             {
-                // A mark that survived LeaveCurrent: that entry keeps its mark and becomes the current one.
+                // A mark that survived LeaveCurrent: that entry becomes the current one.
                 int marked = AsoQueue.IndexOf(bag, bi[AsoK.I_QPLAYING_ID]);
                 if (marked >= 0) return (AsoK.ENTRY_FROM_QUEUE << PICK_SHIFT) | marked;
                 bi[AsoK.I_QPLAYING_ID] = 0;
@@ -1272,7 +1327,7 @@ namespace Asoyon.Core
             }
             int list = bi[AsoK.I_LIST_INDEX];
             int count = TrackCount(bag, list);
-            if (count > 0 && bi[AsoK.I_FAIL_STREAK] < (count < 5 ? count : 5))
+            if (ListGoesOn(count, bi[AsoK.I_FAIL_STREAK]))
             {
                 int track = NextTrack(bi, count);
                 if (track >= 0 && track < count)
@@ -1282,6 +1337,26 @@ namespace Asoyon.Core
                 }
             }
             return PICK_NONE;
+        }
+
+        private static bool ListGoesOn(int count, int failStreak)
+        {
+            return failStreak < (count < 5 ? count : 5);
+        }
+
+        // Whether a skip after a failure would find something to play. Changes nothing.
+        public static bool HasNext(object[] bag)
+        {
+            int[] bi = (int[])bag[AsoK.BAG_I];
+            if (bi[AsoK.I_HIST_CURSOR] > 0 && bi[AsoK.I_HIST_CURSOR] - 1 < HistoryCount(bag)) return true;
+            int marked = bi[AsoK.I_QPLAYING_ID];
+            if (marked != bi[AsoK.I_ENTRY_ID] && AsoQueue.Contains(bag, marked)) return true;
+            if (AsoQueue.FirstWaiting(bag) >= 0) return true;
+            int count = TrackCount(bag, bi[AsoK.I_LIST_INDEX]);
+            if (!ListGoesOn(count, bi[AsoK.I_FAIL_STREAK] + 1)) return false;
+            bool repeatAll = (bi[AsoK.I_FLAGS] & AsoK.F_REPEAT_MASK) >> AsoK.F_REPEAT_SHIFT == AsoK.REPEAT_ALL;
+            return AsoShuffle.Next(count, bi[AsoK.I_TRACK_INDEX], (bi[AsoK.I_FLAGS] & AsoK.F_SHUFFLE) != 0, bi[AsoK.I_SHUFFLE_SEED], repeatAll)
+                != AsoK.SHUFFLE_END;
         }
 
         private static int NextTrack(int[] bi, int count)
@@ -1302,7 +1377,7 @@ namespace Asoyon.Core
             return track;
         }
 
-        private static int CommonFailClass(object[] bag)
+        public static int CommonFailClass(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
             int[] rs = (int[])bag[AsoK.BAG_ROSTER_I];
@@ -1366,11 +1441,10 @@ namespace Asoyon.Core
                 bi[AsoK.I_HREV] = AsoRole.NewStamp(bag, AsoK.STAMP_HREV);
                 bi[AsoK.I_HAUTH_ID] = bi[AsoK.I_AUTH_ID];
             }
-            // Written after both new stamps exist: each object records the other as it knew it.
-            // A split that is not repaired yet stays visible in them.
+            // After both new stamps exist: each object records the other's stamp. An unrepaired split must stay visible in them.
             if (core && bi[AsoK.I_PAIR_SPLIT] == 0) bi[AsoK.I_QREV_SEEN] = bi[AsoK.I_QREV];
             if (queue && bi[AsoK.I_PAIR_SPLIT] == 0) bi[AsoK.I_REV_SEEN] = bi[AsoK.I_REV];
-            // The copy this client holds is its own from here on: should another authority beat with the stamps it held before, it is behind.
+            // This client's copy is its own: another authority that beats with the older stamps is behind.
             if (core) bi[AsoK.I_APPLIED_REV] = bi[AsoK.I_REV];
             if (queue) bi[AsoK.I_APPLIED_QREV] = bi[AsoK.I_QREV];
             if (history) bi[AsoK.I_APPLIED_HREV] = bi[AsoK.I_HREV];
@@ -1415,7 +1489,7 @@ namespace Asoyon.Core
                 }
             }
 
-            // The queue is never sent ahead of the core it refers to (V03): not while a core is on its way, and not while one waits for its retry.
+            // Never send the queue ahead of the core it refers to, neither while a core is on its way nor while one waits for its retry.
             double behind = coreHeld ? wait : Until(bd[AsoK.D_CORE_OUTSTANDING], CORE_OUTSTANDING_MAX, now);
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.CORE_BEFORE_QUEUE)) behind = 0.0;
@@ -1455,7 +1529,7 @@ namespace Asoyon.Core
             bi[AsoK.I_SYNC_MASK] = mask;
             if (sent)
             {
-                // The next tick at least 1 s after the last beat announces the new stamps.
+                // Announce the new stamps with the first tick at least 1 s after the last beat.
                 double soon = now - cd[AsoK.CD_BEAT_INTERVAL] + 1.0;
                 if (bd[AsoK.D_LAST_BEAT_SENT] > soon) bd[AsoK.D_LAST_BEAT_SENT] = soon;
             }
@@ -1478,7 +1552,7 @@ namespace Asoyon.Core
             double[] bd = (double[])bag[AsoK.BAG_D];
             if (success)
             {
-                // What has left this client: its own request is confirmed by nothing less.
+                // Own requests are confirmed only by what has left this client.
                 if (which == AsoK.SYNC_CORE)
                 {
                     bd[AsoK.D_CORE_OUTSTANDING] = AsoK.NO_TIME;
@@ -1493,7 +1567,7 @@ namespace Asoyon.Core
             }
             else
             {
-                // A failed core stays outstanding, and its retry sets the time again: the queue waits behind it.
+                // A failed core stays outstanding, so the queue waits for its retry.
                 if (which == AsoK.SYNC_CORE)
                 {
                     Touch(bag);

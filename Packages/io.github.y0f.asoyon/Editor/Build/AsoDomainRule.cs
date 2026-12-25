@@ -6,7 +6,7 @@ namespace Asoyon.Editor
 {
     public static class AsoDomainRule
     {
-        // AsoHost.Matches compares a rule with a parsed host, so a rule that is no host ("https://a.com", "a.com/x") matches nothing.
+        // AsoHost.Matches compares with a parsed host, so "https://a.com" or "a.com/x" as a rule matches nothing.
         public static bool IsValid(string rule)
         {
             if (rule == null) return false;
@@ -16,7 +16,7 @@ namespace Asoyon.Editor
             return name.Length > 0 && AsoHost.Host("https://" + name) == name;
         }
 
-        // What a creator probably meant: the host of a pasted link, else the text without spaces.
+        // The host of a pasted link, else the trimmed text.
         public static string Suggest(string rule)
         {
             string text = (rule ?? "").Trim().ToLowerInvariant();

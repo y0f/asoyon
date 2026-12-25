@@ -6,9 +6,9 @@ namespace Asoyon.Editor
     public sealed class AsoImportResult
     {
         public readonly List<AsoImportedPlaylist> Playlists = new List<AsoImportedPlaylist>();
-        // Facts that belong to no single playlist.
+        // Notes that belong to no single playlist.
         public readonly List<string> Notes = new List<string>();
-        // Empty when reading worked. Otherwise a sentence that says what to do.
+        // Empty on success, otherwise a sentence that tells the creator what to do.
         public string Error = "";
 
         public static AsoImportResult Failed(string error)

@@ -46,7 +46,7 @@ namespace Asoyon.Core
             {
                 bi[AsoK.I_PREV_OWNER_ID] = owner;
                 bd[AsoK.D_LAST_OWNER_SIGNAL] = now;
-                // A hollow beat spoke for the owner that sent it, and the takeover timer and the absence were measured against it.
+                // The hollow beat, the takeover timer and the absence all belong to the previous owner.
                 bd[AsoK.D_HOLLOW_AT] = AsoK.NO_TIME;
                 bd[AsoK.D_TAKEOVER_AT] = AsoK.NO_TIME;
                 bd[AsoK.D_OWNER_MISSING_SINCE] = AsoK.NO_TIME;
@@ -54,8 +54,8 @@ namespace Asoyon.Core
 
             double gap = DetectFreeze(bag);
             bool frozen = gap > 0.0 || resumeEvent;
-            // The local clock may have stood still while the decoder ran on, so the target of a seek issued before says nothing any more.
-            // A wrap that was due while it stood still would come late by the length of the sleep: its timer looks at the shared clock again.
+            // The local clock may have stood still while the decoder ran on, so the target of an earlier seek is not valid any more.
+            // A wrap due in that time would come late by the length of the sleep, so its timer checks the shared clock at once.
             if (frozen)
             {
                 bd[AsoK.D_SEEK_SETTLE_UNTIL] = now;
@@ -63,8 +63,8 @@ namespace Asoyon.Core
             }
             bool longFreeze = resumeEvent
                 || gap > cd[AsoK.CD_OWNER_MISSING_HOLD] + cd[AsoK.CD_SUSPEND_DEBOUNCE] + cd[AsoK.CD_CLAIM_CONFIRM];
-            // A client that slept through a change of owner may still see the owner that left, or itself, and its copy is as old as
-            // its sleep: for as long as an owner that woke stays passive it takes no ownership, and acts on none it is given.
+            // A client that slept through a change of owner may still see the old owner, or itself, and holds an old copy:
+            // until WAKE_HOLD has passed it takes no ownership and does not act on any it is given.
             if (longFreeze)
             {
                 bd[AsoK.D_WOKE_AT] = now;
@@ -122,7 +122,7 @@ namespace Asoyon.Core
             {
                 if (bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY && SwitchedOff(bag))
                 {
-                    // Said at once and not by the tick: whether that still runs on an object that is off is not known.
+                    // Sent at once: the tick may not run on an object that is off.
                     AsoKernel.Emit(bag, AsoK.CMD_SEND_BEAT, 0, 0, 0, 0.0, null);
                     bd[AsoK.D_LAST_BEAT_SENT] = now;
                 }
@@ -176,7 +176,7 @@ namespace Asoyon.Core
             double tickDue = bd[AsoK.D_TIMER_DUE + AsoK.T_TICK];
             double lastLocal = bd[AsoK.D_LAST_STEP_LOCAL];
             bool first = lastLocal == AsoK.NO_TIME;
-            // A due time is a local time plus an interval, so anything at or below zero is a tick that was never armed.
+            // A due time is a local time plus an interval, so zero or less means the tick was never armed.
             double gap = tickDue > 0.0 ? now - tickDue : 0.0;
             double skew = AsoTime.Delta(nowServer, bd[AsoK.D_LAST_STEP_SERVER]) - (now - lastLocal);
             if (skew > gap) gap = skew;
@@ -198,7 +198,7 @@ namespace Asoyon.Core
             if (HasCore(bag)) return;
             if (bi[AsoK.I_SETTLED] == 0 || bd[AsoK.D_SETTLED_AT] == AsoK.NO_TIME) return;
             if (bd[AsoK.D_NOW_LOCAL] - bd[AsoK.D_SETTLED_AT] < cd[AsoK.CD_SETTLE_FALLBACK]) return;
-            // An owner without a core that no client replaced in this time, as in Doubt: nobody holds one, and it starts with what it has.
+            // No client replaced this owner without a core in this time, so nobody holds one and it starts with what it has.
             double since = bd[AsoK.D_LAST_OWNER_SIGNAL];
             if (bd[AsoK.D_PASSIVE_SINCE] > since) since = bd[AsoK.D_PASSIVE_SINCE];
             if (bi[AsoK.I_OWNER_ID] == bi[AsoK.I_LOCAL_ID] && bd[AsoK.D_NOW_LOCAL] - since >= cd[AsoK.CD_PARTIAL_FALLBACK])
@@ -239,7 +239,7 @@ namespace Asoyon.Core
         public static bool HasState(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
-            // One doubt may end and another begin between two ticks: the wait of the first says nothing about the second.
+            // One doubt may end and another begin between two ticks: the second must not inherit the wait of the first.
             if (!InDoubt(bag)) ((double[])bag[AsoK.BAG_D])[AsoK.D_DOUBT_SINCE] = AsoK.NO_TIME;
             bool has = ComputeHasState(bag);
             bi[AsoK.I_HAS_STATE] = has ? 1 : 0;
@@ -269,7 +269,7 @@ namespace Asoyon.Core
             bi[AsoK.I_AUTH_SEQ] = NewStamp(bag, AsoK.STAMP_AUTH);
             bi[AsoK.I_KNOWN_AUTH_ID] = bi[AsoK.I_AUTH_ID];
             bi[AsoK.I_KNOWN_AUTH_SEQ] = bi[AsoK.I_AUTH_SEQ];
-            // From here on the copy in the bag is the one every client converges on, so no part of it is missing.
+            // Every client converges on this copy from here on, so no part of it is missing.
             bi[AsoK.I_CORE_EVER_RECEIVED] = 1;
             bi[AsoK.I_QUEUE_EVER_RECEIVED] = 1;
             bi[AsoK.I_HISTORY_EVER_RECEIVED] = 1;
@@ -278,7 +278,7 @@ namespace Asoyon.Core
             bd[AsoK.D_EMPTY_SINCE] = now;
 
             AsoGate.ClearTallies(bag);
-            // While no write of another client replaced this copy, it holds the effect of every request in the table (I13).
+            // While no write of another client replaced this copy, it holds the effect of every request in the table.
             if (bi[AsoK.I_COPY_REPLACED] != 0) ClearDedupe(bag);
             bi[AsoK.I_COPY_REPLACED] = 0;
             AsoLoad.SendReport(bag);
@@ -304,8 +304,8 @@ namespace Asoyon.Core
             Unconfirm(bag, bi[AsoK.I_NEED_CONFIRM] != 0);
         }
 
-        // The repair waits until this client is confirmed, and it may lose the ownership before that. Until then its writes keep the
-        // cross-stamps of the split (FinishWrites), so this client, or the one that takes over from it, sees the missed write again.
+        // The repair waits for Confirm, and the ownership may be lost before that. Until then FinishWrites keeps the cross-stamps
+        // of the split, so this client or its successor sees the missed write again.
         private static void NoteSplit(int[] bi)
         {
             bi[AsoK.I_PAIR_SPLIT] = bi[AsoK.I_QREV_SEEN] != bi[AsoK.I_QREV] && bi[AsoK.I_REV_SEEN] != bi[AsoK.I_REV] ? 1 : 0;
@@ -323,8 +323,8 @@ namespace Asoyon.Core
             bi[AsoK.I_KNOWN_AUTH_SEQ] = bi[AsoK.I_AUTH_SEQ];
             bd[AsoK.D_EMPTY_SINCE] = now;
             if (afterFreeze) bd[AsoK.D_BECAME_AT] = now;
-            // The others answer the new epoch with their reports. What this client reported while it was not acting reached nobody,
-            // and its own tally entry is as old as the step back: it is written again, as on a takeover.
+            // The others report on the new epoch themselves. A report this client made while it was not acting reached nobody,
+            // and its own tally entry is outdated, so it reports again as on a takeover.
             AsoLoad.SendReport(bag);
             NoteSplit(bi);
             Announce(bag);
@@ -347,7 +347,7 @@ namespace Asoyon.Core
                 ) Confirm(bag);
         }
 
-        // Nobody said that this client is the owner. If the take has not completed, what it writes goes out to nobody.
+        // No other client confirmed the ownership: if the take did not complete, writes reach nobody, so Confirm sends all again.
         private static void Assume(object[] bag)
         {
             Confirm(bag);
@@ -508,9 +508,8 @@ namespace Asoyon.Core
                 {
                     bi[AsoK.I_CHALLENGE_ID] = callerId;
                     bi[AsoK.I_CHALLENGE_SEQ] = authSeq;
-                    // An unconfirmed authority does nothing that a step back would stop, and its return would be a new epoch that challenges
-                    // the sender in turn: two candidates of a hung owner would step back from each other once a second. ConfirmCheck
-                    // sends it back to the claim, with the growing wait.
+                    // An unconfirmed authority does not step back: its return would be a new epoch that challenges the sender in turn,
+                    // and two candidates would step back from each other every second. ConfirmCheck returns it to the claim with a growing wait.
                     if (bi[AsoK.I_CONFIRMED] != 0
 #if !COMPILER_UDONSHARP
                         && !AsoMut.Off(bag, AsoMut.FOREIGN_STEP_BACK)
@@ -604,7 +603,7 @@ namespace Asoyon.Core
             for (int i = 0; i < held; i++)
             {
                 int id = ri[i * AsoK.RS_STRIDE + AsoK.RS_ID];
-                // The shell lists players in a stable order, so the same position is tried before a search.
+                // The caller lists players in a stable order, so the same position is tried before a search.
                 int at = kept < count && ids[kept] == id ? kept : IndexIn(ids, count, id);
                 if (at < 0) continue;
                 if (kept != i)
@@ -616,7 +615,7 @@ namespace Asoyon.Core
                 kept++;
             }
 
-            // Players who were here before this client finished joining are as old as the instance for the takeover ranking.
+            // Players who were here before this client finished joining count as old enough for the takeover ranking.
             bool joining = bd[AsoK.D_SETTLED_AT] == AsoK.NO_TIME || !Holds(ri, kept, bi[AsoK.I_LOCAL_ID]);
             double firstSeen = joining ? now - cd[AsoK.CD_ELIGIBLE_AGE] : now;
             int total = kept;
@@ -642,7 +641,7 @@ namespace Asoyon.Core
             bi[AsoK.I_ROSTER_COUNT] = total;
 
             if (bi[AsoK.I_ROLE] != AsoK.R_AUTHORITY) return;
-            // The return of the last owner is what completes a take.
+            // An assumed take completes only when another client is active again, so everything is sent again.
             if (alone && bi[AsoK.I_ASSUMED] != 0 && ActiveCount(bag) > 1) bi[AsoK.I_SYNC_MASK] = AsoK.SYNC_ALL;
             AsoGate.TrackReady(bag);
         }
@@ -696,10 +695,10 @@ namespace Asoyon.Core
             if (AsoMut.Off(bag, AsoMut.HAS_STATE)) return true;
 #endif
             if (bd[AsoK.D_SETTLED_AT] == AsoK.NO_TIME || !HasCore(bag)) return false;
-            // An object that is off serialises nothing: what its owner decides reaches nobody, so it hands over like one that has no state.
+            // An object that is off serialises nothing, so its owner hands over like one without state.
             if (SwitchedOff(bag) && ActiveCount(bag) > 1) return false;
-            // Doubt() latches the time once per tick; the condition itself is read live, so a copy that
-            // became incomplete or behind since the last tick does not count as state in the meantime.
+            // Doubt() latches the time once per tick; the condition is read live, so a copy that became
+            // incomplete or outdated since the last tick does not count as state.
             if (!InDoubt(bag)) return true;
             double since = bd[AsoK.D_DOUBT_SINCE];
             if (since != AsoK.NO_TIME && bd[AsoK.D_NOW_LOCAL] - since >= cd[AsoK.CD_PARTIAL_FALLBACK]) return true;
@@ -805,7 +804,7 @@ namespace Asoyon.Core
             int local = bi[AsoK.I_LOCAL_ID];
             int owner = bi[AsoK.I_OWNER_ID];
             int writer = rx[authSlot];
-            // An owner that has not booted yet has written nothing: its fields are still zero, and that is no state.
+            // An owner that has not booted has written only zeros, and that is no state.
             if (writer <= 0)
             {
                 bi[AsoK.I_RX_HELD] &= ~which;
@@ -835,7 +834,7 @@ namespace Asoyon.Core
 
             if (bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY)
             {
-                // The answer replaces what was held, or it would be given again in every step.
+                // Cleared here, or a held packet would be answered again in every step.
                 bi[AsoK.I_RX_HELD] &= ~which;
                 if (writer != local
 #if !COMPILER_UDONSHARP
@@ -850,8 +849,8 @@ namespace Asoyon.Core
             int revSlot = which == AsoK.SYNC_CORE ? AsoK.I_REV : which == AsoK.SYNC_QUEUE ? AsoK.I_QREV : AsoK.I_HREV;
             int ahead = (rx[revSlot] - bi[revSlot]) & STAMP_LOW;
             bool newer = ahead != 0 && ahead <= STAMP_LOW / 2;
-            // A client that wakes is given the last state that went out, also when it wrote that itself. What it wrote after that and
-            // could not send is newer, and an acting owner sends it again.
+            // A client that wakes is given the last state that was sent, even its own. What it wrote after that and could not send
+            // is newer, and an acting owner sends it again.
             if (writer == local && bi[everSlot] != 0 && !newer) return;
             if (bi[AsoK.I_ROLE] == AsoK.R_VIEWER && bi[everSlot] != 0 && writer != owner
 #if !COMPILER_UDONSHARP
@@ -859,12 +858,10 @@ namespace Asoyon.Core
 #endif
                 )
             {
-                // The view of the ownership may be the stale thing here, not the packet: a client that wakes gets the last state of an
-                // authority it never saw as owner. A write that counts above the copy this client holds stays in the receive slots
-                // until the view names its writer, or this client, as owner (ApplyHeld). The late packet of a previous owner counts below.
-                // So does the first state a client gets when it wakes, whatever it counts: what is delivered on waking is the last write
-                // that went out. The copy may count higher because it was never sent, or because its writer left before a player who
-                // never received it started anew.
+                // The view of the ownership may be outdated instead of the packet: a waking client gets state of an authority it never saw
+                // as owner. A newer write is held until the view names its writer, or this client, as owner (ApplyHeld); a late packet of a
+                // previous owner counts lower. The first state after waking is held whatever it counts: the local copy may count higher
+                // because it was never sent, or because its writer left before a player who never received it started anew.
                 if (newer || ((bi[AsoK.I_SLEPT_COPY] & which) != 0 && WokeLately(bag))) bi[AsoK.I_RX_HELD] |= which;
                 else bi[AsoK.I_RX_HELD] &= ~which;
                 ArmSyncCheck(bag);
@@ -879,7 +876,7 @@ namespace Asoyon.Core
                 bd[AsoK.D_PASSIVE_SINCE] = now;
             }
 
-            // Events and synced data travel apart, so the heartbeat of a new epoch may already have made it known.
+            // The heartbeat may arrive before the synced data, so NoteEpoch alone can miss that this core starts a new epoch.
             bi[AsoK.I_COPY_REPLACED] = 1;
             bi[AsoK.I_SLEPT_COPY] &= ~which;
             bool newCoreEpoch = rx[AsoK.I_AUTH_ID] != bi[AsoK.I_AUTH_ID] || rx[AsoK.I_AUTH_SEQ] != bi[AsoK.I_AUTH_SEQ];
@@ -929,8 +926,8 @@ namespace Asoyon.Core
             }
         }
 
-        // The core that replaces another may be the only sign that an entry was started: the queue write that marks it and the history write
-        // may both be missed. Only a queue older than that core still lists the entry as waiting without its writer knowing of the start.
+        // The new core may be the only sign that an entry was started: the queue and the history write may both be missed.
+        // Only a queue older than the replaced core lists the entry as waiting without its writer knowing of the start.
         private static void NoteLeft(int[] bi, int nextEntry)
         {
             int id = bi[AsoK.I_ENTRY_ID];
@@ -958,9 +955,8 @@ namespace Asoyon.Core
             return behind != 0 && behind <= STAMP_LOW / 2;
         }
 
-        // A write of the beat's authority that was applied after the beat answers it: this client is ahead, not behind.
-        // Every new stamp counts above all stamps its writer has seen, so the later of two is the one ahead in the
-        // 20-bit counter; an older write that arrives after the beat leaves the doubt in place.
+        // A write of the beat's authority that is newer than the beat answers it: this client is ahead, not behind.
+        // A new stamp counts above all stamps its writer has seen, so the later of two is ahead in the 20-bit counter.
         private static void SupersedeBeat(int[] bi, int writer, int beatSlot, int appliedSlot)
         {
             if (bi[AsoK.I_BEAT_AUTH_SEQ] == 0 || writer != bi[AsoK.I_BEAT_AUTH_ID]) return;

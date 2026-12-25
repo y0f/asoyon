@@ -6,11 +6,11 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Players for compiled programs in play mode without ClientSim. Player 1 to n join; localId is this client.
-    // Leaving play mode reloads the domain and with it the delegates and the list.
+    // Players for compiled programs in play mode without ClientSim. Players 1 to n join; localId is this client.
+    // Leaving play mode reloads the domain, which resets the delegates and the list.
     public static class AsoFakePlayers
     {
-        // What ClientSim would answer, set before the first behaviour starts; ClientSim replaces it where it runs.
+        // Must be set before the first behaviour starts; ClientSim replaces these where it runs.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Answer()
         {

@@ -50,7 +50,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // The type or one of its members, also behind an alias or a using static. Only a name that does not bind is judged by its text.
+        // The type or one of its members, also through an alias or a using static. Only a name that does not bind is judged by its text.
         private static bool IsNetworking(SemanticModel model, NameSyntax name)
         {
             SymbolInfo info = model.GetSymbolInfo(name);

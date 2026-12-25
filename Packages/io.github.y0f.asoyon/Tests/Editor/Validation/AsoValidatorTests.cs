@@ -21,7 +21,7 @@ namespace Asoyon.Tests
         private AsoValidatorRig rig;
         private bool fail;
 
-        // UdonSharp hides the behaviours of a new scene one frame later, and complains when a test has closed that scene.
+        // UdonSharp hides the behaviours of a new scene one frame later, and logs an error when a test has closed that scene.
         [UnitySetUp]
         public IEnumerator LetTheLastTestEnd()
         {
@@ -48,7 +48,7 @@ namespace Asoyon.Tests
 
         private static bool Request(VRCSDKRequestedBuildType type, BuildTarget target = BuildTarget.StandaloneWindows64)
         {
-            // As the SDK does it: through the interface, with every callback in a class of its own.
+            // Called through the interface, as the SDK does.
             IVRCSDKBuildRequestedCallback callback = new AsoValidator();
             bool allowed = callback.OnBuildRequested(type, target);
             if (target == EditorUserBuildSettings.activeBuildTarget) Assert.AreEqual(allowed, callback.OnBuildRequested(type), "both overloads");
@@ -65,7 +65,7 @@ namespace Asoyon.Tests
         public void AnErrorStopsTheBuildAndIsLogged()
         {
             UnityEngine.Object.DestroyImmediate(UnityEngine.Object.FindObjectOfType<AsoLoadScheduler>().gameObject);
-            LogAssert.Expect(LogType.Error, new Regex(@"^\[asoyon\] ASO0005: .*\n.*ASO0005\.md"));
+            LogAssert.Expect(LogType.Error, new Regex(@"^\[asoyon\] ASO0005: .*\n.*codes\.md#aso0005"));
             LogAssert.ignoreFailingMessages = true;
             Assert.IsFalse(Request(VRCSDKRequestedBuildType.Scene));
         }
@@ -138,12 +138,6 @@ namespace Asoyon.Tests
             Assert.That(used, Is.EquivalentTo(AsoValidatorCodes.All.Select(entry => entry[0])));
         }
 
-        private static void Repaint(EditorWindow window)
-        {
-            object view = typeof(EditorWindow).GetField("m_Parent", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
-            view.GetType().GetMethod("RepaintImmediately", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null).Invoke(view, null);
-        }
-
         [UnityTest]
         public IEnumerator TheWindowFollowsAChangeOfASetting()
         {
@@ -151,7 +145,7 @@ namespace Asoyon.Tests
             AsoValidatorWindow window = AsoValidatorWindow.Open();
             try
             {
-                Repaint(window);
+                AsoWindowShot.Draw(window);
                 Assert.IsEmpty(window.Findings);
                 Undo.RecordObject(rig.Config, "Change a setting");
                 rig.Config.queueCap = 500;
@@ -160,7 +154,7 @@ namespace Asoyon.Tests
                 while (window.Findings.Count == 0 && EditorApplication.timeSinceStartup < until)
                 {
                     yield return null;
-                    Repaint(window);
+                    AsoWindowShot.Draw(window);
                 }
                 Assert.AreEqual("ASO0032", window.Findings.Single().Code);
             }
@@ -192,7 +186,7 @@ namespace Asoyon.Tests
                 Assert.AreEqual(BuildTarget.iOS, typeof(AsoValidatorWindow).GetField("platform", Hidden).GetValue(window), "the platform of the build that was stopped");
                 window.Run();
                 Assert.AreEqual(BuildTarget.iOS, typeof(AsoValidatorWindow).GetField("platform", Hidden).GetValue(window));
-                // As after a switch in the build settings.
+                // The state after a switch in the build settings.
                 typeof(AsoValidatorWindow).GetField("active", Hidden).SetValue(window, BuildTarget.PS4);
                 window.Run();
                 Assert.AreEqual(EditorUserBuildSettings.activeBuildTarget, typeof(AsoValidatorWindow).GetField("platform", Hidden).GetValue(window));
@@ -203,7 +197,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // Unity keeps the switches of a window over a compile and loses its findings.
+        // Unity keeps the serialized fields of a window over a compile, but loses its findings.
         [Test]
         public void TheWindowChecksAgainAfterACompile()
         {
@@ -212,12 +206,12 @@ namespace Asoyon.Tests
             AsoValidatorWindow window = AsoValidatorWindow.Open();
             try
             {
-                Repaint(window);
+                AsoWindowShot.Draw(window);
                 const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
                 typeof(AsoValidatorWindow).GetMethod("OnDisable", Hidden).Invoke(window, null);
                 ((System.Collections.IList)typeof(AsoValidatorWindow).GetField("findings", Hidden).GetValue(window)).Clear();
                 typeof(AsoValidatorWindow).GetMethod("OnEnable", Hidden).Invoke(window, null);
-                Repaint(window);
+                AsoWindowShot.Draw(window);
                 Assert.IsNotEmpty(window.Findings);
             }
             finally
@@ -241,12 +235,8 @@ namespace Asoyon.Tests
             {
                 Assert.AreEqual(broken, window.Findings.Count > 0);
                 window.position = new Rect(50, 50, 420, 620);
-                object view = typeof(EditorWindow).GetField("m_Parent", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
-                MethodInfo repaint = view.GetType().GetMethod("RepaintImmediately", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-                repaint.Invoke(view, null);
-                repaint.Invoke(view, null);
-                string folder = Environment.GetEnvironmentVariable("ASO_SHOTS");
-                if (!string.IsNullOrEmpty(folder)) AsoInspectorTests.Save(view, Path.Combine(folder, "Validator " + (broken ? "broken" : "sound") + (EditorGUIUtility.isProSkin ? " dark" : " light") + ".png"), 420, 620);
+                AsoWindowShot.Draw(window);
+                AsoWindowShot.Draw(window, "Validator " + (broken ? "broken" : "sound"));
             }
             finally
             {

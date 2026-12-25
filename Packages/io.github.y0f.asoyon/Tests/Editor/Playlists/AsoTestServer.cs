@@ -8,7 +8,7 @@ using System.Threading;
 
 namespace Asoyon.Tests
 {
-    // A web server on this computer, so that no test needs the network.
+    // A local web server, so that no test needs the network.
     public sealed class AsoTestServer : IDisposable
     {
         public sealed class Page
@@ -21,7 +21,7 @@ namespace Asoyon.Tests
         }
 
         public readonly string Address;
-        // "GET /path?query", in the order of arrival.
+        // "GET /path?query", in order of arrival.
         public readonly List<string> Asked = new List<string>();
         public readonly List<string> Bodies = new List<string>();
 

@@ -46,10 +46,10 @@ namespace Asoyon.Editor
 
         private static void Create(string path, MenuCommand command)
         {
-            // Unity runs the command once for every selected object when it comes from the hierarchy's context menu.
+            // From the hierarchy's context menu, Unity runs the command once per selected object.
             if (command.context != null && Selection.objects.Length > 1 && command.context != Selection.objects[0]) return;
             GameObject player = Create(path, command.context as GameObject);
-            // The calls for the other selected objects still have to see the old selection.
+            // The calls for the other selected objects still need the old selection.
             EditorApplication.delayCall += () => Finish(player);
         }
 
@@ -68,7 +68,7 @@ namespace Asoyon.Editor
             Undo.RegisterCreatedObjectUndo(player, "Create asoyon player");
             GameObjectUtility.EnsureUniqueNameForSibling(player);
             StageUtility.PlaceGameObjectInCurrentStage(player);
-            // A prefab that is open for editing has one root and is no scene: its scheduler comes with the world.
+            // An open prefab has one root and needs no scheduler: that belongs to the world scene.
             PrefabStage stage = PrefabStageUtility.GetCurrentPrefabStage();
             if (parent == null && stage != null) parent = stage.prefabContentsRoot;
             if (parent != null) Undo.SetTransformParent(player.transform, parent.transform, "Create asoyon player");
@@ -77,7 +77,7 @@ namespace Asoyon.Editor
             AsoConfig config = player.GetComponent<AsoConfig>();
             if (stage == null) EnsureScheduler(player.scene);
             if (AsoPlayerTextures.Shared(config)) AsoPlayerTextures.MakeOwn(config);
-            // One player at a time may set the shader globals (ASO0007).
+            // Only one player may set the shader globals (ASO0007).
             bool taken = AsoSceneProcessor.InScene<AsoConfig>(player.scene).Any(other => other != config && other.publishGlobals);
             if (taken && config.publishGlobals)
             {
@@ -99,7 +99,7 @@ namespace Asoyon.Editor
             return UdonSharpUndo.AddComponent<AsoLoadScheduler>(holder);
         }
 
-        // On the ground in front of the view, with the picture toward it. A quad is seen from its negative z side.
+        // Places the player on the ground in front of the view. A quad is seen from its negative z side.
         private static void Place(Transform player, SceneView view)
         {
             if (view == null || view.camera == null) return;

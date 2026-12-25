@@ -4,7 +4,7 @@ using System.IO;
 
 namespace Asoyon.Editor
 {
-    // VRChat's video allowlist, one rule per line in the form AsoHost.Matches reads.
+    // VRChat's video allowlist, one AsoHost.Matches rule per line.
     public static class AsoTrustedHosts
     {
         public const string DataPath = "Packages/io.github.y0f.asoyon/Runtime/Data/hosts.txt";

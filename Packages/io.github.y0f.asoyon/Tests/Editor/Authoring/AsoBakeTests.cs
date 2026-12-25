@@ -16,6 +16,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
+using VRC.SDK3.Components;
 using VRC.SDK3.Video.Components.AVPro;
 using VRC.SDKBase;
 using VRC.Udon;
@@ -75,7 +77,7 @@ namespace Asoyon.Tests
         {
             AsoConfig config = scene.Add();
             FieldInfo[] fields = typeof(AsoTiming).GetFields();
-            Assert.AreEqual(AsoK.CD_SPEED_MIN + 4, fields.Length, "all constants of 5.2");
+            Assert.AreEqual(AsoK.CD_VIEWER_WAIT + 4, fields.Length, "all constants");
             for (int i = 0; i < fields.Length; i++) fields[i].SetValue(config.timing, fields[i].FieldType == typeof(int) ? (object)(1000 + i) : 1000.5 + i);
             AsoPlayer player = Bake(config);
             for (int i = 0; i < fields.Length; i++)
@@ -121,6 +123,7 @@ namespace Asoyon.Tests
             config.speedMin = 0.3f;
             config.speedMax = 1.7f;
             config.nearRadius = 12.1f;
+            config.viewerWait = 2.6f;
 
             AsoPlayer player = Bake(config);
             Assert.AreEqual("https://a.example/1.mp4", player.defaultUrl.Get());
@@ -140,6 +143,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(0.3, player.cfgD[AsoK.CD_SPEED_MIN]);
             Assert.AreEqual(1.7, player.cfgD[AsoK.CD_SPEED_MAX]);
             Assert.AreEqual(12.1, player.cfgD[AsoK.CD_NEAR_RADIUS]);
+            Assert.AreEqual(2.6, player.cfgD[AsoK.CD_VIEWER_WAIT]);
             CollectionAssert.AreEqual(new[] { "Mio", "Ren" }, player.cfgAllowNames);
             CollectionAssert.AreEqual(new[] { "*.b.example" }, player.cfgDomains);
             Assert.IsTrue(AsoHost.InList("www.youtube.com", player.cfgTrustedHosts));
@@ -158,12 +162,13 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void TheTierTableAnswersLikeTheRuntimeDefaults([Values] AsoTier lockTier, [Values] bool enqueue)
+        public void TheTierTableAnswersLikeTheRuntimeDefaults([Values] AsoTier lockTier, [Values] AsoTier grantTier, [Values] bool enqueue)
         {
             AsoConfig config = scene.Add();
             config.lockTier = lockTier;
+            config.grantTier = grantTier;
             config.lockedAllowsEnqueue = enqueue;
-            // An asset from before an action was added has a shorter row.
+            // An asset saved before an action was added has a shorter row.
             config.actionTiersLocked = new AsoActionTier[0];
             AsoPlayer player = Bake(config);
             Assert.AreEqual(2 * AsoK.ACT_COUNT, player.cfgTiers.Length);
@@ -194,6 +199,18 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void AGrantCellBelowTheLockKeepsGrantsOutOfTheLock()
+        {
+            AsoConfig config = scene.Add();
+            config.actionTiersUnlocked[AsoK.ACT_GRANT] = AsoActionTier.Everyone;
+            AsoPlayer player = Bake(config);
+            Assert.AreEqual(AsoK.RES_LOCKED, AsoPerm.Check(PermissionBag(player.cfgI, player.cfgTiers, true), AsoK.ACT_SEEK, AsoK.TIER_GRANTED, false));
+            Assert.AreEqual(AsoK.RES_OK, AsoPerm.Check(PermissionBag(player.cfgI, player.cfgTiers, true), AsoK.ACT_SEEK, AsoK.TIER_MASTER, false));
+            Assert.AreEqual(AsoK.TIER_EVERYONE, player.cfgTiers[AsoK.ACT_GRANT]);
+            Assert.AreEqual(AsoK.TIER_MASTER, player.cfgTiers[AsoK.ACT_COUNT + AsoK.ACT_GRANT]);
+        }
+
+        [Test]
         public void EveryBehaviourKnowsItsNeighbours()
         {
             AsoConfig config = scene.Add();
@@ -219,10 +236,10 @@ namespace Asoyon.Tests
             AsoUI[] panels = root.GetComponentsInChildren<AsoUI>(true);
             CollectionAssert.Contains(panels, panel);
             CollectionAssert.AreEquivalent(panels.Concat(new UdonSharpBehaviour[] { player.subtitles, player.diagnostics }), strings.subscribers);
-            CollectionAssert.AreEqual(new UdonSharpBehaviour[] { strings, player, player.subtitles }.Concat(panels), player.prefs.subscribers);
+            CollectionAssert.AreEqual(new UdonSharpBehaviour[] { strings, player, player.subtitles, player.diagnostics }.Concat(panels), player.prefs.subscribers);
         }
 
-        // C.6 lets the owner of a behaviour add a reference to a neighbour; this covers fields that do not exist yet.
+        // Finds the fields by reflection, so a reference added later is covered too.
         [Test]
         public void EveryReferenceToANeighbourIsFilled()
         {
@@ -333,6 +350,10 @@ namespace Asoyon.Tests
             AsoSpeaker speaker = AsoConfigEditor.AddSpeaker(config, extra);
             speaker.channel = AsoSpeakerChannel.Three;
             speaker.audioLinkRole = AsoAudioLinkRole.Tap;
+            speaker.level = 0.3f;
+            VRCSpatialAudioSource spatial = extra.gameObject.AddComponent<VRCSpatialAudioSource>();
+            spatial.UseAudioSourceVolumeCurve = false;
+            spatial.Far = 12f;
             AudioSource music = new GameObject("Music").AddComponent<AudioSource>();
             config.bgmSources = new[] { null, music };
             config.bgmFadeSeconds = 2f;
@@ -353,6 +374,10 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.SPK_ROLE_TAP, audio.speakerAudioLinkRole[balcony]);
             int right = Array.FindIndex(audio.speakers, source => source.name == "Right");
             Assert.AreEqual(new[] { -1, 1, 0, 0 }, new[] { left, right, center, balcony }.Select(i => audio.speakerSides[i]).ToArray());
+            Assert.AreEqual(1f, audio.speakerLevels[left], "the volume of the Audio Source is not a level");
+            Assert.AreEqual(0.3f, audio.speakerLevels[balcony]);
+            Assert.AreEqual(audio.speakers[left].maxDistance, audio.speakerReach[left]);
+            Assert.AreEqual(12f, audio.speakerReach[balcony], "VRChat fades it out at Far");
             SerializedObject channel = new SerializedObject(extra.GetComponent<VRCAVProVideoSpeaker>());
             Assert.AreEqual("Three", ((VRCAVProVideoSpeaker.ChannelMode)channel.FindProperty("mode").intValue).ToString());
             Assert.IsNotNull(channel.FindProperty("videoPlayer").objectReferenceValue);
@@ -386,6 +411,31 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoScreenMode.OutputTexture, AsoConfigEditor.AddScreen(config, wall).mode);
             Bake(config);
             Assert.AreSame(shared, wall.sharedMaterial);
+        }
+
+        [Test]
+        public void AnUntouchedObjectBecomesADirectScreenWithSubtitles()
+        {
+            AsoConfig config = scene.Add();
+            Renderer wall = GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>();
+            AsoScreen screen = AsoConfigEditor.AddScreen(config, wall);
+            Assert.AreEqual(AsoScreenMode.Direct, screen.mode);
+            Assert.AreSame(AsoAssets.Load<Material>(AsoAssets.Screen), wall.sharedMaterial);
+            AsoConfigEditor.AddScreen(config, wall);
+            Assert.AreEqual(1, wall.transform.childCount, "a second time adds nothing");
+            TMP_Text text = wall.transform.Find(AsoBakeText.OverlayName).GetComponentInChildren<TMP_Text>(true);
+            CollectionAssert.Contains(Bake(config).subtitles.targets, text);
+        }
+
+        [Test]
+        public void ADomeGetsNoSubtitleText()
+        {
+            AsoConfig config = scene.Add();
+            GameObject dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            dome.AddComponent<AsoScreen>().kind = AsoScreenKind.Sphere;
+            AsoConfigEditor.AddScreen(config, dome.GetComponent<Renderer>());
+            Assert.AreEqual(0, dome.transform.childCount);
+            Assert.AreSame(AsoAssets.Load<Material>(AsoAssets.Screen360), dome.GetComponent<Renderer>().sharedMaterial);
         }
 
         [Test]
@@ -462,6 +512,90 @@ namespace Asoyon.Tests
             Assert.IsFalse(EditorUtility.IsPersistent(output.skyboxMaterial), "the frame is written into it");
         }
 
+        public static IEnumerable<TestCaseData> Readers()
+        {
+            Action<AsoConfig> nobody = config => { };
+            Action<AsoConfig> always = config => config.outputAlwaysLive = true;
+            Action<AsoConfig> screen = config => config.GetComponentInChildren<AsoScreen>().mode = AsoScreenMode.OutputTexture;
+            Action<AsoConfig> material = config => GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Unlit/Texture")) { mainTexture = config.outputTexture };
+            Action<AsoConfig> image = config => new GameObject("Image").AddComponent<RawImage>().texture = config.outputTexture;
+            Action<AsoConfig> light = config =>
+            {
+                Light sun = new GameObject("Light").AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.cookie = config.outputTexture;
+            };
+            Action<AsoConfig> listener = config => config.listeners = new AsoListener[] { new GameObject("Spy").AddComponent<AsoListenerSpy>() };
+            yield return new TestCaseData(nobody, true).SetName("TheOutputTextureIsUnread, nobody");
+            yield return new TestCaseData(always, false).SetName("TheOutputTextureIsUnread, the setting");
+            yield return new TestCaseData(screen, false).SetName("TheOutputTextureIsUnread, a screen");
+            yield return new TestCaseData(material, false).SetName("TheOutputTextureIsUnread, a material");
+            yield return new TestCaseData(image, false).SetName("TheOutputTextureIsUnread, an image");
+            yield return new TestCaseData(light, false).SetName("TheOutputTextureIsUnread, a light");
+            yield return new TestCaseData(listener, false).SetName("TheOutputTextureIsUnread, a listener");
+        }
+
+        [TestCaseSource(nameof(Readers))]
+        public void TheOutputTextureIsUnreadOnlyWhenNothingInTheSceneTakesIt(Action<AsoConfig> add, bool unread)
+        {
+            AsoConfig config = scene.Add();
+            add(config);
+            Assert.AreEqual(unread, Bake(config).output.outputUnread);
+        }
+
+        [TestCase(true, false, false, true)]
+        [TestCase(true, true, false, false)]
+        [TestCase(true, true, true, true)]
+        [TestCase(false, true, true, false)]
+        public void PhonesShareThePictureOnlyWhenAsked(bool share, bool mobile, bool alsoMobile, bool shared)
+        {
+            AsoConfig config = scene.Add();
+            config.publishGlobals = share;
+            config.publishGlobalsMobile = alsoMobile;
+            AsoOutput output = Bake(config, mobile).output;
+            Assert.AreEqual(shared, output.publishGlobals);
+            Assert.AreEqual(mobile ? AsoBakeMedia.MobileGlobalInterval : 0f, output.globalInterval);
+        }
+
+        [Test]
+        public void PhonesShareThePictureWithAShaderOfTheWorld()
+        {
+            const string path = "Assets/AsoGlobalReader.shader";
+            const string source = "Shader \"Hidden/AsoGlobalReader\" { SubShader { Pass { CGPROGRAM\n#pragma vertex vert_img\n#pragma fragment frag\n#include \"UnityCG.cginc\"\n"
+                + "sampler2D _Udon_VideoTex;\nfixed4 frag(v2f_img i) : SV_Target { return tex2D(_Udon_VideoTex, i.uv); }\nENDCG } } }";
+            try
+            {
+                File.WriteAllText(path, source);
+                AssetDatabase.ImportAsset(path);
+                AsoConfig config = scene.Add();
+                Renderer wall = GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>();
+                wall.sharedMaterial = new Material(AssetDatabase.LoadAssetAtPath<Shader>(path));
+                Assert.IsTrue(Bake(config, true).output.publishGlobals);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AScreenAndItsSubtitlesFollowTheMirrorSetting(bool readable)
+        {
+            AsoConfig config = scene.Add();
+            AsoScreen screen = config.GetComponentInChildren<AsoScreen>();
+            Assert.IsTrue(screen.readableInMirrors, "on by default");
+            screen.readableInMirrors = readable;
+            Renderer renderer = screen.GetComponent<Renderer>();
+            Material before = renderer.sharedMaterial;
+            Bake(config);
+            float flip = readable ? 1f : 0f;
+            TMP_Text text = renderer.transform.Find(AsoBakeText.OverlayName).GetComponentInChildren<TMP_Text>(true);
+            Assert.AreEqual(flip, renderer.sharedMaterial.GetFloat("_AsoMirrorFlip"));
+            Assert.AreEqual(flip, text.fontSharedMaterial.GetFloat("_AsoMirrorFlip"));
+            Assert.AreEqual(1f, before.GetFloat("_AsoMirrorFlip"), "the packaged material is not written");
+        }
+
         [Test]
         public void PanelsShortcutsAndTheDebugPanelAreJoined()
         {
@@ -480,10 +614,28 @@ namespace Asoyon.Tests
 
             AsoDiagnostics diagnostics = player.diagnostics;
             Assert.AreEqual(AsoAssets.Version, diagnostics.version);
-            Assert.AreEqual("<color=#7fe0c0>", diagnostics.accentTag);
+            Assert.AreEqual("<color=#7fe0c0>", diagnostics.litTag);
+            foreach (AsoUI panel in panels)
+            {
+                Assert.AreEqual(config.theme.accent, panel.palette[AsoUI.PAL_ACCENT]);
+                CollectionAssert.AreEqual(AsoPalette.Choices(panel.palette), panel.palettes);
+                CollectionAssert.AreEqual(panel.palettes, diagnostics.palettes);
+                Assert.AreEqual(panel.palette[AsoUI.PAL_ACCENT], panel.keyFill[AsoUI.K_PLAY].color);
+            }
             Assert.AreSame(diagnostics.panel, diagnostics.GetComponentInChildren<Canvas>(true).gameObject);
             Assert.IsTrue(diagnostics.groupValues.Length > 0 && diagnostics.groupValues.All(text => text != null));
             Assert.AreEqual(1, diagnostics.panel.GetComponentInChildren<UnityEngine.UI.Button>(true).onClick.GetPersistentEventCount());
+        }
+
+        [Test]
+        public void ACreatorCanHideTheLinkOfTheVideo([Values] bool shown)
+        {
+            AsoConfig config = scene.Add();
+            config.showLink = shown;
+            GameObject root = config.gameObject;
+            Bake(config);
+            AsoUI panel = root.GetComponentsInChildren<AsoUI>(true).Single(one => !one.handheld);
+            Assert.AreEqual(shown, panel.currentLinkRow.activeSelf);
         }
 
         [Test]
@@ -497,6 +649,18 @@ namespace Asoyon.Tests
             AsoShortcuts keys = Object.FindObjectsOfType<AsoShortcuts>(true).Single(one => one.subtitlesKey != KeyCode.None);
             Assert.AreEqual(KeyCode.F8, keys.fullscreenKey);
             CollectionAssert.Contains(keys.panels, copy.GetComponent<AsoUI>());
+        }
+
+        [TestCase(KeyCode.F8, "F8 / Esc")]
+        [TestCase(KeyCode.F4, "F4 / Esc")]
+        [TestCase(KeyCode.None, "Esc")]
+        public void FullscreenNamesTheKeysThatLeaveIt(KeyCode key, string expected)
+        {
+            AsoConfig config = scene.Add();
+            GameObject root = config.gameObject;
+            AsoPlayerScene.Of<AsoShortcuts>(root).fullscreenKey = key;
+            Bake(config);
+            Assert.AreEqual(expected, AsoPlayerScene.Of<AsoOverlay>(root).exitKeys);
         }
 
         [Test]
@@ -582,6 +746,43 @@ namespace Asoyon.Tests
                 Assert.AreEqual(0, AsoRemap.PickVariant(rules, 0, 1, AsoK.PLATFORM_PC, AsoK.BACKEND_AVPRO, height, false), height.ToString());
                 Assert.AreEqual(-1, AsoRemap.PickVariant(rules, 0, 1, AsoK.PLATFORM_PC, AsoK.BACKEND_AVPRO, height - 1, false), height.ToString());
             }
+        }
+
+        [Test]
+        public void APlaylistThatIsSwitchedOffIsLeftOut()
+        {
+            AsoConfig config = scene.Add(AsoMenuSetup.Preset("With Playlist"));
+            AsoPlaylist films = config.autoplayPlaylist;
+            GameObject folder = new GameObject("Seasonal");
+            folder.transform.SetParent(films.transform.parent);
+            AsoPlaylist winter = new GameObject("Winter").AddComponent<AsoPlaylist>();
+            winter.transform.SetParent(folder.transform);
+            AsoPlaylist songs = AsoConfigEditor.AddPlaylist(config);
+            songs.playlistName = "Songs";
+            config.autoplayPlaylist = songs;
+            films.gameObject.SetActive(false);
+            folder.SetActive(false);
+            Assert.AreEqual(3, AsoBakeContent.Playlists(config).Length, "the editor shows them all");
+
+            AsoPlayer player = Bake(config);
+            CollectionAssert.AreEqual(new[] { "Songs" }, player.content.listName);
+            Assert.AreEqual(0, player.cfgI[AsoK.CI_AUTOPLAY_LIST]);
+        }
+
+        [Test]
+        public void AStartPlaylistThatIsSwitchedOffDoesNotStart()
+        {
+            AsoConfig config = scene.Add(AsoMenuSetup.Preset("With Playlist"));
+            config.autoplayPlaylist.gameObject.SetActive(false);
+            Assert.AreEqual(-1, AsoBakePlayer.Ints(config)[AsoK.CI_AUTOPLAY_LIST]);
+        }
+
+        [Test]
+        public void APlayerThatIsSwitchedOffKeepsItsPlaylists()
+        {
+            AsoConfig config = scene.Add(AsoMenuSetup.Preset("With Playlist"));
+            config.gameObject.SetActive(false);
+            CollectionAssert.AreEqual(new[] { "Blender films" }, Bake(config).content.listName);
         }
 
         [Test]
@@ -680,7 +881,7 @@ namespace Asoyon.Tests
         public void TwoPlayersShareNothing()
         {
             GameObject first = scene.Add().gameObject;
-            // A copy made by hand, without the setup command that would give it its own textures.
+            // A copy made by hand, so it still has the textures of the first player.
             GameObject second = Object.Instantiate(first);
             // The raw texture is only drawn when something reads it.
             GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(AsoVrslSetup.DmxMaterial);
@@ -701,7 +902,7 @@ namespace Asoyon.Tests
             Assert.IsEmpty(owned.Select(item => item.name + " " + item.GetType().Name));
             foreach (int[] array in new[] { a.cfgI, a.cfgTiers }) Assert.IsTrue(array != b.cfgI && array != b.cfgTiers);
 
-            // The frame of one player must not appear on the other's texture. The second one is asked, because the first draws into the assets of the package.
+            // Tested on the second player, because the first draws into the assets of the package.
             Texture2D frame = new Texture2D(8, 8);
             b.output._SetSource(frame, false, false, 8, 8);
             b.output._SetState(AsoK.OUT_PLAYING);

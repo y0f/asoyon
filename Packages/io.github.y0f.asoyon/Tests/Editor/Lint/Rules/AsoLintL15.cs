@@ -8,7 +8,7 @@ namespace Asoyon.Tests
 {
     public sealed class AsoLintL15 : AsoLintRule
     {
-        // The request API. A method that reaches AsoKernel.PostRequest is a request whatever its name.
+        // The request API. Any other method that reaches AsoKernel.PostRequest also counts as a request.
         private static readonly HashSet<string> Requests = new HashSet<string>
         {
             "PlayUrl", "PlayUrlAt", "Enqueue", "EnqueueWithSubtitle", "QueueRemove", "QueueMove", "_QueueClear", "PlayEntry", "PlayTrack",

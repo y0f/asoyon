@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // The behaviours of one player, found by the child names of the prefab.
+    // The behaviours of one player, found by the object names of the prefab.
     public sealed class AsoPlayerParts
     {
         public readonly AsoConfig Config;

@@ -86,6 +86,13 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void AnExportKeepsAStreamThatTheCreatorDidNotMarkAsLive()
+        {
+            list.entries = new[] { new AsoPlaylistEntry { url = new VRCUrl("https://www.twitch.tv/someone") } };
+            Assert.IsFalse(One(AsoPlaylistJson.Read(AsoPlaylistJson.Write(new[] { list }), "x.json", "")).Entries.Single().live);
+        }
+
+        [Test]
         public void EmptyAndMissingLinksAreWrittenAsEmptyText()
         {
             list.entries = new[] { new AsoPlaylistEntry { url = null, urlMobile = new VRCUrl(""), title = null, variants = null, subtitles = null } };
@@ -102,7 +109,7 @@ namespace Asoyon.Tests
             CollectionAssert.AreEqual(new[] { "https://example.com/play/one", "https://example.com/play/mobile-only" }, read.Entries.Select(entry => entry.url.Get()));
             Assert.AreEqual(720, read.Entries[0].variants.Single().maxResolution);
             Assert.AreEqual(AsoPlatforms.Android, read.Entries[0].variants.Single().platforms);
-            // One row has no link, one subtitle file is not there, one backend and one device are not known.
+            // One row without a link, one missing subtitle file, one unknown backend and one unknown device.
             Assert.AreEqual(4, read.Notes.Count, string.Join("\n", read.Notes));
             Assert.AreEqual("", read.Entries[1].urlMobile.Get());
         }

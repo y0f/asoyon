@@ -5,7 +5,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests.Sim
 {
-    // The rows of the scenario table that are about authority, state, queue and requests.
     public class SimAuthorityScenarios : SimScenario
     {
         [TestCase(true)]
@@ -187,7 +186,7 @@ namespace Asoyon.Tests.Sim
             int serials = Serials(sleeper);
             int[] queue = next.QueueIds();
             W.Wake(sleeper);
-            // For some seconds the woken client still sees the owner that left, which is in no roster any more.
+            // For some seconds the woken client still sees the departed owner, which is in no roster.
             double until = W.Now + 4.0;
             while (W.Now < until)
             {
@@ -233,7 +232,7 @@ namespace Asoyon.Tests.Sim
             behind.StateFault = null;
             behind.EventFault = null;
             Takeover(behind);
-            // A pause issued against the discSeq the new authority never held would be stale (cold).
+            // A pause issued against a discSeq that the new authority never held would be refused as stale.
             Until(() => other.I(AsoK.I_REV) == behind.I(AsoK.I_REV), 10.0, "the other client holds the core of the new authority");
             Ok(other, other.SetPaused(true));
             Run(3.0);
@@ -613,7 +612,7 @@ namespace Asoyon.Tests.Sim
             int remove = viewer.RemoveSubtitle(0);
             Run(0.5);
             Takeover(Viewers[0]);
-            // The first copy was applied, so the resend finds another URL at that index: RES_STALE, shown neutrally.
+            // The first copy was applied, so the resend finds another URL at that index: RES_STALE.
             Result(viewer, remove, AsoK.RES_STALE, AsoK.DEF_REQ_EXPIRY);
             VRC.SDKBase.VRCUrl[] left = (VRC.SDKBase.VRCUrl[])Auth.Bag[AsoK.BAG_SUB_URL];
             Assert.AreEqual(1, left.Length);
@@ -758,7 +757,7 @@ namespace Asoyon.Tests.Sim
             {
                 if (c == hung) continue;
                 Assert.AreEqual(media, c.MediaId);
-                // A claim that becomes an unconfirmed authority stamps its copy anew: the queue is unchanged in what it holds.
+                // A claimant that becomes an unconfirmed authority restamps its copy without changing the queue.
                 Assert.AreEqual(queue, c.QueueIds());
                 Assert.IsFalse(c.Acting);
                 Assert.IsFalse(c.Trace.Serials.Exists(s => s.Sent), "client " + c.Id + " wrote synced state");
@@ -781,7 +780,7 @@ namespace Asoyon.Tests.Sim
             Until(() => Viewers.Exists(c => c.Trace.Count(AsoK.CMD_TAKE_OWNERSHIP) > 0), 30.0, "a candidate tries");
             SimClient candidate = W.Clients.Find(c => c.Trace.Count(AsoK.CMD_TAKE_OWNERSHIP) > 0);
             Until(() => candidate.OwnerView == hung.Id && candidate.Role == AsoK.R_VIEWER, 6.0, "the take is reverted");
-            // For CLAIM_CONFIRM plus the revert delay it sees itself as owner and serialises as an unconfirmed authority: nothing of it is sent.
+            // Until the revert it sees itself as owner and serialises unconfirmed, but nothing of it is sent.
             Assert.IsFalse(candidate.Trace.Serials.Exists(s => s.Sent));
             Assert.IsFalse(candidate.Trace.Serials.Exists(s => s.Confirmed));
             Assert.AreEqual(media, candidate.MediaId);
@@ -869,7 +868,7 @@ namespace Asoyon.Tests.Sim
             Until(() => Auth.QueueIds().Length == 0, 3.0, "the clear is applied");
             int kept = Enqueue(adder, B);
             Until(() => Array.IndexOf(next.QueueIds(), kept) >= 0, 5.0, "the next authority holds the newer entry");
-            // The dedupe table of the old authority is gone: what refuses the resend is the queue stamp the request was made against.
+            // The new authority has no dedupe table from the old one: the queue stamp in the request is what refuses the resend.
             Takeover(next);
             clearer.EventFault = null;
             Until(() => clearer.Trace.ResultOf(reqId) >= 0, 25.0, "a result for the clear");
@@ -884,7 +883,7 @@ namespace Asoyon.Tests.Sim
             int media = PlayAll(LONG);
             SimClient hung = Auth, candidate = Viewer;
             W.Freeze(hung, 10000.0);
-            // It cannot take over, it has no state; it sees the hung client as owner and says so to whoever sends it a full beat.
+            // It has no state, so it cannot take over, but it tells whoever sends it a full beat that the hung client is the owner.
             SimClient late = JoinWithout(AsoK.SYNC_ALL);
             Until(() => candidate.IsAuthority, 60.0, "the candidate takes the ownership for itself");
             double until = W.Now + 3.0 * AsoK.DEF_CONFIRM_TIMEOUT;
@@ -898,7 +897,7 @@ namespace Asoyon.Tests.Sim
             Holds(25);
         }
 
-        // Lossy-events seed 387843: the core and the queue of the next owner agree with each other, and both are older than its history.
+        // The core and the queue of the next owner agree with each other, but both are older than its history.
         [Test]
         public void NextOwnerMissedCoreAndQueueButHoldsTheNewHistory_NothingIsPlayedTwice()
         {
@@ -914,7 +913,7 @@ namespace Asoyon.Tests.Sim
             Quiet(1, 2);
         }
 
-        // Wake-late seed 365169: only the cores that played the first entry and then the second reached the next owner.
+        // Only the cores of the two starts reached the next owner.
         [Test]
         public void NextOwnerMissedQueueAndHistoryOfTwoStarts_TheFirstEntryIsNotStartedAgain()
         {
@@ -952,8 +951,7 @@ namespace Asoyon.Tests.Sim
             return first;
         }
 
-        // Hung-reverted seed 398291 and hung-never seed 393182: what a client wrote under an ownership that VRChat never gave it counts
-        // above everything the others wrote meanwhile, and went out to nobody.
+        // State written under an ownership that VRChat never granted is stamped above all other writes, but reached nobody.
         [TestCase(SimProfile.HUNG_REVERTED)]
         [TestCase(SimProfile.HUNG_NEVER)]
         public void ClientThatActedForItselfWakesAsOwner_TakesTheStateThatWentOut(int hungTake)
@@ -993,7 +991,7 @@ namespace Asoyon.Tests.Sim
             Quiet(1, 2, 14);
         }
 
-        // Hung-reverted seed 614958 and wake-late seed 439823: an authority that came back with its own copy had forgotten the requests in it.
+        // An authority that comes back with its own copy must still know the requests applied in it.
         [Test]
         public void AuthorityComesBackWithItsOwnCopy_ARequestWhoseAnswerWasLostIsNotAppliedAgain()
         {
@@ -1025,7 +1023,7 @@ namespace Asoyon.Tests.Sim
             Quiet(1, 13, 14);
         }
 
-        // Lossy-events seed 361753: the wait of one doubt was counted for the next, which began before a tick had seen the first one end.
+        // The second doubt begins before a tick has seen the first one end.
         [Test]
         public void NewEpochEndsOneDoubtAndBeginsAnother_TheWaitStartsAgain()
         {
@@ -1051,7 +1049,7 @@ namespace Asoyon.Tests.Sim
             Until(() => W.Authority() != null, 45.0, "an authority");
         }
 
-        // Lossy-events seed 1224547: the same, with a core that waited in the receive slots and was applied before the end of the first doubt was seen.
+        // The second doubt begins with a core held in the receive slots, applied before the end of the first doubt was seen.
         [Test]
         public void HeldCoreOfANewEpochBeginsAnotherDoubt_TheWaitStartsAgain()
         {
@@ -1086,7 +1084,7 @@ namespace Asoyon.Tests.Sim
             Assert.IsFalse(behind.HasState, "a few seconds of the second doubt have passed");
         }
 
-        // Lossy-events seed 1215952: a player who never received the state started the instance anew, with stamps that count from one.
+        // A player who never received the state boots the instance anew, with stamps that count from one.
         [Test]
         public void SleeperHoldsAnOlderStateThatCountsHigher_TakesTheStateThatWentOut()
         {
@@ -1117,7 +1115,6 @@ namespace Asoyon.Tests.Sim
             Quiet(1, 2, 14);
         }
 
-        // Lossy-events seed 1479081: the report that would confirm a new authority is a fault of the quiet time as any other.
         [Test]
         public void ReportToANewAuthorityIsLost_ItActsWithinThirtySeconds()
         {

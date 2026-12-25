@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Asoyon.Tests
 {
-    // This project has no "TMP Essential Resources", without which TextMeshPro asks for an import and throws while it lays out text.
-    // Gives it plain settings for the length of a test.
+    // Without "TMP Essential Resources", which this project lacks, TextMeshPro asks for an import and throws during layout.
+    // Provides plain settings for the length of a test.
     public sealed class AsoTmpSettings : IDisposable
     {
         private const BindingFlags Hidden = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;

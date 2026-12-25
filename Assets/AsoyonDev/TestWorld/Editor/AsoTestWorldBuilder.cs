@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.TestWorld
 {
-    // The world for the manual checklist, made anew by one command. No lights and no bake: every surface brings its own colour.
+    // Builds the world for the manual checklist. All surfaces are unlit, so there are no lights and no bake.
     public static class AsoTestWorldBuilder
     {
         public const string Folder = "Assets/AsoyonDev/TestWorld";
@@ -53,7 +53,7 @@ namespace Asoyon.TestWorld
         private static readonly Color32 Soft = new Color32(0xca, 0xba, 0xd2, 0xff);
         private static readonly Color32 Accent = new Color32(0xff, 0x8f, 0xc0, 0xff);
 
-        // Public test files. The cartoon is from 1956, in the public domain and in the old 4:3 shape.
+        // Public test files. OldShape is a 4:3 cartoon from 1956 in the public domain.
         private const string OldShape = "https://archive.org/download/Popeye_forPresident/Popeye_forPresident_512kb.mp4";
         private const string Insecure = "http://media.w3.org/2010/05/sintel/trailer.mp4";
         private const string Stream = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
@@ -148,7 +148,7 @@ namespace Asoyon.TestWorld
                 if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(Folder, Path.GetFileName(folder));
             }
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // The textures of a player are filed under the name of its scene.
+            // Saved first: the textures of a player go into a folder named after its scene.
             EditorSceneManager.SaveScene(scene, ScenePath);
             Room();
             World();
@@ -243,7 +243,6 @@ namespace Asoyon.TestWorld
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
-        // Nobody can see it and nobody falls off.
         private static void Fence(Transform room, Vector3 position, Vector3 size)
         {
             GameObject fence = new GameObject("Fence");
@@ -278,7 +277,7 @@ namespace Asoyon.TestWorld
             config.name = "Main player";
             config.transform.position = new Vector3(0f, 0f, PlayerDistance);
             config.debugPanel = true;
-            // An item begins from silence, so the log of a test holds nothing of an earlier video.
+            // Without autoplay the log of a test holds nothing of an earlier video.
             config.autoplay = AsoAutoplay.None;
 
             AsoPlaylistEntry[] films = config.autoplayPlaylist.entries;
@@ -316,7 +315,7 @@ namespace Asoyon.TestWorld
             return config;
         }
 
-        // Next to the scene, in place of the ones of the last run. The assets keep their names and with them their ids.
+        // Overwrites the assets of the last run next to the scene, so their GUIDs stay the same.
         private static void MoveTextures(AsoConfig config)
         {
             string made = AsoPlayerTextures.SceneFolder(config.gameObject.scene);
@@ -377,7 +376,7 @@ namespace Asoyon.TestWorld
             return station;
         }
 
-        // One canvas for a whole wall, so that its shapes and its texts are drawn together.
+        // One canvas for each wall, so its shapes and texts batch.
         private static void Wall(string name, Vector3 position, float turn, Board[] boards, AsoTestStation[] stations)
         {
             GameObject wall = new GameObject(name, typeof(RectTransform));
@@ -439,7 +438,7 @@ namespace Asoyon.TestWorld
             Button button = key.gameObject.AddComponent<Button>();
             button.targetGraphic = shape;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
-            // These multiply the colour of the key.
+            // Button colours multiply the colour of the image.
             ColorBlock colours = ColorBlock.defaultColorBlock;
             colours.normalColor = new Color(0.86f, 0.86f, 0.86f);
             colours.selectedColor = colours.normalColor;

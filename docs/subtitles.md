@@ -26,7 +26,7 @@ Whoever added the current video, or someone who can unlock the player, can add a
 - The player picks the track in the viewer's language. The viewer can choose another.
 - **Size** and **Subtitle offset** (up to 10 seconds either way) are personal. In VR, **Attach to view** keeps the text in front of the viewer.
 
-A screen that you added yourself may need a text object. Its inspector then shows **Add it**.
+A flat screen added on the tab **Screens** gets its text for subtitles by itself. If you added the component **Aso Screen** by hand, press **Add it** in its inspector.
 
 ## Limits
 

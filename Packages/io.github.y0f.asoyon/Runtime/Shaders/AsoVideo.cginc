@@ -28,8 +28,7 @@ float3 AsoLinearToSRGB(float3 c)
     return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(abs(c), 1.0 / 2.4) - 0.055;
 }
 
-// Maps a point of a surface with aspect `surface` to a point of a picture with aspect `picture`.
-// A result outside 0..1 lies on a bar.
+// Maps surface uv to picture uv. A result outside 0..1 lies on a bar.
 float2 AsoFit(float2 uv, float picture, float surface, float fit)
 {
     float r = surface / max(picture, 0.0001);
@@ -45,7 +44,7 @@ float AsoInside(float2 uv)
     return s.x * s.y;
 }
 
-// uv is upright picture space; rect selects the eye (scale xy, offset zw) inside the frame.
+// uv is upright; rect selects the eye (scale xy, offset zw) inside the frame.
 float3 AsoVideoGrad(float2 uv, float4 rect, float2 dx, float2 dy)
 {
     float2 st = uv * rect.xy + rect.zw;
@@ -63,7 +62,6 @@ float3 AsoVideo(float2 uv, float4 rect)
     return AsoVideoGrad(uv, rect, ddx(uv), ddy(uv));
 }
 
-// The whole picture for a flat surface: video with bars, a state texture, or black.
 float3 AsoPicture(float2 uv, float surface, float fit, float4 rect)
 {
     float2 p = AsoFit(uv, _AsoVideoAspect, surface, fit);

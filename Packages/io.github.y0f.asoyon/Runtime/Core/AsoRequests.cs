@@ -8,7 +8,7 @@ namespace Asoyon.Core
         private const double BACKOFF_FIRST = 0.5;
         private const double BACKOFF_MAX = 2.0;
         private const int DEFERRALS_MAX = 2;
-        // Where the request's a0..a3 sit in the stored event arguments (kind, reqId, a0..a3).
+        // Index of a0 in the stored event arguments (kind, reqId, a0..a3).
         private const int P_A0 = AsoK.P_ARG + 2;
 
         public static int PostRequest(object[] bag, int kind, int[] argI, double[] argD, object[] argO)
@@ -32,7 +32,7 @@ namespace Asoyon.Core
             bi[AsoK.I_REQ_COUNTER] = reqId;
             FillExpectations(bi, kind, argI);
 
-            // The event carries (kind, reqId, a0..a3); the caller's array is used for it and then put back.
+            // The event carries (kind, reqId, a0..a3): it borrows the caller's array, which is restored afterwards.
             int a0 = argI[0];
             int a1 = argI[1];
             int a2 = argI[2];
@@ -61,7 +61,7 @@ namespace Asoyon.Core
             return reqId;
         }
 
-        // What makes a resend the same request: the entry id of an enqueue, the hash of the subtitle URL the requester saw.
+        // Identifies a resend as the same request: the entry id of an enqueue, the hash of the subtitle URL the requester saw.
         private static void FillIdentity(object[] bag, int kind, int[] argI)
         {
             if (kind == AsoK.REQ_ENQUEUE)
@@ -151,7 +151,7 @@ namespace Asoyon.Core
             Send(bag, slot, false);
         }
 
-        // Someone who asks for a link that failed wants it tried again, whatever this client remembers of it.
+        // Asking for a link that failed must try it again, so its dead mark is cleared.
         private static void ForgetAsked(object[] bag, int[] argI, object[] argO)
         {
             int a1 = argI[3];
@@ -211,7 +211,7 @@ namespace Asoyon.Core
                 int atD = slot * AsoK.PD_STRIDE;
                 int reqId = pi[at + AsoK.P_REQ_ID];
                 if (reqId == 0) continue;
-                // A timeout is reported only after the synced state was checked.
+                // Tested before the expiry: a request that is visible in the state did not time out.
                 if (ConfirmedByState(bag, slot))
                 {
                     Complete(bag, slot, AsoK.RES_OK);
@@ -228,7 +228,7 @@ namespace Asoyon.Core
 #endif
                 if (pi[at + AsoK.P_STATE] == AsoK.P_WAIT_STATE)
                 {
-                    // Acknowledged but not visible: send it again and ask for the queue.
+                    // Acknowledged but not visible in the state.
                     pd[atD + AsoK.PD_SENT] = now;
                     Send(bag, slot, false);
                     if (bi[AsoK.I_OWNER_ID] != bi[AsoK.I_LOCAL_ID])
@@ -239,7 +239,7 @@ namespace Asoyon.Core
                 }
                 else if (pi[at + AsoK.P_NOT_OWNER] != 0)
                 {
-                    // Not counted as a try.
+                    // Does not count as a try.
                     pd[atD + AsoK.PD_SENT] = now;
                     Send(bag, slot, false);
                 }
@@ -271,12 +271,12 @@ namespace Asoyon.Core
                 AsoKernel.Emit(bag, AsoK.CMD_SEND_REQUEST, slot, onlyIfNotQueued ? 1 : 0, 0, 0.0, null);
                 return true;
             }
-            // The owner's own requests never travel as events (V14).
+            // The owner's own requests never travel as events.
             if (bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY && bi[AsoK.I_CONFIRMED] != 0)
             {
                 if (bi[AsoK.I_IN_HANDLE] != 0)
                 {
-                    // Released by Confirm inside another request: AsoAuthority.Handle runs Retries when that one is done.
+                    // Confirm released it inside another request: AsoAuthority.Handle runs Retries when that one is done.
                     pi[at + AsoK.P_NOT_OWNER] = 1;
                     pd[atD + AsoK.PD_WAIT] = -1.0;
                     bi[AsoK.I_SEND_AFTER_HANDLE] = 1;
@@ -339,7 +339,7 @@ namespace Asoyon.Core
                 pd[slot * AsoK.PD_STRIDE + AsoK.PD_SENT] = now;
                 return;
             }
-            // The track is there, which is what was asked.
+            // The track is already there, which is what was asked.
             if (kind == AsoK.REQ_ADD_SUBTITLE && result == AsoK.RES_DUPLICATE) result = AsoK.RES_OK;
             Complete(bag, slot, result);
         }
@@ -350,7 +350,7 @@ namespace Asoyon.Core
             int[] pi = (int[])bag[AsoK.BAG_PEND_I];
             int at = slot * AsoK.P_STRIDE;
             if (pi[at + AsoK.P_REQ_ID] == 0) return;
-            // The earlier copy has not left this client yet.
+            // The earlier copy has not left this client yet, so this was not a try.
             pi[at + AsoK.P_TRIES]--;
             pi[at + AsoK.P_DEFERRALS]++;
             ((double[])bag[AsoK.BAG_PEND_D])[slot * AsoK.PD_STRIDE + AsoK.PD_SENT] = ((double[])bag[AsoK.BAG_D])[AsoK.D_NOW_LOCAL];
@@ -400,7 +400,7 @@ namespace Asoyon.Core
                    && AsoQueue.HistoryContains(bag, id);
         }
 
-        // The authority's own request, followed through the queue writes: Sent alone never holds while others change the queue
+        // Tracks the authority's own requests per queue write: Sent alone never holds while others change the queue
         // more often than once per CLAIM_CONFIRM.
         public static void OnQueueOut(object[] bag)
         {
@@ -437,15 +437,13 @@ namespace Asoyon.Core
             return bd[AsoK.D_NOW_LOCAL] - at >= ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_CLAIM_CONFIRM];
         }
 
-        // What this client wrote itself is state of the epoch only when it reached the others: an authority that lost the ownership
-        // before its queue went out, or in the moment it went out, holds an entry nobody else has, and its request has to reach the
-        // next authority (I2). A serialisation went out when this client is still acting CLAIM_CONFIRM after it: a client that took
-        // the ownership in between would have turned this one into a viewer by then.
+        // Own writes count only once they reached the others; else the request must go to the next authority.
+        // A write went out when this client still acts CLAIM_CONFIRM after it: a change of owner would have made it a viewer by then.
         private static bool Sent(object[] bag, int changedSlot, int revSlot, int sentSlot, int timeSlot)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
             double[] bd = (double[])bag[AsoK.BAG_D];
-            // What changed in this step has no stamp yet: the old one says that the write before it went out.
+            // A change of this step has no stamp yet: the old stamp only says that the write before it went out.
             if (bi[changedSlot] != 0) return false;
             if (bi[AsoK.I_ROLE] != AsoK.R_AUTHORITY || bi[revSlot] != bi[sentSlot] || bd[timeSlot] == AsoK.NO_TIME) return false;
             return bd[AsoK.D_NOW_LOCAL] - bd[timeSlot] >= ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_CLAIM_CONFIRM];
@@ -456,7 +454,7 @@ namespace Asoyon.Core
             return kind == AsoK.REQ_ENQUEUE || kind == AsoK.REQ_QUEUE_REMOVE;
         }
 
-        // RES_NOT_OWNER, or an owner that is not acting: 0.5 s, 1 s, then every 2 s, without using up a try.
+        // For RES_NOT_OWNER or an owner that is not acting: 0.5 s, 1 s, then every 2 s, without using up a try.
         private static void Backoff(object[] bag, int slot)
         {
             int[] pi = (int[])bag[AsoK.BAG_PEND_I];

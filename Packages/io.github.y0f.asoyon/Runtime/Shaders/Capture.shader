@@ -1,6 +1,5 @@
 // asoyon by y0f (jonathan)
-// Holds the frame texture that VRCAVProVideoScreen writes to the capture material. The capture renderer
-// is disabled, so the pass exists only because a shader needs one.
+// Holds the texture that VRCAVProVideoScreen writes to the material. The renderer is disabled; the pass exists because a shader needs one.
 Shader "asoyon/Capture"
 {
     Properties

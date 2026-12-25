@@ -4,7 +4,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests.Sim
 {
-    // What the protocol review found against 5.6, 5.10, 5.11 and 5.12.
     public class SimProtocolScenarios : SimScenario
     {
         private const string ENTRY_FILE = "https://media.example/entry.mp4";
@@ -127,7 +126,7 @@ namespace Asoyon.Tests.Sim
             W.Media[LONG] = new SimMedia { Duration = 600.0, LoadDelay = 1.0 };
             SimClient old = Auth, next = Viewers[1];
             old.Backend.Overrides[LONG] = new SimMedia { Duration = 600.0, LoadDelay = 8.0 };
-            // Ready reports that reach nobody: the start is still at its deadline when the ownership changes.
+            // No ready report arrives, so the start is still at its deadline when the ownership changes.
             old.EventFault = name => name == "NetReport" ? -1.0 : 0.0;
             Ok(old, old.PlayUrl(LONG));
             Until(() => next.LocalState == AsoK.L_HOLD, 8.0, "the next authority is ready before the start");

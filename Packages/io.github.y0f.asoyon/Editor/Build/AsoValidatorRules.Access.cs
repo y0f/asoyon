@@ -10,7 +10,7 @@ namespace Asoyon.Editor
 {
     public static partial class AsoValidatorRules
     {
-        // Scalars and array headers of the core.
+        // Bytes of the scalars and array headers in the core state.
         private const int CoreBase = 120;
 
         private static void Names(AsoValidatorScene scene)
@@ -20,11 +20,11 @@ namespace Asoyon.Editor
                 string[] names = config.allowlistNames ?? new string[0];
                 string[] clean = names.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).Distinct().ToArray();
                 if (clean.Length == names.Length) continue;
-                scene.Error("ASO0030", AsoConfigTab.Permissions, config, config, "The allowlist has a line that is empty or twice in it. A name may be missing.", "Clean up", () => AsoValidatorFixes.Change(config, () => config.allowlistNames = clean));
+                scene.Warn("ASO0030", AsoConfigTab.Permissions, config, config, "The allowlist has a line that is empty or twice in it. A name may be missing.", "Clean up", () => AsoValidatorFixes.Change(config, () => config.allowlistNames = clean));
             }
         }
 
-        // Whoever may use the lock while the player is locked: the level of the action itself when the creator changed it.
+        // Checks who can use the lock while the player is locked.
         private static void Locks(AsoValidatorScene scene)
         {
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
@@ -71,7 +71,7 @@ namespace Asoyon.Editor
             config.speedMin = slowest;
         }
 
-        // The nearest value the inspector would allow, or null when the field is within its limits.
+        // The nearest value the inspector allows, or null when the field is within its limits.
         private static object Limited(FieldInfo field, AsoConfig config)
         {
             RangeAttribute range = field.GetCustomAttribute<RangeAttribute>();
@@ -79,13 +79,13 @@ namespace Asoyon.Editor
             if (range == null && least == null) return null;
             float value = Convert.ToSingle(field.GetValue(config));
             float allowed = range != null ? Mathf.Clamp(value, range.min, range.max) : Mathf.Max(value, least.min);
-            // Not a number is never equal to itself.
+            // NaN never equals itself, so it does not return here.
             if (value == allowed) return null;
             if (float.IsNaN(allowed)) allowed = range != null ? range.min : least.min;
             return Convert.ChangeType(allowed, field.FieldType);
         }
 
-        // The largest core the settings allow, with the one estimator of sizes.
+        // The largest core state in bytes that the settings allow.
         public static int CoreBytes(AsoConfig config)
         {
             return CoreBase + 2 * Longest(config.maxUrlLength) + Longest(AsoK.TITLE_MAX) + AsoK.SUB_URL_MAX * (Longest(config.maxSubtitleUrlLength) + Longest(AsoK.LANG_MAX) + sizeof(int)) + AsoK.GRANT_MAX * sizeof(int);

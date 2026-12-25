@@ -40,6 +40,7 @@ namespace Asoyon.Core
         public const int I_SEEN_FLAGS = 88;
         public const int I_SEEN_TITLE = 89;
         public const int I_SEEN_SUBS = 90;
+        public const int I_LEAD_LEARNED = 91;
 
         public const int D_NOW_SERVER = 16;
         public const int D_NOW_LOCAL = 17;
@@ -67,6 +68,7 @@ namespace Asoyon.Core
         public const int D_SEEN_DURATION = 38;
         public const int D_SEEN_AB_START = 39;
         public const int D_SEEN_AB_END = 40;
+        public const int D_OTHER_SEEK_LEAD = 42;
 
         public const int LC_SYNC_SEEK = 64;
         public const int LC_SYNC_GAVE_UP = 65;

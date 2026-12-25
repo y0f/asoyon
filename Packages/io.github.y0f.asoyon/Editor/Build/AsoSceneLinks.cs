@@ -8,8 +8,7 @@ using UnityEngine.SceneManagement;
 
 namespace Asoyon.Editor
 {
-    // Which player every screen, speaker, panel and receiver of a scene belongs to. In this order: the reference on the
-    // component, the player it lies under, the only player of the scene.
+    // Finds the player each component belongs to: its own reference, then the player above it, then the only player in the scene.
     public sealed class AsoSceneLinks
     {
         public sealed class Links
@@ -23,7 +22,7 @@ namespace Asoyon.Editor
             public readonly List<AsoGraphBridge> Bridges = new List<AsoGraphBridge>();
             public readonly List<AsoLocalizedText> Texts = new List<AsoLocalizedText>();
 
-            // The behaviours of the package that serve this player and are not part of it.
+            // Behaviours that serve this player but are not part of it.
             public IEnumerable<UdonSharpBehaviour> Receivers()
             {
                 return Panels.Cast<UdonSharpBehaviour>().Concat(Shortcuts).Concat(Overlays).Concat(Bridges);
@@ -72,7 +71,6 @@ namespace Asoyon.Editor
             return player != null && byPlayer.TryGetValue(player, out AsoConfig config) ? config : null;
         }
 
-        // What lies in a panel belongs to the player of that panel.
         private AsoConfig OfPanel(Component item)
         {
             AsoUI panel = item.GetComponentInParent<AsoUI>(true);

@@ -14,8 +14,8 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // AsoTitles as a compiled program against a web server on this machine: only here do the delays of 10.6, the string
-    // download and its callback run. An AsoPlayerSim stands in for the player.
+    // AsoTitles as a compiled program against a local web server: delays, string downloads and their callbacks only run in play mode.
+    // An AsoPlayerSim stands in for the player.
     public class AsoTitlesPlayTests
     {
         private const string PKG = "Packages/io.github.y0f.asoyon/";
@@ -132,12 +132,6 @@ namespace Asoyon.Tests
             return (string)AsoUdonCall.Call(Titles(name), typeof(AsoTitles), "get_LocalTitle");
         }
 
-        private static IEnumerator Wait(double seconds)
-        {
-            double until = Time.realtimeSinceStartupAsDouble + seconds;
-            while (Time.realtimeSinceStartupAsDouble < until) yield return null;
-        }
-
         [UnityTest]
         [Timeout(120000)]
         public IEnumerator TheAdderFetchesOnceAndSharesTheTitle()
@@ -148,9 +142,9 @@ namespace Asoyon.Tests
             AsoFakePlayers.Join(Me, "Adder", "Me");
             Serve();
             Load("Adder", 5, Me, false, true);
-            yield return Wait(1.7);
+            yield return AsoShellRig.Wait(1.7);
             Assert.AreEqual(0, _hits, "not before 2 seconds");
-            yield return Wait(2.0);
+            yield return AsoShellRig.Wait(2.0);
             Assert.AreEqual(1, _hits);
             Assert.AreEqual(Title, Local("Adder"));
             Assert.AreEqual(1, Player("Adder").GetProgramVariable("localTitleEvents"));
@@ -159,7 +153,7 @@ namespace Asoyon.Tests
 
             Titles("Adder").SendCustomEvent("_OnMediaReady");
             Load("Refused", 5, Me, true, false);
-            yield return Wait(4.0);
+            yield return AsoShellRig.Wait(4.0);
             Assert.AreEqual(1, _hits, "a reload fetches nothing, and neither does a client that may not set the title");
 
             Player("Adder").SetProgramVariable("simMediaId", 6);
@@ -179,20 +173,20 @@ namespace Asoyon.Tests
             Load("Titled", 2, 99, true, true);
             Load("Viewer", 3, 99, false, true);
             Load("NoAdder", 4, -1, true, true);
-            yield return Wait(4.0);
+            yield return AsoShellRig.Wait(4.0);
             Assert.AreEqual(1, _hits, "media without an adder does not wait for one");
             Assert.AreEqual(1, Shared("NoAdder"));
             Player("Titled").SetProgramVariable("simTitle", "Set by its adder");
-            yield return Wait(5.7);
+            yield return AsoShellRig.Wait(5.7);
             Assert.AreEqual(1, _hits);
-            yield return Wait(2.5);
+            yield return AsoShellRig.Wait(2.5);
             Assert.AreEqual(2, _hits);
             Assert.AreEqual(1, Shared("Silent"));
             Assert.AreEqual(0, Shared("Titled"));
             Assert.AreEqual(0, Shared("Viewer"));
 
             Player("Viewer").SetProgramVariable("simAuthority", true);
-            yield return Wait(10.5);
+            yield return AsoShellRig.Wait(10.5);
             Assert.AreEqual(1, Shared("Viewer"), "a client that becomes the authority later takes over the duty");
         }
 
@@ -206,11 +200,11 @@ namespace Asoyon.Tests
             AsoFakePlayers.Join(Me, "Adder", "Me");
             Serve();
             Load("Hitch", 1, 99, false, true);
-            yield return Wait(3.0);
-            // The load of the next media stops the frame, so its delayed event comes that much too early.
+            yield return AsoShellRig.Wait(3.0);
+            // Loading the next media blocks the frame, so its delayed event fires that much too early.
             Thread.Sleep(1200);
             Load("Hitch", 2, Me, false, true);
-            yield return Wait(4.0);
+            yield return AsoShellRig.Wait(4.0);
             Assert.AreEqual(1, Shared("Hitch"));
         }
 
@@ -226,10 +220,10 @@ namespace Asoyon.Tests
             LogAssert.ignoreFailingMessages = true;
             Player("Subtitle").SetProgramVariable("simDownloadPending", true);
             Load("Subtitle", 1, Me, false, true);
-            yield return Wait(4.0);
+            yield return AsoShellRig.Wait(4.0);
             Assert.AreEqual(0, _hits);
             Player("Subtitle").SetProgramVariable("simDownloadPending", false);
-            yield return Wait(1.7);
+            yield return AsoShellRig.Wait(1.7);
             Assert.AreEqual(1, Shared("Subtitle"));
 
             Load("Missing", 1, Me, false, true, "/missing");
@@ -237,13 +231,13 @@ namespace Asoyon.Tests
             Load("Busy", 1, Me, false, true);
             _delayMs = 1000;
             Load("Late", 1, Me, false, true);
-            yield return Wait(2.5);
+            yield return AsoShellRig.Wait(2.5);
             Player("Late").SetProgramVariable("simMediaId", 2);
-            // The SDK serves one string download per 5 seconds, in the editor too.
+            // The SDK allows one string download per 5 seconds, in the editor too.
             double until = Time.realtimeSinceStartupAsDouble + 30.0;
             while (_hits < 4 && Time.realtimeSinceStartupAsDouble < until) yield return null;
             Assert.AreEqual(4, _hits);
-            yield return Wait(2.0);
+            yield return AsoShellRig.Wait(2.0);
             Assert.AreEqual(0, Shared("Late"));
             Assert.AreEqual("", Local("Late"));
             Assert.AreEqual(0, Shared("Missing"));
@@ -252,7 +246,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(Title, Local("Busy"));
             Assert.AreEqual(1, Player("Busy").GetProgramVariable("localTitleEvents"));
             Player("Busy").SetProgramVariable("simRefusal", AsoK.RES_OK);
-            yield return Wait(5.7);
+            yield return AsoShellRig.Wait(5.7);
             Assert.AreEqual(1, Player("Busy").GetProgramVariable("acceptedTitles"), "a request refused for its rate is asked again");
         }
     }

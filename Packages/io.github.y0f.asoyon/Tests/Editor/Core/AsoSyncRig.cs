@@ -6,7 +6,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // One client's bag with the clocks, the sample and the command buffer a kernel step would provide.
+    // One client's bag with the clocks, sample and command buffer a kernel step would provide.
     public class SyncRig
     {
         public const string Url = "https://example.com/a.mp4";
@@ -163,7 +163,7 @@ namespace Asoyon.Tests
             D[AsoK.D_NOW_LOCAL] += seconds;
         }
 
-        // A tick of local playback after dt seconds, with the decoder err seconds away from the target.
+        // The decoder is err seconds away from the target.
         public void Tick(double dt, double err)
         {
             Advance(dt);
@@ -176,7 +176,7 @@ namespace Asoyon.Tests
 
         private int seeks;
 
-        // Seeks issued by Tick calls so far, the last one included.
+        // Seeks issued by Tick calls so far, including the last one.
         public int Seeks { get { return seeks + (Sought ? 1 : 0); } }
 
         public void Mark()
@@ -278,7 +278,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(state, I[AsoK.I_REPORT_STATE], "report");
         }
 
-        // No command of this step may hand the shell a NaN or an infinity. Clears the buffer for the next call.
+        // The shell must never receive a NaN or an infinity. Clears the buffer for the next call.
         public void ExpectFiniteCommands()
         {
             double[] cmdD = (double[])Bag[AsoK.BAG_CMD_D];

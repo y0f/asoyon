@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using Asoyon.Core;
 using NUnit.Framework;
 using UdonSharp;
 using UnityEditor;
 using UnityEngine;
+using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
@@ -158,6 +160,19 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void ALevelScalesTheVolumeOfItsSpeakerOnly()
+        {
+            DefaultSpeakers();
+            AudioSource tap = Speaker("Tap", OnAVPro, AsoK.SPK_ROLE_TAP);
+            audio.speakerLevels = new[] { 0.3f, 1f };
+            audio._SetVolume(0.5f);
+            Assert.AreEqual(0.075f, left.volume, 1e-6f);
+            Assert.AreEqual(0.25f, right.volume, 1e-6f);
+            Assert.AreEqual(0.25f, center.volume, 1e-6f, "a speaker without a baked level plays in full");
+            Assert.AreEqual(TapVolume, tap.volume);
+        }
+
+        [Test]
         public void TheActiveBackendPlaysAndTheOtherSetIsSilent()
         {
             DefaultSpeakers();
@@ -218,6 +233,41 @@ namespace Asoyon.Tests
             audio._SetMuted(true);
             audio._OnBackendActive(Unity);
             Assert.IsTrue(center.mute, "a backend switch must not unmute a muted viewer");
+        }
+
+        [Test]
+        public void TheMuteKeyMutesAndUnmutes()
+        {
+            audio._SetVolume(0.3f);
+            audio._ToggleMute();
+            Assert.IsTrue(audio.Muted);
+            audio._ToggleMute();
+            Assert.IsFalse(audio.Muted);
+            Assert.AreEqual(0.3f, audio.Volume);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UnmutingAfterADragToZeroGoesBackToTheVolumeBeforeTheDrag(bool muted)
+        {
+            audio._SetVolume(0.7f);
+            Thread.Sleep(1100);
+            foreach (float at in new[] { 0.4f, 0.1f, 0.01f, 0f }) audio._SetVolume(at);
+            audio._SetMuted(muted);
+            audio._ToggleMute();
+            Assert.IsFalse(audio.Muted);
+            Assert.AreEqual(0.7f, audio.Volume);
+        }
+
+        [TestCase(0.4f, 0.4f)]
+        [TestCase(0f, 0.5f)]
+        public void UnmutingAVolumeOfZeroFromAnEarlierVisitTakesTheDefault(float byDefault, float expected)
+        {
+            audio.defaultVolume = byDefault;
+            audio._SetVolume(0f);
+            audio._ToggleMute();
+            Assert.IsFalse(audio.Muted);
+            Assert.AreEqual(expected, audio.Volume);
         }
 
         [Test]
@@ -501,6 +551,97 @@ namespace Asoyon.Tests
             audio._SetMuted(true);
             LetResumeDelayPass();
             Assert.AreEqual(0.8f, bgm.volume, 1e-6f);
+        }
+
+        [Test]
+        public void BgmReturnsWhenTheViewerTurnsTheVolumeToZero()
+        {
+            Bgm(0.8f);
+            AudioSource bgm = audio.bgmSources[0];
+            audio._OnAudible(true);
+            Assert.AreEqual(0f, bgm.volume);
+            audio._SetVolume(0f);
+            LetResumeDelayPass();
+            Assert.AreEqual(0.8f, bgm.volume, 1e-6f);
+            audio._SetVolume(0.1f);
+            Assert.AreEqual(0f, bgm.volume);
+        }
+
+        private void ViewerAt(Func<float> distance, Action body)
+        {
+            Func<VRCPlayerApi> localBefore = Networking._LocalPlayer;
+            Func<VRCPlayerApi, Vector3> positionBefore = VRCPlayerApi._GetPosition;
+            VRCPlayerApi me = new VRCPlayerApi { gameObject = root };
+            typeof(VRCPlayerApi).GetField("_isValid", Hidden).SetValue(me, true);
+            Networking._LocalPlayer = () => me;
+            VRCPlayerApi._GetPosition = _ => new Vector3(distance(), 0f, 0f);
+            try
+            {
+                body();
+            }
+            finally
+            {
+                Networking._LocalPlayer = localBefore;
+                VRCPlayerApi._GetPosition = positionBefore;
+            }
+        }
+
+        [Test]
+        public void BgmPlaysWhereNoSpeakerOfTheActiveBackendReaches()
+        {
+            DefaultSpeakers();
+            foreach (AudioSource speaker in sources) speaker.maxDistance = 40f;
+            center.maxDistance = 500f;
+            Speaker("Tap", OnAVPro, AsoK.SPK_ROLE_TAP).maxDistance = 500f;
+            Bgm(0.8f);
+            AudioSource bgm = audio.bgmSources[0];
+            float distance = 41f;
+            ViewerAt(() => distance, () =>
+            {
+                audio._OnBackendActive(AVPro);
+                audio._OnAudible(true);
+                Assert.AreEqual(0.8f, bgm.volume, 1e-6f, "out of reach");
+
+                distance = 39f;
+                audio._BgmListen();
+                Assert.AreEqual(0f, bgm.volume, "walked in");
+
+                distance = 43f;
+                audio._BgmListen();
+                LetResumeDelayPass();
+                Assert.AreEqual(0f, bgm.volume, "a step over the edge changes nothing");
+
+                distance = 45f;
+                audio._BgmListen();
+                LetResumeDelayPass();
+                Assert.AreEqual(0.8f, bgm.volume, 1e-6f, "walked out");
+
+                audio._SetSpatial(false);
+                Assert.AreEqual(0f, bgm.volume, "the same sound everywhere");
+                audio._SetSpatial(true);
+                LetResumeDelayPass();
+                Assert.AreEqual(0.8f, bgm.volume, 1e-6f);
+
+                audio._OnBackendActive(Unity);
+                Assert.AreEqual(0f, bgm.volume, "the other backend has a speaker that reaches further");
+            });
+        }
+
+        [Test]
+        public void TheBakedReachComesBeforeTheOneOfTheSource()
+        {
+            DefaultSpeakers();
+            foreach (AudioSource speaker in sources) speaker.maxDistance = 500f;
+            audio.speakerReach = new[] { 10f, 10f, 0f };
+            Bgm(0.8f);
+            ViewerAt(() => 20f, () =>
+            {
+                audio._OnBackendActive(AVPro);
+                audio._OnAudible(true);
+                Assert.AreEqual(0.8f, audio.bgmSources[0].volume, 1e-6f);
+                audio._OnBackendActive(Unity);
+                Assert.AreEqual(0f, audio.bgmSources[0].volume, "no baked reach");
+            });
         }
 
         [Test]

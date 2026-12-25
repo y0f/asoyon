@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests.Sim
 {
-    // One class per invariant: it holds over the seed budget in every profile, and it fails when a mechanism behind it is off.
+    // Each invariant holds over the seed budget in every profile, and fails when a mechanism behind it is off.
     public abstract class SimInvariantFixture
     {
         protected abstract int Invariant { get; }
@@ -14,11 +14,11 @@ namespace Asoyon.Tests.Sim
             return SimProperty.Failure(profile, Invariant);
         }
 
-        // What the mutation run is searched for, and where: I12 is any other invariant, in the profile that wraps.
+        // I12 stands for any other invariant, in the profile that wraps, so it overrides these.
         protected virtual int Sought { get { return Invariant; } }
         protected virtual string MutationProfile { get { return null; } }
 
-        // The nightly workflow selects these by the category and the profile; a filter that matches nothing passes.
+        // The nightly workflow selects these by category and profile, and a filter that matches nothing passes.
         [TestCaseSource(typeof(SimProfile), nameof(SimProfile.Names))]
         [Category("NeedsKernel")]
         public void Holds(string profile)
@@ -42,7 +42,7 @@ namespace Asoyon.Tests.Sim
                 }
                 int seed = SimProperty.FirstFailingSeed(Sought, mechanism, SimProperty.Seeds(), MutationProfile);
                 Assert.AreNotEqual(0, seed, off);
-                // A seed that fails anyway says nothing about the mechanism.
+                // A seed that also fails with nothing switched off proves nothing about the mechanism.
                 List<SimViolation> plain = SimProperty.Run(SimProperty.ProfileFor(seed, MutationProfile), seed);
                 Assert.IsFalse(SimProperty.Violates(plain, Sought), "seed " + seed + " breaks I" + Invariant + " with nothing switched off");
             }

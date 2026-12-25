@@ -24,7 +24,7 @@ namespace Asoyon
 #if UNITY_ANDROID
         private const bool FLIP_Y = false;
 #else
-        // UNVERIFIED on iOS: Metal starts a texture at the top like Direct3D, OpenGL ES does not.
+        // Not verified on iOS: Metal starts a texture at the top like Direct3D, OpenGL ES does not.
         private const bool FLIP_Y = true;
 #endif
 
@@ -68,7 +68,7 @@ namespace Asoyon
         public override void _Play() { videoPlayer.Play(); }
         public override void _Pause() { videoPlayer.Pause(); }
         public override void _Seek(float seconds) { videoPlayer.SetTime(seconds); }
-        // AVPro may wrap without a word or show the last frame for good. Every pass ends in OnVideoEnd instead, and the kernel seeks.
+        // AVPro's own loop may restart without an event or freeze on the last frame, so the kernel seeks on OnVideoEnd instead.
         public override void _SetLoop(bool loop) { videoPlayer.Loop = false; }
 
         public override bool _IsReady() { return ready && videoPlayer.IsReady; }

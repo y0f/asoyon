@@ -8,7 +8,15 @@ namespace Asoyon.Tests
 {
     public class AsoPaletteTests
     {
-        private static readonly string[] Names = { "panel", "pane", "key", "sel", "now", "well", "track", "text", "soft", "off", "accent", "nowtext", "pale", "ink", "warn", "trail" };
+        private static readonly string[] Names = { "panel", "key", "sel", "track", "off", "soft", "text", "accent", "lit", "ink", "warn", "live" };
+
+        private static readonly object[] Presets =
+        {
+            new object[] { AsoPalette.Black, "1a1a1a 2c2c2c 434343 676767 949494 b1b1b1 f2f2f2 f2f2f2 f2f2f2 1d1d1d ffc27a ff5a4d" },
+            new object[] { AsoPalette.Light, "ededed dedede cacaca 878787 616161 545454 1c1c1c 1c1c1c 1c1c1c ffffff 7d4600 c62a1f" },
+            new object[] { AsoPalette.Pink, "231829 35293b 503e59 795e88 9f8fa9 bdafc5 f5eaf2 ff8fc0 ff8fc0 1f1117 ffc27a ff5a4d" },
+            new object[] { AsoPalette.Green, "171a19 292c2b 3e4442 5f6865 8d9492 acb2b0 eef3f0 5fd6a0 5fd6a0 0b1a13 ffc27a ff5a4d" },
+        };
 
         private static Color Hex(string hex)
         {
@@ -18,53 +26,47 @@ namespace Asoyon.Tests
 
         private static Color[] Theme(string accent, string background, string text)
         {
-            return AsoPalette.Derive(Hex(accent), Hex(background), Hex(text));
+            return AsoPalette.Derive(new AsoTheme { accent = Hex(accent), background = Hex(background), text = Hex(text) });
         }
 
-        [Test]
-        public void TheDefaultThemeIsTheTableOfTheDesign()
+        [TestCaseSource(nameof(Presets))]
+        public void APresetHasTheTonesOfTheDesign(AsoTheme preset, string expected)
         {
-            string[] expected =
-            {
-                "231829", "291d30", "3d2c47", "50395d", "442a40", "160f19", "7a5e89", "f5eaf2",
-                "cabad2", "957fa2", "ff8fc0", "ff8fc0", "ffb9d9", "271722", "ffc27a", "ffcee5",
-            };
-            Color[] palette = Theme("#ff8fc0", "#231829", "#f5eaf2");
+            Color[] palette = AsoPalette.Derive(preset);
             Assert.AreEqual(AsoUI.PAL_COUNT, palette.Length);
-            for (int i = 0; i < expected.Length; i++) Assert.AreEqual(expected[i], ColorUtility.ToHtmlStringRGB(palette[i]).ToLowerInvariant(), Names[i]);
+            string[] tones = expected.Split(' ');
+            for (int i = 0; i < tones.Length; i++) Assert.AreEqual(tones[i], ColorUtility.ToHtmlStringRGB(palette[i]).ToLowerInvariant(), Names[i]);
+            Assert.IsEmpty(AsoPalette.Problems(palette));
         }
 
-        [Test]
-        public void TheRulesGiveTheDefaultThemeToo()
-        {
-            Color[] expected = AsoPalette.Default();
-            Color[] derived = AsoPalette.Rules(Hex("#ff8fc0"), Hex("#231829"), Hex("#f5eaf2"));
-            for (int i = 0; i < expected.Length; i++)
-            {
-                for (int channel = 0; channel < 3; channel++) Assert.AreEqual(expected[i][channel] * 255f, derived[i][channel] * 255f, 1.01f, Names[i] + " " + ColorUtility.ToHtmlStringRGB(derived[i]));
-            }
-        }
-
-        [TestCase(AsoUI.PAL_TEXT, AsoUI.PAL_PANEL, 14.53f)]
-        [TestCase(AsoUI.PAL_TEXT, AsoUI.PAL_SEL, 8.60f)]
-        [TestCase(AsoUI.PAL_SOFT, AsoUI.PAL_NOW, 6.94f)]
-        [TestCase(AsoUI.PAL_NOWTEXT, AsoUI.PAL_NOW, 6.02f)]
-        [TestCase(AsoUI.PAL_ACCENT, AsoUI.PAL_SEL, 4.77f)]
-        [TestCase(AsoUI.PAL_INK, AsoUI.PAL_ACCENT, 8.07f)]
-        [TestCase(AsoUI.PAL_KEY, AsoUI.PAL_PANEL, 1.34f)]
+        [TestCase(AsoUI.PAL_TEXT, AsoUI.PAL_PANEL, 15.55f)]
+        [TestCase(AsoUI.PAL_TEXT, AsoUI.PAL_SEL, 8.84f)]
+        [TestCase(AsoUI.PAL_SOFT, AsoUI.PAL_SEL, 4.61f)]
+        [TestCase(AsoUI.PAL_OFF, AsoUI.PAL_KEY, 4.60f)]
+        [TestCase(AsoUI.PAL_TRACK, AsoUI.PAL_PANEL, 3.08f)]
+        [TestCase(AsoUI.PAL_INK, AsoUI.PAL_ACCENT, 15.06f)]
+        [TestCase(AsoUI.PAL_LIVE, AsoUI.PAL_SEL, 3.21f)]
         public void ContrastIsTheOneOfTheDesign(int front, int back, float expected)
         {
             Color[] palette = AsoPalette.Default();
             Assert.AreEqual(expected, AsoPalette.Contrast(palette[front], palette[back]), 0.01f);
         }
 
-        [TestCase("#7fe0a0", "#14211a", "#ecf7ef", true)]
-        [TestCase("#c2246e", "#f6eef4", "#2a1a26", false)]
-        [TestCase("#4aa8ff", "#10141c", "#e8eef8", true)]
-        public void OtherThemesPassTheLimits(string accent, string background, string text, bool dark)
+        [TestCase("#7fe0a0", "#14211a", "#ecf7ef")]
+        [TestCase("#c2246e", "#f6eef4", "#2a1a26")]
+        [TestCase("#4aa8ff", "#10141c", "#e8eef8")]
+        public void OtherThemesPassTheLimits(string accent, string background, string text)
         {
-            Assert.AreEqual(dark, AsoPalette.IsDark(Hex(background)));
             Assert.IsEmpty(AsoPalette.Problems(Theme(accent, background, text)));
+        }
+
+        // An accent that is only just visible is mixed with the text colour where it has to be read.
+        [Test]
+        public void ADarkAccentIsReadableAsText()
+        {
+            Color[] palette = Theme("#c2409a", "#1a1a1a", "#f2f2f2");
+            Assert.Less(AsoPalette.Contrast(palette[AsoUI.PAL_ACCENT], palette[AsoUI.PAL_SEL]), AsoPalette.Readable);
+            Assert.GreaterOrEqual(AsoPalette.Contrast(palette[AsoUI.PAL_LIT], palette[AsoUI.PAL_SEL]), AsoPalette.Readable);
         }
 
         [Test]
@@ -73,13 +75,14 @@ namespace Asoyon.Tests
             Assert.IsNotEmpty(AsoPalette.Problems(Theme("#302030", "#231829", "#403040")));
         }
 
-        // Each row of the contrast table alone, by a token that looks like what lies behind it.
+        // Each case breaks one row of the contrast table: the token gets a colour too close to its background.
         [TestCase(AsoUI.PAL_TEXT, AsoUI.PAL_SEL, "Text is")]
         [TestCase(AsoUI.PAL_SOFT, AsoUI.PAL_SEL, "Small text")]
-        [TestCase(AsoUI.PAL_NOWTEXT, AsoUI.PAL_NOW, "playing")]
-        [TestCase(AsoUI.PAL_ACCENT, AsoUI.PAL_SEL, "The accent")]
-        [TestCase(AsoUI.PAL_PALE, AsoUI.PAL_INK, "add button")]
+        [TestCase(AsoUI.PAL_OFF, AsoUI.PAL_KEY, "cannot be used")]
+        [TestCase(AsoUI.PAL_ACCENT, AsoUI.PAL_PANEL, "The accent")]
+        [TestCase(AsoUI.PAL_INK, AsoUI.PAL_ACCENT, "play button")]
         [TestCase(AsoUI.PAL_WARN, AsoUI.PAL_PANEL, "Warnings")]
+        [TestCase(AsoUI.PAL_WARN, AsoUI.PAL_PANEL, "Text on a warning")]
         public void EveryRowOfTheContrastTableIsWatched(int token, int copied, string message)
         {
             Color[] palette = AsoPalette.Default();
@@ -89,25 +92,16 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void TheLinkFieldTakesTheThemeToo()
+        public void AViewerChoosesBetweenTheWorldDarkAndLight()
         {
-            Color[] defaults = AsoPalette.Default();
-            Color[] green = Theme("#7fe0a0", "#14211a", "#ecf7ef");
-            GameObject root = new GameObject("Panel", typeof(RectTransform));
-            try
-            {
-                InputField field = Add<Image>(root.transform, defaults[AsoUI.PAL_WELL]).gameObject.AddComponent<InputField>();
-                field.customCaretColor = true;
-                field.caretColor = defaults[AsoUI.PAL_ACCENT];
-                field.selectionColor = defaults[AsoUI.PAL_SEL];
-                AsoBakeInterface.Paint(root.transform, green, AsoCornerStyle.Soft);
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_ACCENT], field.caretColor));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_SEL], field.selectionColor));
-            }
-            finally
-            {
-                Object.DestroyImmediate(root);
-            }
+            Color[] world = AsoPalette.Derive(AsoPalette.Pink);
+            Color[] choices = AsoPalette.Choices(world);
+            CollectionAssert.AreEqual(world, AsoColours.Of(choices, AsoColours.WORLD));
+            CollectionAssert.AreEqual(AsoPalette.Derive(AsoPalette.Black), AsoColours.Of(choices, AsoColours.DARK));
+            CollectionAssert.AreEqual(AsoPalette.Derive(AsoPalette.Light), AsoColours.Of(choices, AsoColours.LIGHT));
+            Assert.IsNull(AsoColours.Of(choices, 3));
+            Assert.IsNull(AsoColours.Of(choices, -1));
+            Assert.IsNull(AsoColours.Of(null, AsoColours.WORLD));
         }
 
         private static T Add<T>(Transform parent, Color color) where T : Graphic
@@ -120,38 +114,19 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void PaintingReplacesDefaultsAndLeavesOtherColoursAlone()
+        public void PaintingKeepsTheTransparencyAndSkipsWhatIsGone()
         {
-            Color[] defaults = AsoPalette.Default();
             Color[] green = Theme("#7fe0a0", "#14211a", "#ecf7ef");
-            // A colour of its own for the token whose default equals the accent.
-            green[AsoUI.PAL_NOWTEXT] = new Color32(1, 2, 3, 255);
             GameObject root = new GameObject("Panel", typeof(RectTransform));
             try
             {
-                Image row = Add<Image>(root.transform, defaults[AsoUI.PAL_NOW]);
-                TextMeshProUGUI second = Add<TextMeshProUGUI>(row.transform, defaults[AsoUI.PAL_NOWTEXT]);
-                Image mark = Add<Image>(row.transform, defaults[AsoUI.PAL_ACCENT]);
-                TextMeshProUGUI live = Add<TextMeshProUGUI>(root.transform, defaults[AsoUI.PAL_ACCENT]);
-                Color faint = defaults[AsoUI.PAL_TEXT];
-                faint.a = 0.25f;
-                Image ring = Add<Image>(root.transform, faint);
-                Image foreign = Add<Image>(root.transform, new Color32(12, 34, 56, 255));
-                Button button = row.gameObject.AddComponent<Button>();
-                ColorBlock colors = button.colors;
-                colors.pressedColor = defaults[AsoUI.PAL_SEL];
-                button.colors = colors;
-
-                AsoBakeInterface.Paint(root.transform, green, AsoCornerStyle.Soft);
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_NOW], row.color));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_NOWTEXT], second.color));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_ACCENT], mark.color));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_ACCENT], live.color));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_TEXT], ring.color));
-                Assert.AreEqual(0.25f, ring.color.a, 0.001f);
-                Assert.IsTrue(AsoPalette.Same(new Color32(12, 34, 56, 255), foreign.color));
-                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_SEL], button.colors.pressedColor));
-                Assert.AreEqual(Color.white, button.colors.normalColor);
+                Image row = Add<Image>(root.transform, new Color(1f, 1f, 1f, 0f));
+                TextMeshProUGUI title = Add<TextMeshProUGUI>(root.transform, Color.white);
+                AsoColours.Paint(new Graphic[] { row, null, title }, new[] { AsoUI.PAL_SEL, AsoUI.PAL_KEY, AsoUI.PAL_TEXT }, green);
+                Assert.IsTrue(AsoPalette.Same(green[AsoUI.PAL_SEL], row.color));
+                Assert.AreEqual(0f, row.color.a);
+                Assert.AreEqual(green[AsoUI.PAL_TEXT], title.color);
+                AsoColours.Paint(null, null, green);
             }
             finally
             {
@@ -160,26 +135,9 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void ALightThemeWritesTextOnTheAddButton()
+        public void ATagIsTheColourInHex()
         {
-            Color[] defaults = AsoPalette.Default();
-            Color[] light = Theme("#c2246e", "#f6eef4", "#2a1a26");
-            GameObject root = new GameObject("Panel", typeof(RectTransform));
-            try
-            {
-                Image add = Add<Image>(root.transform, defaults[AsoUI.PAL_PALE]);
-                TextMeshProUGUI label = Add<TextMeshProUGUI>(add.transform, defaults[AsoUI.PAL_INK]);
-                Image play = Add<Image>(root.transform, defaults[AsoUI.PAL_ACCENT]);
-                Image icon = Add<Image>(play.transform, defaults[AsoUI.PAL_INK]);
-                AsoBakeInterface.Paint(root.transform, light, AsoCornerStyle.Soft);
-                Assert.IsTrue(AsoPalette.Same(light[AsoUI.PAL_TEXT], label.color));
-                Assert.IsTrue(AsoPalette.Same(light[AsoUI.PAL_INK], icon.color));
-                Assert.GreaterOrEqual(AsoPalette.Contrast(label.color, add.color), 4.5f);
-            }
-            finally
-            {
-                Object.DestroyImmediate(root);
-            }
+            Assert.AreEqual("<color=#0b1a13>", AsoColours.Tag(Hex("#0b1a13")));
         }
 
         [Test]
@@ -200,7 +158,7 @@ namespace Asoyon.Tests
                 bar.type = Image.Type.Sliced;
                 bar.rectTransform.sizeDelta = new Vector2(400, 8);
                 bar.pixelsPerUnitMultiplier = 32f / 4f;
-                AsoBakeInterface.Paint(root.transform, AsoPalette.Default(), AsoCornerStyle.Square);
+                AsoBakeInterface.Corners(root.transform, AsoCornerStyle.Square);
                 Assert.AreEqual(4f * 32f / 12f, button.pixelsPerUnitMultiplier, 0.001f);
                 Assert.AreEqual(8f, bar.pixelsPerUnitMultiplier, 0.001f);
             }

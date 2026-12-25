@@ -35,6 +35,6 @@ Add the VRSL control panel to the scene yourself. The setup then gives it the vi
 
 ## Other shaders
 
-With **Share with avatars** on the tab **Screens**, the player sets `_Udon_VideoTex` and `_Udon_VideoTex_ST` for every shader. For a material of your own you can also use the output texture under **Render textures** on the same tab.
+With **Share with avatars** on the tab **Screens**, the player sets `_Udon_VideoTex` and `_Udon_VideoTex_ST` for every shader. On Quest and phones it does so only when a shader in the scene reads it. For a material of your own you can also use the output texture under **Render textures** on the same tab.
 
 To react to the player from a script, see [Scripting](scripting.md).

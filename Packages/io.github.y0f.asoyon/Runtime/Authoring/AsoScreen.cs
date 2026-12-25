@@ -27,7 +27,7 @@ namespace Asoyon
 
     public class AsoScreen : MonoBehaviour, IEditorOnly
     {
-        // Empty: the player this object lies under.
+        // Empty means the player above this object.
         public AsoConfig config;
         [Min(0)] public int materialIndex;
         public string textureProperty = "_MainTex";
@@ -38,5 +38,6 @@ namespace Asoyon
         [Min(0f)] public float aspect;
         public bool realtimeGI;
         public bool showSubtitles = true;
+        public bool readableInMirrors = true;
     }
 }

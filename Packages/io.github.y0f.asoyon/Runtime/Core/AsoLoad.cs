@@ -31,8 +31,21 @@ namespace Asoyon.Core
             AsoKernel.Emit(bag, AsoK.CMD_LOAD_CANCEL, bagI[AsoK.I_ACTIVE_BACKEND], 0, 0, 0.0, null);
         }
 
-        // Another backend was asked for while one had the media. The choice is that of the viewer before it plus 1, or 0 when the
-        // hint for everyone changed.
+        // A viewer who does not follow has no shared position to return to after a reload.
+        public static void KeepPosition(object[] bag)
+        {
+            int[] bagI = (int[])bag[AsoK.BAG_I];
+            double[] bagD = (double[])bag[AsoK.BAG_D];
+            int local = bagI[AsoK.I_LOCAL];
+            if (bagI[AsoK.I_FOLLOW_SHARED] != 0 || (local != AsoK.L_HOLD && local != AsoK.L_PLAYING) || LocalLive(bag)) return;
+            double pos = AsoSync.Pos(bag);
+            // A backend that raised an error no longer knows where it was.
+            bool ready = (bagI[AsoK.I_SAMPLE_FLAGS] & AsoK.SAMPLE_READY) != 0;
+            if (!ready && bagD[AsoK.D_NOW_LOCAL] >= bagD[AsoK.D_SEEK_SETTLE_UNTIL]) pos = bagD[AsoK.D_LAST_POS];
+            if (pos >= 0.0) bagD[AsoK.D_RESUME_AT] = pos;
+        }
+
+        // choice: the viewer's previous backend choice plus 1, or 0 when the hint for everyone changed.
         public static void StartSwitch(object[] bag, int from, int choice)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -61,13 +74,13 @@ namespace Asoyon.Core
             {
                 bagI[AsoK.I_PICKED_BACKEND] = back;
                 bagI[AsoK.I_RETRY_BACKEND] = back;
-                // A variant was matched against the backend that failed.
+                // The variant was matched against the backend that failed.
                 bagI[AsoK.I_PICKED_VARIANT] = 0;
                 bagI[AsoK.I_PICKED_URL_SLOT] = PairSlot(bag);
                 bagI[AsoK.I_RETRY_URL_SLOT] = bagI[AsoK.I_PICKED_URL_SLOT];
                 bagI[AsoK.I_URL_HASH] = AsoUrl.Hash(UrlText(bag, bagI[AsoK.I_PICKED_URL_SLOT]));
             }
-            // It played a moment ago, so what the other backend remembered of it does not count.
+            // It played on this backend a moment ago, so a remembered failure does not count.
             AsoRetry.ForgetDead(bag, bagI[AsoK.I_URL_HASH]);
             Reload(bag, AsoK.PRIO_ACTIVE);
         }
@@ -78,7 +91,7 @@ namespace Asoyon.Core
             double[] bagD = (double[])bag[AsoK.BAG_D];
             Pick(bag);
             bagI[AsoK.I_LOCAL_FAIL_CLASS] = AsoK.FAIL_NONE;
-            // The duration of the media before this one must not decide the retry plan of a first load that fails.
+            // The duration of the previous media must not decide the retry plan of a first load that fails.
             bagD[AsoK.D_LOCAL_DURATION] = 0.0;
             bagD[AsoK.D_DUR_AT_READY] = AsoK.NO_TIME;
             int failClass = Blocked(bag, bagI[AsoK.I_RETRY_URL_SLOT], false);
@@ -96,6 +109,7 @@ namespace Asoyon.Core
         public static void Reload(object[] bag, int priority)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
+            KeepPosition(bag);
             InvalidateLoad(bag);
             AsoKernel.CancelTimer(bag, AsoK.T_RETRY);
             // Only the viewer's own reload picks again; any other reload keeps the backend and URL that last loaded.
@@ -168,7 +182,7 @@ namespace Asoyon.Core
             bagD[AsoK.D_HEALTHY_SINCE] = AsoK.NO_TIME;
             bagD[AsoK.D_PLAY_STARTED_AT] = bagD[AsoK.D_NOW_LOCAL];
             bagI[AsoK.I_SPEED_RELOAD_PENDING] = 0;
-            // A load that became ready is at the live edge: a pause it replaced must not make the resume load it again.
+            // A load that became ready is at the live edge: the resume must not load it again.
             bagI[AsoK.I_LIVE_PAUSED] = 0;
             AsoSync.ApplyBackendParams(bag);
             AsoSync.ApplyDiscontinuity(bag, Cfg(bag, AsoK.CD_APPLY_EPS), true);
@@ -188,8 +202,7 @@ namespace Asoyon.Core
 #endif
                 ) return;
             if (!Holds(local) && local != AsoK.L_LOADING) return;
-            // A client that stands at its end needs its backend again only when the media goes on: a loop does, and everything else
-            // comes with a discontinuity, which loads again when nothing is loaded.
+            // After its end a client needs the backend again only for a loop. Everything else brings a discontinuity, which loads again.
             if (local == AsoK.L_ENDED && !(AsoSync.Looping(bag) && bagI[AsoK.I_FOLLOW_SHARED] != 0
                 && (bagI[AsoK.I_PHASE] == AsoK.PHASE_LOADING || bagI[AsoK.I_PHASE] == AsoK.PHASE_PLAYING)))
             {
@@ -215,7 +228,7 @@ namespace Asoyon.Core
                 Fail(bag, AsoK.FAIL_STREAM_END);
                 return;
             }
-            // AVPro raises the end of a running MPEG-TS stream with no position to tell. A file misread as a stream has one, and keeps its end.
+            // AVPro raises the end of a running MPEG-TS stream without a position. A file misread as a stream has one and keeps its end.
             if (!AsoNum.IsFinite(bagD[AsoK.D_SAMPLE_POS]) && ObservesLive(bag))
             {
                 Fail(bag, AsoK.FAIL_STREAM_END);
@@ -237,11 +250,11 @@ namespace Asoyon.Core
             {
                 if (LocalLive(bag))
                 {
-                    // A stream has no loop to rejoin: no seek (I17) and no end vote (I18). The last frame stays until END_WAIT reloads it.
+                    // A stream has no loop to rejoin: no seek and no end vote. The last frame stays until END_WAIT reloads it.
                     AsoKernel.Emit(bag, AsoK.CMD_BACKEND_PAUSE, 0, 0, 0, 0.0, null);
                     SetLocal(bag, AsoK.L_ENDED);
                     bagD[AsoK.D_ENDED_AT] = bagD[AsoK.D_NOW_LOCAL];
-                    // No tick may have seen the stream yet, and LocalPlayback takes the client back into the loop by this flag only.
+                    // No tick may have seen the stream yet, and LocalPlayback returns the client to the loop only by this flag.
                     bagI[AsoK.I_LOCAL_LIVE] = 1;
                     return;
                 }
@@ -269,6 +282,7 @@ namespace Asoyon.Core
             bool wasLoading = bagI[AsoK.I_LOCAL] == AsoK.L_LOADING;
             string text = UrlText(bag, bagI[AsoK.I_PICKED_URL_SLOT]);
             bool live = LocalLive(bag) || bagI[AsoK.I_LOCAL_LIVE] != 0 || MaybeLive(bag, text);
+            KeepPosition(bag);
             InvalidateLoad(bag);
             if (wasLoading)
             {
@@ -280,7 +294,7 @@ namespace Asoyon.Core
 
             int picked = bagI[AsoK.I_PICKED_BACKEND];
             int attempt = bagI[AsoK.I_ATTEMPT] < 1 ? 1 : bagI[AsoK.I_ATTEMPT];
-            // An alternate this client may not load is no alternate for the plan. That of a variant is what the pair offers.
+            // An alternate this client may not load does not count. The alternate of a variant is the main or alternate URL.
             int altSlot = bagI[AsoK.I_PICKED_URL_SLOT] == AsoK.U_VARIANT ? PairSlot(bag) : 1 - bagI[AsoK.I_PICKED_URL_SLOT];
             bool hasAlt = Blocked(bag, altSlot, false) == AsoK.FAIL_NONE;
             int plan = AsoRetry.Next(failClass, attempt, bagI[AsoK.I_STALL_COUNT], bagI[AsoK.I_RATE_LIMITED_RUN], live,
@@ -288,7 +302,7 @@ namespace Asoyon.Core
             int planClass = (plan >> AsoK.PLAN_CLASS_SHIFT) & 0xF;
             if ((plan & AsoK.PLAN_RETRY) == 0)
             {
-                // "Allow Untrusted URLs" is a switch the viewer may turn on while the world runs, and nothing tells the world that it did.
+                // Not FAIL_BLOCKED: the viewer can turn on "Allow Untrusted URLs" at any time, and the world is not told.
                 if (AsoRetry.IsPermanent(planClass) && planClass != AsoK.FAIL_BLOCKED) AsoRetry.RememberDead(bag, AsoUrl.Hash(text));
                 Stop(bag, planClass);
                 return;
@@ -296,7 +310,7 @@ namespace Asoyon.Core
 
             bagI[AsoK.I_RATE_LIMITED_RUN] = failClass == AsoK.FAIL_RATE_LIMITED ? bagI[AsoK.I_RATE_LIMITED_RUN] + 1 : 0;
             if (failClass == AsoK.FAIL_STALL) bagI[AsoK.I_STALL_COUNT]++;
-            // A retry that costs no attempt repeats the load that just failed, whatever the attempt counter says by now.
+            // A retry that costs no attempt repeats the load that just failed, whatever the attempt counter says.
             if ((plan & AsoK.PLAN_COSTS_ATTEMPT) != 0)
             {
                 attempt = ((plan >> AsoK.PLAN_BACKOFF_SHIFT) & 0xFF) + 1;
@@ -306,7 +320,7 @@ namespace Asoyon.Core
                 {
                     string altText = UrlText(bag, altSlot);
                     bagI[AsoK.I_RETRY_URL_SLOT] = altSlot;
-                    // The plan keeps the first backend for the alternate, unless only the other one can play it.
+                    // The alternate keeps the first backend, unless only the other one can play it.
                     if (!CanPlay(bag, picked, altText) && CanPlay(bag, Other(picked), altText)) bagI[AsoK.I_RETRY_BACKEND] = Other(picked);
                 }
             }
@@ -315,7 +329,10 @@ namespace Asoyon.Core
             bagI[AsoK.I_LOCAL_FAIL_CLASS] = planClass;
             SetLocal(bag, AsoK.L_RETRY_WAIT);
             AsoKernel.ArmTimer(bag, AsoK.T_RETRY, delay);
-            SetReport(bag, AsoK.REP_TRYING, 0);
+            if ((plan & AsoK.PLAN_REPORT_FAILED) != 0) SetReport(bag, AsoK.REP_FAILED, planClass);
+            // A reported failure stands until the media is ready again.
+            else if (bagI[AsoK.I_REPORT_STATE] != AsoK.REP_FAILED) SetReport(bag, AsoK.REP_TRYING, 0);
+            if ((plan & AsoK.PLAN_RAISE_ERROR) != 0) AsoKernel.Emit(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, planClass, 0, 0.0, null);
             Output(bag, planClass == AsoK.FAIL_RATE_LIMITED ? AsoK.OUT_RATE_LIMITED : AsoK.OUT_LOADING);
             AsoKernel.Emit(bag, AsoK.CMD_RAISE, AsoK.RAISE_RETRY, planClass, 0, delay, null);
         }
@@ -347,7 +364,7 @@ namespace Asoyon.Core
                 bagI[AsoK.I_SPEED_RELOAD_PENDING] = 0;
                 return;
             }
-            // The viewer asked for another variant, which may have a URL of its own.
+            // A new variant may have a URL of its own, so PRIO_USER picks again.
             Reload(bag, bagI[AsoK.I_VARIANT_PENDING] != 0 ? AsoK.PRIO_USER : AsoK.PRIO_ACTIVE);
         }
 
@@ -369,7 +386,7 @@ namespace Asoyon.Core
         public static void SetReport(object[] bag, int state, int value)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
-            // A report names the media its load was issued for, never the synced field of the moment (B4).
+            // A report names the media its load was issued for, not the current synced media.
             int media = bagI[AsoK.I_LOAD_MEDIA_ID] != 0 ? bagI[AsoK.I_LOAD_MEDIA_ID] : bagI[AsoK.I_APPLIED_MEDIA_ID];
             int disc = bagI[AsoK.I_APPLIED_DISC_SEQ];
             if (bagI[AsoK.I_REPORT_MEDIA_ID] == media && bagI[AsoK.I_REPORT_STATE] == state && bagI[AsoK.I_REPORT_VALUE] == value
@@ -445,11 +462,11 @@ namespace Asoyon.Core
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
             double[] bagD = (double[])bag[AsoK.BAG_D];
-            // A backend that lost its media reports no duration either, and that is no stream.
+            // A backend that lost its media reports no duration either, and that is not a stream.
             if (!Holds(bagI[AsoK.I_LOCAL]) || (bagI[AsoK.I_LOCAL] == AsoK.L_ENDED && bagI[AsoK.I_LOAD_MEDIA_ID] == 0)) return false;
             double d = bagD[AsoK.D_SAMPLE_DUR];
             double atReady = bagD[AsoK.D_DUR_AT_READY];
-            // Zero after this load has shown a duration: the backend lost its media and the error event did not come. The stall test sees to it.
+            // Zero after a known duration means the backend lost its media without an error event. The stall test handles that.
             if (bagI[AsoK.I_ACTIVE_BACKEND] == AsoK.BACKEND_AVPRO && (!AsoNum.IsFinite(d) || d < 0.0 || (d == 0.0 && !(atReady > 0.0)))) return true;
             if (!(atReady > 0.0)) return false;
             if (d - atReady > 0.5) return true;
@@ -506,7 +523,7 @@ namespace Asoyon.Core
             if (value != bagI[AsoK.I_REPORT_VALUE]) SetReport(bag, state, value);
         }
 
-        // 7.8: asked before every slot request, so no slot is spent on a load that cannot work.
+        // Asked before every slot request, so no slot is spent on a load that cannot work.
         private static int Blocked(object[] bag, int slot, bool viewerInitiated)
         {
             string text = UrlText(bag, slot);
@@ -556,7 +573,9 @@ namespace Asoyon.Core
 
         private static void Select(object[] bag, int backend)
         {
-            ((int[])bag[AsoK.BAG_I])[AsoK.I_ACTIVE_BACKEND] = backend;
+            int[] bagI = (int[])bag[AsoK.BAG_I];
+            if (backend != bagI[AsoK.I_ACTIVE_BACKEND]) AsoSync.SwapSeekLead(bag);
+            bagI[AsoK.I_ACTIVE_BACKEND] = backend;
             AsoKernel.Emit(bag, AsoK.CMD_BACKEND_SELECT, backend, 0, 0, 0.0, null);
         }
 
@@ -577,7 +596,7 @@ namespace Asoyon.Core
             AsoKernel.Emit(bag, AsoK.CMD_LOAD_REQUEST, priority, flags, bagI[AsoK.I_ACTIVE_BACKEND], 0.0, null);
         }
 
-        // The URL and backend of the first attempt; the retry plan counts from them.
+        // The retry plan counts from this URL and backend.
         private static void Pick(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -612,15 +631,14 @@ namespace Asoyon.Core
             int[] cfgI = (int[])bag[AsoK.BAG_CFG_I];
             int flags = bagI[AsoK.I_FLAGS];
             int backend = AsoUrl.PickBackend(text, (flags & AsoK.F_LIVE_HINT) != 0 ? AsoK.EF_LIVE : 0,
-                (flags & AsoK.F_BACKEND_HINT_MASK) >> AsoK.F_BACKEND_HINT_SHIFT, bagI[AsoK.I_LOCAL_BACKEND], bagI[AsoK.I_PLATFORM],
+                (flags & AsoK.F_BACKEND_HINT_MASK) >> AsoK.F_BACKEND_HINT_SHIFT, bagI[AsoK.I_LOCAL_BACKEND],
                 cfgI[AsoK.CI_DEFAULT_BACKEND], cfgI[AsoK.CI_PREFER_UNITY_FILES] != 0, bagI[AsoK.I_IN_EDITOR] != 0);
             if (backend != AsoK.BACKEND_UNITY && backend != AsoK.BACKEND_SIM) backend = AsoK.BACKEND_AVPRO;
             if (!CanPlay(bag, backend, text) && CanPlay(bag, Other(backend), text)) backend = Other(backend);
             return backend;
         }
 
-        // One more than the index of the variant of the playlist entry that plays, 0 without a match. A viewer who chose the main or the
-        // alternate URL gets that one.
+        // The variant index plus 1, or 0 without a match or when the viewer chose the main or alternate URL.
         private static int PickVariant(object[] bag, int backend)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -642,7 +660,7 @@ namespace Asoyon.Core
             return variant >= 0 && variant < urls.Length && urls[variant] != null && Known(urls[variant].Get()).Length > 0 ? variant + 1 : 0;
         }
 
-        // What the kernel can know of AsoBackend._CanPlay: which backends exist, the editor, and that the Unity player has no streams.
+        // What the kernel can know of AsoBackend._CanPlay. The Unity player cannot play streams.
         private static bool CanPlay(object[] bag, int backend, string text)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -672,14 +690,19 @@ namespace Asoyon.Core
             return AsoUrl.PathEndsWith(text, ".m3u8") || AsoUrl.PathEndsWith(text, ".mpd");
         }
 
-        // 7.3: a manifest is possibly live until a finite duration is known.
+        // A manifest may be live until a finite duration is known.
         private static bool MaybeLive(object[] bag, string text)
         {
             double[] bagD = (double[])bag[AsoK.BAG_D];
             return IsManifest(text) && !(bagD[AsoK.D_DURATION] > 0.0) && !(bagD[AsoK.D_LOCAL_DURATION] > 0.0);
         }
 
-        // The URL behind a U_* slot, the argument of CMD_BACKEND_LOAD.
+        public static bool MainMaybeLive(object[] bag)
+        {
+            return MaybeLive(bag, UrlText(bag, AsoK.U_MAIN));
+        }
+
+        // slot is a U_* slot, the argument of CMD_BACKEND_LOAD.
         public static VRCUrl Url(object[] bag, int slot)
         {
             if (slot != AsoK.U_VARIANT) return ((VRCUrl[])bag[AsoK.BAG_U])[slot];

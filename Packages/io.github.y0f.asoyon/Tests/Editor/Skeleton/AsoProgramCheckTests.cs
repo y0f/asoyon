@@ -48,7 +48,7 @@ JUMP_INDIRECT, __gintnl_SystemUInt32_0
 .code_end
 ";
 
-        // The same with the method in front, the fields in another order, other numbers and the arguments in the other order.
+        // The same program with the method first, the fields and arguments in another order, and other numbers in the names.
         private const string MovedData = @".data_start
 other: %SystemSingle, null
 __gintnl_SystemUInt32_3: %SystemUInt32, null
@@ -153,7 +153,7 @@ JUMP, 0xFFFFFFFC
                 Line("", 7, "");
                 Line("$k", 1, parts[0]);
                 Line("$v", 7, id++ + "|UdonSharp.Compiler.FieldDefinition,\n        UdonSharp.Editor");
-                // The first field of a type holds it, later ones point there.
+                // The serializer writes a type once; later fields refer to it by its id.
                 if (first != null && first.EndsWith(" " + parts[1])) Line("type", 9, first.Split(' ')[0]);
                 else
                 {

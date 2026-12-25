@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // What the buttons of the validator do. Every change of the scene can be undone.
+    // The fixes behind the validator buttons. Every scene change must support undo.
     public static class AsoValidatorFixes
     {
         private const string Name = "Fix an asoyon problem";
@@ -27,7 +27,7 @@ namespace Asoyon.Editor
             PrefabUtility.RecordPrefabInstancePropertyModifications(target);
         }
 
-        // A field of a component or asset whose type is known by name only.
+        // For components and assets whose type is known only by name.
         public static void Set(Object target, string field, object value)
         {
             SerializedObject data = new SerializedObject(target);
@@ -69,7 +69,7 @@ namespace Asoyon.Editor
         public static void Open(AsoPlaylist list, int row)
         {
             Selection.activeObject = list.gameObject;
-            // The inspector of the new selection exists only after this event.
+            // The inspector of the new selection does not exist until after this event.
             EditorApplication.delayCall += () =>
             {
                 foreach (UnityEditor.Editor editor in ActiveEditorTracker.sharedTracker.activeEditors)
@@ -84,7 +84,7 @@ namespace Asoyon.Editor
         {
             foreach (UdonSharpBehaviour script in dead)
             {
-                // An emptied reference is a change to the prefab, and would come back with the script.
+                // An emptied reference is a prefab override and would come back with the script.
                 SerializedProperty reference = new SerializedObject(script).FindProperty(Backing);
                 if (reference.prefabOverride) PrefabUtility.RevertPropertyOverride(reference, InteractionMode.UserAction);
                 if (UdonSharpEditorUtility.GetBackingUdonBehaviour(script) != null) continue;
@@ -95,7 +95,7 @@ namespace Asoyon.Editor
             Restore(config, new AsoPlayerParts(config).Missing.Select(missing => missing.Substring(0, missing.IndexOf(" (", StringComparison.Ordinal))).Distinct().ToArray());
         }
 
-        // Brings objects and components back as they are in asoyon.prefab. What is there stays as it is.
+        // Restores objects and components from asoyon.prefab. Existing ones stay unchanged.
         public static void Restore(AsoConfig config, params string[] paths)
         {
             GameObject fresh = (GameObject)PrefabUtility.InstantiatePrefab(AsoAssets.Load<GameObject>(AsoMenuSetup.PrefabPath), config.gameObject.scene);
@@ -106,7 +106,7 @@ namespace Asoyon.Editor
                 foreach (string path in paths)
                 {
                     Transform source = fresh.transform.Find(path);
-                    // Moved by an earlier path together with the object above it.
+                    // Already moved by an earlier path, together with its parent.
                     if (source == null) continue;
                     Revert(config.gameObject, path);
                     Rename(config.transform, source, path);
@@ -117,35 +117,35 @@ namespace Asoyon.Editor
             }
             finally
             {
-                // A second player must never stay behind in the scene.
+                // Never leave a second player in the scene.
                 Undo.DestroyObjectImmediate(fresh);
             }
         }
 
-        // Removed parts of a prefab instance come back with their own identity, so other references to them work again.
+        // Reverting removed prefab parts keeps their identity, so other references to them work again.
         private static void Revert(GameObject root, string path)
         {
             if (!PrefabUtility.IsPartOfPrefabInstance(root)) return;
             GameObject instance = PrefabUtility.GetOutermostPrefabInstanceRoot(root);
             foreach (UnityEditor.SceneManagement.RemovedGameObject removed in PrefabUtility.GetRemovedGameObjects(instance))
             {
-                // The instance may be a whole room with other players in it.
+                // The prefab instance may be a whole room that contains other players.
                 Transform parent = removed.parentOfRemovedGameObjectInInstance.transform;
                 if (!parent.IsChildOf(root.transform)) continue;
                 string at = parent == root.transform ? removed.assetGameObject.name : AnimationUtility.CalculateTransformPath(parent, root.transform) + "/" + removed.assetGameObject.name;
-                // Only a user action can be undone.
+                // Only InteractionMode.UserAction supports undo.
                 if (path == at || path.StartsWith(at + "/", StringComparison.Ordinal)) removed.Revert(InteractionMode.UserAction);
             }
             Transform holder = root.transform.Find(path);
             if (holder == null) return;
-            // The UdonBehaviours first: a script that returns before its own one keeps an empty reference to it and is dead.
+            // UdonBehaviours first: a script restored before its UdonBehaviour keeps an empty reference to it and does not run.
             foreach (UnityEditor.SceneManagement.RemovedComponent removed in PrefabUtility.GetRemovedComponents(instance).Where(removed => removed.containingInstanceGameObject == holder.gameObject).OrderBy(removed => removed.assetComponent is UdonBehaviour ? 0 : 1))
             {
                 removed.Revert(InteractionMode.UserAction);
             }
         }
 
-        // An object with another name, or in a container with another name, is still the one the player needs.
+        // Finds the needed object under another name, or in a renamed container, and renames it back.
         private static void Rename(Transform root, Transform source, string path)
         {
             UdonSharpBehaviour wanted = source.GetComponent<UdonSharpBehaviour>();
@@ -196,7 +196,7 @@ namespace Asoyon.Editor
         {
             foreach (Component part in source.GetComponents<Component>())
             {
-                // An UdonBehaviour comes with its UdonSharp script.
+                // UdonSharpUndo.AddComponent adds the UdonBehaviour.
                 if (part is Transform || part is UdonBehaviour || target.GetComponent(part.GetType()) != null) continue;
                 if (part is UdonSharpBehaviour)
                 {
@@ -204,7 +204,7 @@ namespace Asoyon.Editor
                     continue;
                 }
                 Component added = Undo.AddComponent(target, part.GetType());
-                // Another component may have brought it along.
+                // Null when another component already added it.
                 if (added == null) added = target.GetComponent(part.GetType());
                 EditorUtility.CopySerialized(part, added);
             }
@@ -227,7 +227,7 @@ namespace Asoyon.Editor
 
         public static void MergeSchedulers(AsoLoadScheduler[] all)
         {
-            // Prefer the one the setup made, which is no part of something that may be deleted later.
+            // Prefer the one the setup made, which has no parent that may be deleted later.
             AsoLoadScheduler kept = all.OrderBy(item => item.transform.parent == null ? 0 : 1).ThenBy(item => item.name == AsoMenuSetup.SchedulerName ? 0 : 1).ThenBy(item => item.gameObject.activeInHierarchy ? 0 : 1).First();
             foreach (AsoLoadScheduler extra in all.Where(item => item != kept))
             {
@@ -241,7 +241,7 @@ namespace Asoyon.Editor
             Activate(kept.transform);
         }
 
-        // Gives every script of the scene that refers to one object another one.
+        // Replaces every reference to one object in the scripts of the scene, except AsoConfig.
         public static void Repoint(Scene scene, Object from, Object to)
         {
             if (from == null || from == to) return;

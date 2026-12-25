@@ -12,7 +12,16 @@ namespace Asoyon
     {
         private const float BGM_STEP = 0.05f;
         private const float BGM_LOOP_LOST = 1f;
+        private const float BGM_LISTEN = 1f;
+        // A viewer at the edge would switch the music on and off without this margin.
+        private const float REACH_MARGIN = 1.1f;
         private const float PITCH_MAX = 3f;
+        // Unmuting goes back to a volume that was kept this long and can be heard, not to the last step of a drag to 0.
+        private const float VOLUME_KEPT_SECONDS = 1f;
+        private const float VOLUME_HEARD = 0.05f;
+        private const float VOLUME_FALLBACK = 0.5f;
+        // The panel shows a volume below this as 0.
+        private const float VOLUME_SILENT = 0.005f;
 
         public AsoPlayer player;
         public AudioSource[] speakers;
@@ -20,6 +29,9 @@ namespace Asoyon
         public int[] speakerAudioLinkRole;
         // -1 for a speaker that plays only the left channel, 1 for the right one, else 0.
         public int[] speakerSides;
+        // Without a baked value the level is 1 and the reach is the maxDistance of the source.
+        public float[] speakerLevels;
+        public float[] speakerReach;
         public UdonSharpBehaviour audioLink;
         public bool claimsAudioLink;
         public float defaultVolume;
@@ -39,6 +51,8 @@ namespace Asoyon
         private int[] roles;
         private int activeKind;
         private float speakerPitch = 1f;
+        private float keptVolume;
+        private float volumeSetAt;
         private bool mediaPlaying;
 
         private bool playingAudible;
@@ -50,6 +64,7 @@ namespace Asoyon
         private float bgmLastTime;
         private bool bgmResumeArmed;
         private float bgmResumeAt;
+        private bool bgmListening;
 
 #if ASOYON_AUDIOLINK
         private AudioLink.AudioLink link;
@@ -63,7 +78,7 @@ namespace Asoyon
             Init();
         }
 
-        // Another behaviour's Start may call in before this one's has run.
+        // Another behaviour's Start may call this one before its own Start.
         private void Init()
         {
             if (ready) return;
@@ -75,7 +90,7 @@ namespace Asoyon
             roles = new int[count];
             for (int i = 0; i < count; i++)
             {
-                // A speaker without a baked backend list plays for every backend rather than never.
+                // A speaker without a baked backend list plays for every backend.
                 masks[i] = speakerBackends != null && i < speakerBackends.Length && speakerBackends[i] != 0 ? speakerBackends[i] : -1;
                 roles[i] = speakerAudioLinkRole != null && i < speakerAudioLinkRole.Length ? speakerAudioLinkRole[i] : AsoK.SPK_ROLE_NONE;
             }
@@ -83,6 +98,7 @@ namespace Asoyon
             bgmVolumes = new float[bgmSources.Length];
 
             Volume = Clamp01(defaultVolume);
+            keptVolume = Volume > 0f ? Volume : VOLUME_FALLBACK;
             Spatial = defaultSpatial;
             ApplyVolume();
             ApplySpatial();
@@ -104,9 +120,13 @@ namespace Asoyon
         public void _SetVolume(float volume01)
         {
             Init();
+            float now = Time.realtimeSinceStartup;
+            if (Volume >= VOLUME_HEARD && now - volumeSetAt >= VOLUME_KEPT_SECONDS) keptVolume = Volume;
+            volumeSetAt = now;
             Volume = Clamp01(volume01);
             ApplyVolume();
             PushVolume();
+            UpdateDucking();
             NotifyPlayer();
         }
 
@@ -120,11 +140,22 @@ namespace Asoyon
             NotifyPlayer();
         }
 
+        // A volume of 0 counts as muted, so one press always brings the sound back.
+        public void _ToggleMute()
+        {
+            Init();
+            bool atZero = Volume < VOLUME_SILENT;
+            bool silent = Muted || atZero;
+            if (atZero) _SetVolume(keptVolume);
+            _SetMuted(!silent);
+        }
+
         public void _SetSpatial(bool spatial)
         {
             Init();
             Spatial = spatial;
             ApplySpatial();
+            UpdateDucking();
             NotifyPlayer();
         }
 
@@ -140,7 +171,7 @@ namespace Asoyon
         {
             Init();
             activeKind = backendKind;
-            // The next backend may keep its own audio in step; it asks again if it does not.
+            // Back to normal; the next backend sets the pitch again if it needs one.
             speakerPitch = 1f;
             ApplyPitch();
 #if ASOYON_AUDIOLINK
@@ -151,6 +182,7 @@ namespace Asoyon
             }
 #endif
             ApplyMutes();
+            UpdateDucking();
         }
 
         public void _OnMediaState(int alState, float progress01, int alLoop)
@@ -175,6 +207,7 @@ namespace Asoyon
             Init();
             playingAudible = audible;
             UpdateDucking();
+            ListenLater();
         }
 
         public void _ClaimAudioLink()
@@ -188,10 +221,18 @@ namespace Asoyon
 #endif
         }
 
+        // The viewer walks in and out of reach without an event.
+        public void _BgmListen()
+        {
+            bgmListening = false;
+            UpdateDucking();
+            ListenLater();
+        }
+
         public void _BgmResume()
         {
             if (!bgmResumeArmed || ducking) return;
-            // An earlier, superseded timer arrives before the deadline of the last one.
+            // A superseded timer arrives before the current deadline.
             if (Time.time + BGM_STEP * 0.5f < bgmResumeAt) return;
             bgmResumeArmed = false;
             FadeBgm(1f);
@@ -223,8 +264,13 @@ namespace Asoyon
             for (int i = 0; i < count; i++)
             {
                 AudioSource speaker = speakers[i];
-                if (roles[i] != AsoK.SPK_ROLE_TAP && Utilities.IsValid(speaker)) speaker.volume = gain;
+                if (roles[i] != AsoK.SPK_ROLE_TAP && Utilities.IsValid(speaker)) speaker.volume = gain * Level(i);
             }
+        }
+
+        private float Level(int index)
+        {
+            return speakerLevels == null || index >= speakerLevels.Length ? 1f : Clamp01(speakerLevels[index]);
         }
 
         private void ApplySpatial()
@@ -235,14 +281,14 @@ namespace Asoyon
                 AudioSource speaker = speakers[i];
                 if (roles[i] == AsoK.SPK_ROLE_TAP || !Utilities.IsValid(speaker)) continue;
                 speaker.spatialBlend = blend;
-                // Without a place in the world a left and a right speaker would both sound in the middle.
+                // Panning applies to 2D sound only; in 3D the position separates left and right.
                 speaker.panStereo = Spatial || speakerSides == null || i >= speakerSides.Length ? 0f : speakerSides[i];
             }
         }
 
         private void ApplyMutes()
         {
-            // A tap that AudioLink does not read would only be heard, by a viewer who may have muted.
+            // A tap that AudioLink does not read must be silent, or a viewer who muted would hear it.
             bool tapSilent = !FeedsAudioLink() || (muteAudioLinkDuringSilence && !mediaPlaying);
             for (int i = 0; i < count; i++)
             {
@@ -263,10 +309,10 @@ namespace Asoyon
 
         private void UpdateDucking()
         {
-            bool duck = playingAudible && !Muted;
+            if (bgmSources.Length == 0) return;
+            bool duck = playingAudible && !Muted && Volume > 0f && InReach();
             if (duck == ducking) return;
             ducking = duck;
-            if (bgmSources.Length == 0) return;
             if (duck)
             {
                 bgmResumeArmed = false;
@@ -277,6 +323,34 @@ namespace Asoyon
             float delay = bgmResumeDelay > 0f ? bgmResumeDelay : 0f;
             bgmResumeAt = Time.time + delay;
             SendCustomEventDelayedSeconds(nameof(_BgmResume), delay);
+        }
+
+        private void ListenLater()
+        {
+            if (bgmListening || !playingAudible || bgmSources.Length == 0) return;
+            bgmListening = true;
+            SendCustomEventDelayedSeconds(nameof(_BgmListen), BGM_LISTEN);
+        }
+
+        private bool InReach()
+        {
+            VRCPlayerApi viewer = Networking.LocalPlayer;
+            if (!Spatial || !Utilities.IsValid(viewer)) return true;
+            Vector3 position = viewer.GetPosition();
+            for (int i = 0; i < count; i++)
+            {
+                AudioSource speaker = speakers[i];
+                if (roles[i] == AsoK.SPK_ROLE_TAP || !Uses(i, activeKind) || !Utilities.IsValid(speaker) || !(Level(i) > 0f)) continue;
+                float reach = Reach(i) * (ducking ? REACH_MARGIN : 1f);
+                if (Vector3.Distance(position, speaker.transform.position) <= reach) return true;
+            }
+            return false;
+        }
+
+        private float Reach(int index)
+        {
+            bool baked = speakerReach != null && index < speakerReach.Length && speakerReach[index] > 0f;
+            return baked ? speakerReach[index] : speakers[index].maxDistance;
         }
 
         private void FadeBgm(float target)
@@ -296,7 +370,7 @@ namespace Asoyon
                 return;
             }
             float now = Time.time;
-            // A loop whose timer was dropped would otherwise block every later fade.
+            // If the timer event was dropped, a stale bgmFading must not block later fades.
             if (bgmFading && now - bgmLastTime < BGM_LOOP_LOST) return;
             bgmFading = true;
             bgmLastTime = now;
@@ -358,7 +432,7 @@ namespace Asoyon
         private void PointAudioLink()
         {
             int main = FindSpeaker(AsoK.SPK_ROLE_TAP);
-            // A tap is one stereo source; a right speaker next to it would follow the viewer's volume.
+            // A tap is one stereo source; a separate right speaker would follow the viewer's volume.
             int right = -1;
             if (main < 0)
             {

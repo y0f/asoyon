@@ -16,7 +16,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Drawn in a real window, so these need a graphics device.
     public class AsoPlaylistWindowTests
     {
         private AsoTmpSettings text;
@@ -30,7 +29,7 @@ namespace Asoyon.Tests
         public void SetUp()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Windows need a graphics device; run without -nographics.");
-            // UdonSharp still wants to look at the players of the tests before, which are gone.
+            // UdonSharp may have queued a call that uses players of earlier tests, which are destroyed.
             EditorApplication.delayCall = null;
             clipboard = EditorGUIUtility.systemCopyBuffer;
             text = new AsoTmpSettings();
@@ -161,7 +160,7 @@ namespace Asoyon.Tests
             Assert.AreEqual("1 Pasted 2 3 4 5", Titles(), "nothing is selected");
         }
 
-        // What Unity calls while rows are dragged, with ids as the table hands them out.
+        // Calls the table as Unity does while rows are dragged. The rows are ids from the table.
         private DragAndDropVisualMode Drop(string position, int parent, int at, params int[] rows)
         {
             AsoPlaylistTable table = window.Table;
@@ -297,7 +296,6 @@ namespace Asoyon.Tests
             AsoPlaylistActions.Import(list);
             AsoPlaylistWindow opened = Resources.FindObjectsOfTypeAll<AsoPlaylistWindow>().Single(found => found.Panel.Source == AsoImportSource.YouTube);
             Assert.AreSame(list, opened.Panel.Target);
-            // Nothing is asked for when every title is there.
             AsoPlaylistActions.FetchTitles(list);
             Assert.IsNull(opened.Job);
             StringAssert.Contains("already has a title", opened.Message);
@@ -331,7 +329,7 @@ namespace Asoyon.Tests
             Assert.IsNull(opened.Job, "the job did not end");
         }
 
-        // A script can leave a row empty; Unity fills it only when it saves the object.
+        // A script can leave an entry null; Unity fills it only when it saves the object.
         [Test]
         public void AnEmptyRowOfAScriptIsAnEmptyVideo()
         {

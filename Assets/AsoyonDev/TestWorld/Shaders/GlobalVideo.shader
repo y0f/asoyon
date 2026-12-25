@@ -1,5 +1,5 @@
 // asoyon by y0f (jonathan)
-// Shows _Udon_VideoTex as an avatar does: the shape of the video comes from the size of the texture.
+// Shows _Udon_VideoTex as an avatar does: the aspect ratio comes from the size of the texture.
 Shader "asoyon/Dev/Global Video"
 {
     Properties
@@ -52,7 +52,7 @@ Shader "asoyon/Dev/Global Video"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                // Without a video Unity gives a texture of a few pixels.
+                // An unset global texture is a few pixels wide.
                 if (_Udon_VideoTex_TexelSize.z <= 16) return _Empty;
                 fixed4 colour = tex2D(_Udon_VideoTex, i.uv * _Udon_VideoTex_ST.xy + _Udon_VideoTex_ST.zw);
                 float2 inside = step(0, i.uv) * step(i.uv, 1);

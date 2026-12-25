@@ -18,7 +18,7 @@ using VRC.Udon.Common.Interfaces;
 namespace Asoyon.Tests
 {
     // The compiled shell in ClientSim with one local player. Entering play mode reloads the domain, which empties the closures
-    // of the running iterator: what follows is an iterator of its own.
+    // of the running iterator, so the part in play mode is an iterator of its own.
     public class AsoShellPlayTests
     {
         private const string OTHER = "https://example.com/other.mp4";
@@ -80,7 +80,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, a.Count("SpeedChanged 1" + System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator + "5"));
             yield return AsoShellRig.Until(() => (float)a.Backend.GetProgramVariable("rate") == 1.5f, 3, "the backend runs at 1.5");
             Assert.AreEqual(1.5f, a.Audio.GetProgramVariable("speakerPitch"));
-            // The authority takes a change of the speed once every two seconds.
+            // The authority accepts one change of speed per two seconds.
             yield return AsoShellRig.Wait(2.1);
             Assert.AreEqual(AsoK.RES_OK, a.Ask("SetSpeed", 1f));
 
@@ -99,6 +99,79 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, a.Count("Stop"));
             Assert.AreEqual(AsoK.L_NONE, a.Local);
             Assert.IsFalse(a.BackendPlays);
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator AnUnreadTextureStartsForAScriptAndMusicPlaysWhereTheVideoIsNotHeard()
+        {
+            AsoShellRig.NewScene();
+            AsoShellRig.Build("A", p =>
+            {
+                p.Player.listeners = new AsoListener[0];
+                p.Output.outputUnread = true;
+                AudioSource speaker = Source("Speaker", 1f), music = Source("Music", 0.5f);
+                speaker.transform.position = new Vector3(500f, 0f, 0f);
+                speaker.maxDistance = 40f;
+                p.Audio.speakers = new[] { speaker };
+                p.Audio.speakerLevels = new[] { 0.5f };
+                p.Audio.defaultSpatial = true;
+                p.Audio.bgmSources = new[] { music };
+            });
+            yield return new EnterPlayMode();
+            yield return AnUnreadTextureStartsForAScriptAndMusicPlaysWhereTheVideoIsNotHeardInPlay();
+        }
+
+        private static AudioSource Source(string name, float volume)
+        {
+            AudioSource source = new GameObject(name).AddComponent<AudioSource>();
+            source.volume = volume;
+            return source;
+        }
+
+        private static IEnumerator AnUnreadTextureStartsForAScriptAndMusicPlaysWhereTheVideoIsNotHeardInPlay()
+        {
+            AsoShellRig a = new AsoShellRig("A");
+            yield return a.Acting();
+            Assert.Greater(a.Request("PlayUrl", new VRCUrl(AsoShellRig.MAIN), VRCUrl.Empty), 0);
+            yield return AsoShellRig.Until(() => a.Local == AsoK.L_PLAYING && a.BackendPlays, 20, "the video plays");
+            CustomRenderTexture picture = (CustomRenderTexture)a.Output.GetProgramVariable("outputTexture");
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, picture.updateMode, "nothing reads it");
+            Assert.AreSame(picture, a.Call("get_VideoTexture"));
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, picture.updateMode, "a script has it now");
+
+            AudioSource speaker = GameObject.Find("Speaker").GetComponent<AudioSource>(), music = GameObject.Find("Music").GetComponent<AudioSource>();
+            Assert.AreEqual(0.125f, speaker.volume, 1e-6f, "half the level at half the volume");
+            yield return AsoShellRig.Wait(1.5);
+            Assert.AreEqual(0.5f, music.volume, 1e-6f, "the video is out of reach");
+            speaker.transform.position = Networking.LocalPlayer.GetPosition();
+            yield return AsoShellRig.Until(() => music.volume == 0f, 5, "the music makes way");
+            speaker.transform.position = new Vector3(500f, 0f, 0f);
+            yield return AsoShellRig.Until(() => music.volume == 0.5f, 5, "the music returns");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator AListenerAddedLaterGetsALivePicture()
+        {
+            AsoShellRig.NewScene();
+            AsoShellRig.Build("A", p =>
+            {
+                p.Player.listeners = new AsoListener[0];
+                p.Output.outputUnread = true;
+            });
+            yield return new EnterPlayMode();
+            yield return AListenerAddedLaterGetsALivePictureInPlay();
+        }
+
+        private static IEnumerator AListenerAddedLaterGetsALivePictureInPlay()
+        {
+            AsoShellRig a = new AsoShellRig("A");
+            yield return a.Acting();
+            a.Call("_AddListener", a.Spy);
+            yield return a.Play();
+            CustomRenderTexture picture = (CustomRenderTexture)a.Output.GetProgramVariable("outputTexture");
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, picture.updateMode);
         }
 
         [UnityTest]
@@ -157,9 +230,9 @@ namespace Asoyon.Tests
         public IEnumerator WhatAViewerChoseIsThereAtTheNextVisit()
         {
             AsoShellRig.NewScene();
-            // Nothing an earlier run stored may answer for this one.
+            // A new scope, so that nothing an earlier run stored is read.
             string scope = Guid.NewGuid().ToString("N").Substring(0, 8);
-            // B stands for the player of a later visit: it wakes after A has stored everything.
+            // B is the player of a later visit: it starts after A has stored everything.
             foreach (string name in new[] { "A", "B" }) AsoShellRig.Build(name, p => Remember(p, scope));
             GameObject.Find("B").SetActive(false);
             yield return new EnterPlayMode();
@@ -188,7 +261,7 @@ namespace Asoyon.Tests
             a.Call("SetLocalVariant", 720, true);
             a.Call("SetUrlChoice", AsoK.URL_ALT);
             Assert.AreEqual(4, a.Count(told), "a second panel shows what was set on the first");
-            // Written two seconds after the last change.
+            // AsoPrefs writes two seconds after the last change.
             yield return AsoShellRig.Wait(4);
             a.Root.SetActive(false);
 
@@ -232,7 +305,7 @@ namespace Asoyon.Tests
             yield return AsoShellRig.Until(() => Equals(prefs.GetProgramVariable("restored"), true), 15, "the stored values arrive");
             yield return a.Play();
             yield return AsoShellRig.Until(() => a.Position > 3f, 10, "it plays for a while");
-            // The editor has no AVPro, so the player would not try it.
+            // The editor has no AVPro and the player would skip it.
             ((int[])a.Bag[AsoK.BAG_I])[AsoK.I_IN_EDITOR] = 0;
             AsoShellRig.Forget(a.Spy);
             a.Call("SetLocalBackend", AsoK.BACKEND_AVPRO);
@@ -266,10 +339,10 @@ namespace Asoyon.Tests
 
             int[] tiers = new int[2 * AsoK.ACT_COUNT];
             a.Bag[AsoK.BAG_CFG_TIERS] = tiers;
-            // Whoever put the media on may name and subtitle it; here it came from nobody.
+            // Whoever added the media may set its title and subtitles, so it is set to nobody.
             ((int[])a.Bag[AsoK.BAG_I])[AsoK.I_ADDED_BY] = 0;
             VRCPlayerApi me = Networking.LocalPlayer;
-            // action, method, arguments. The media id stays the same, so an accepted one does not make the next one stale.
+            // Action, method, arguments. None of them changes the media id, which would make the next one stale.
             List<object[]> calls = new List<object[]>
             {
                 new object[] { AsoK.ACT_PAUSE, "SetPaused", new object[] { true } },
@@ -338,7 +411,7 @@ namespace Asoyon.Tests
                 Assert.AreEqual(AsoK.RES_OK, a.Ask("SetLocked", false));
                 Assert.AreEqual(AsoK.RES_OK, a.Ask("Seek", 20f));
 
-                // A grant changes what a viewer may do, so the listeners hear of it as they hear of the lock.
+                // A grant changes what a viewer may do, so it raises an event like the lock does.
                 for (int granted = 1; granted >= 0; granted--)
                 {
                     AsoShellRig.Forget(a.Spy);
@@ -446,7 +519,7 @@ namespace Asoyon.Tests
             string before = a.Shared();
             int media = a.I(AsoK.I_MEDIA_ID);
 
-            // Any client can send any exported event without parameters of a synced behaviour.
+            // Any client can send every exported event without parameters to a synced behaviour.
             LogAssert.ignoreFailingMessages = true;
             int sent = 0;
             foreach (UdonBehaviour udon in a.Synced().Keys)
@@ -465,7 +538,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_PLAYING, a.Local);
             Assert.IsTrue(a.BackendPlays);
 
-            // And an event of another behaviour that ends in a request is stopped by the request itself.
+            // A network event of another behaviour that calls the request API is refused by the request itself.
             int calls = 0;
             AsoShellRig.InNetworkCall(Networking.LocalPlayer, () =>
             {
@@ -485,7 +558,7 @@ namespace Asoyon.Tests
             yield return AsoShellRig.Wait(0.5);
             Assert.AreEqual(before, a.Shared());
 
-            // The same events outside a network call are the buttons of a graph.
+            // The same events outside a network call are allowed; graph buttons use them.
             a.Player.SendCustomEvent("_Pause");
             Assert.IsFalse(a.BackendPlays);
             a.Player.SendCustomEvent("_PlayPause");
@@ -532,7 +605,7 @@ namespace Asoyon.Tests
             foreach (bool paused in new[] { true, false }) a.Request("SetPaused", paused);
             a.Request("Seek", 12f);
             a.Request("SetVideoMode", AsoK.STEREO_SBS, false, 0);
-            // More than a player may ask for in a moment, so some are answered with a refusal. But every one is answered, once.
+            // More than the rate limit allows, so some are refused, but each one gets exactly one answer.
             int nestedCount = (int)a.Spy.GetProgramVariable("nested") - (int)a.Spy.GetProgramVariable("nestedRefused");
             Assert.Greater(nestedCount, 20);
             yield return AsoShellRig.Until(() => a.I(AsoK.I_PENDING_COUNT) == 0, 30, "every request is answered");
@@ -544,7 +617,7 @@ namespace Asoyon.Tests
             StringAssert.StartsWith("nested ", a.Title);
             a.Spy.SetProgramVariable("nestLeft", 0);
 
-            // Both listeners hear the same events in the same order, the first one always first.
+            // Both listeners hear the same events in the same order, the first listener always first.
             List<string> entries = AsoShellRig.Entries(a.Spy);
             Assert.AreEqual(0, entries.Count % 2);
             for (int i = 0; i < entries.Count; i += 2) Assert.AreEqual("2:" + entries[i], entries[i + 1], "entry " + i);
@@ -607,7 +680,7 @@ namespace Asoyon.Tests
             yield return a.Asks(AsoK.RES_HOOK, "QueueRemove", entry);
             Assert.AreEqual(entry, a.Hook.GetProgramVariable("lastId"));
 
-            // One player may not ask for more than so much in a few seconds.
+            // Lets the rate limit of the player recover.
             yield return AsoShellRig.Wait(5.0);
             a.Call("_RemoveHook", a.Hook);
             a.Call("_RemoveUrlFilter", a.Filter);
@@ -644,6 +717,28 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, a.Count("Error"));
             for (int i = 1; i < loads.Count; i++) Assert.GreaterOrEqual(loads[i] - loads[i - 1], 5.2, "every load waits for its slot");
             Assert.AreEqual(0, a.Scheduler.GetProgramVariable("PendingCount"));
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ReloadStartsMediaThatFailedForEveryoneAgain()
+        {
+            AsoShellRig.NewScene();
+            // Access denied stops at once, so the media fails after one load.
+            AsoShellRig.Build("A", p => p.Backend.outcomes = new[] { 2, AsoBackendSim.OUTCOME_READY });
+            yield return new EnterPlayMode();
+            yield return ReloadStartsMediaThatFailedForEveryoneAgainInPlay();
+        }
+
+        private static IEnumerator ReloadStartsMediaThatFailedForEveryoneAgainInPlay()
+        {
+            AsoShellRig a = new AsoShellRig("A");
+            yield return a.Acting();
+            Assert.AreEqual(AsoK.RES_OK, a.Ask("PlayUrl", new VRCUrl(AsoShellRig.MAIN), VRCUrl.Empty));
+            yield return AsoShellRig.Until(() => a.I(AsoK.I_PHASE) == AsoK.PHASE_FAILED, 30, "the media fails for everyone");
+            a.Call("_ReloadLocal");
+            yield return AsoShellRig.Until(() => a.Local == AsoK.L_PLAYING, 30, "it plays after the restart");
+            Assert.AreEqual(2, a.Loads);
         }
 
         [UnityTest]
@@ -691,7 +786,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(a.Position, (float)a.Call("get_SharedPosition"), 1f);
             Assert.AreEqual(0f, music.volume);
 
-            // A pump that never ends its turn is what a kernel that takes no tick looks like from outside.
+            // A pump that never ends looks from outside like a kernel that takes no tick.
             a.Player.SetProgramVariable("_inPump", true);
             yield return CountTicks(a, 10.0, ticks);
             a.Player.SetProgramVariable("_inPump", false);
@@ -732,7 +827,7 @@ namespace Asoyon.Tests
             AsoShellRig a = new AsoShellRig("A");
             yield return AsoShellRig.Until(() => a.Bag != null, 5, "started");
 
-            // Owner, but in the second of its claim: nothing is sent, and the request completes when it acts.
+            // Owner, but its claim is not confirmed yet: nothing is sent, and the request completes once it acts.
             Assert.IsFalse(a.Acts);
             int request = a.Request("SetRepeat", AsoK.REPEAT_ALL);
             Assert.Greater(request, 0);

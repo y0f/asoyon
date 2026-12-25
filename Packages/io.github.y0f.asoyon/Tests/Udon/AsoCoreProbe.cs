@@ -47,8 +47,10 @@ namespace Asoyon.Tests
             AsoAuthority.Touch(pO);
             AsoAuthority.TouchHistory(pO);
             AsoAuthority.TouchQueue(pO);
+            pB = AsoAuthority.HasNext(pO);
             pI = AsoAuthority.Advance(pO, pI, pI, pI);
             pI = AsoAuthority.Apply(pO, pI, pI, pIA, pDA, pO);
+            pI = AsoAuthority.CommonFailClass(pO);
             pI = AsoAuthority.EditAB(pO, pD, pD);
             pI = AsoAuthority.Precheck(pO, pI, pIA, pDA, pO, pI, pI);
         }
@@ -60,6 +62,7 @@ namespace Asoyon.Tests
             AsoGate.Count(pO, pIA);
             AsoGate.Duties(pO);
             AsoGate.ForgetFailures(pO);
+            AsoGate.ForgetReady(pO);
             AsoGate.OnReport(pO, pI, pI, pI, pI, pI);
             AsoGate.ResolveDuration(pO);
             AsoGate.SetDuration(pO, pD, pI);
@@ -120,6 +123,7 @@ namespace Asoyon.Tests
             AsoLoad.ClearReport(pO);
             AsoLoad.Fail(pO, pI);
             AsoLoad.InvalidateLoad(pO);
+            AsoLoad.KeepPosition(pO);
             AsoLoad.LatchDuration(pO);
             AsoLoad.LiveCheck(pO);
             AsoLoad.OnBackendEnd(pO, pI);
@@ -137,6 +141,7 @@ namespace Asoyon.Tests
             AsoLoad.SetReport(pO, pI, pI);
             AsoLoad.StartSwitch(pO, pI, pI);
             pB = AsoLoad.LocalLive(pO);
+            pB = AsoLoad.MainMaybeLive(pO);
             pB = AsoLoad.ObservesLive(pO);
             pB = AsoLoad.OnlyBackendChanged(pO);
             pB = AsoLoad.SourceChanged(pO);
@@ -161,6 +166,7 @@ namespace Asoyon.Tests
         {
             pI = AsoPerm.ActionOf(pI, pB);
             pI = AsoPerm.Check(pO, pI, pI, pB);
+            pI = AsoPerm.CheckReloadAll(pO, pI);
             pI = AsoPerm.Tier(pO, pI, pI);
         }
 
@@ -168,6 +174,7 @@ namespace Asoyon.Tests
         {
             AsoQueue.PushHistory(pO, pB);
             AsoQueue.Reconcile(pO);
+            AsoQueue.RequeueMarked(pO);
             pB = AsoQueue.Contains(pO, pI);
             pB = AsoQueue.HistoryContains(pO, pI);
             pI = AsoQueue.Bytes(pO);
@@ -175,7 +182,6 @@ namespace Asoyon.Tests
             pI = AsoQueue.CoreWorstCase(pI, pI);
             pI = AsoQueue.Enqueue(pO, pI, pU, pU, pS, pI, pI, pU, pS);
             pI = AsoQueue.EntryBytes(pU, pU, pS, pU, pS);
-            pI = AsoQueue.EventBytes(pS);
             pI = AsoQueue.FirstWaiting(pO);
             pI = AsoQueue.HistoryBytes(pO);
             pI = AsoQueue.IndexOf(pO, pI);
@@ -210,11 +216,13 @@ namespace Asoyon.Tests
 
         public void _ProbeRetry()
         {
+            AsoRetry.ForgetAllDead(pO);
             AsoRetry.ForgetDead(pO, pI);
             AsoRetry.RememberDead(pO, pI);
             pB = AsoRetry.IsKnownDead(pO, pI);
             pB = AsoRetry.IsPermanent(pI);
             pD = AsoRetry.Delay(pI, pD);
+            pD = AsoRetry.LivePlanSeconds(pD, pD);
             pD = AsoRetry.PlanSeconds(pD, pD);
             pI = AsoRetry.Classify(pI);
             pI = AsoRetry.Next(pI, pI, pI, pI, pB, pB, pB);
@@ -273,6 +281,7 @@ namespace Asoyon.Tests
         public void _ProbeSubCue()
         {
             pI = AsoSubCue.Find(pIA, pIA, pI, pI, pI);
+            pI = AsoSubCue.FindSecond(pIA, pIA, pI, pI, pI);
         }
 
         public void _ProbeSubParse()
@@ -296,6 +305,7 @@ namespace Asoyon.Tests
             AsoSync.PrivateReport(pO);
             AsoSync.Seek(pO, pD);
             AsoSync.SeekIfFar(pO, pD, pD, pD);
+            AsoSync.SwapSeekLead(pO);
             AsoSync.Watchdogs(pO);
             pB = AsoSync.Looping(pO);
             pB = AsoSync.Moving(pO);
@@ -340,12 +350,14 @@ namespace Asoyon.Tests
 
         public void _ProbeUrl()
         {
+            pB = AsoUrl.IsKnownLive(pS);
+            pB = AsoUrl.IsLive(pS);
             pB = AsoUrl.IsLiveScheme(pS);
             pB = AsoUrl.PathEndsWith(pS, pS);
             pD = AsoUrl.StartSeconds(pS);
             pI = AsoUrl.Hash(pS);
             pI = AsoUrl.LocalBlock(pS, pI, pB, pB, pB);
-            pI = AsoUrl.PickBackend(pS, pI, pI, pI, pI, pI, pB, pB);
+            pI = AsoUrl.PickBackend(pS, pI, pI, pI, pI, pB, pB);
             pS = AsoUrl.Scheme(pS);
         }
     }

@@ -7,14 +7,13 @@ using UnityEngine.SceneManagement;
 
 namespace Asoyon.Editor
 {
-    // One row per package, with its state and one button.
     public class AsoIntegrationWindow : EditorWindow
     {
-        // What a package has to say about the player. Reading it goes through the whole scene, so it is kept until something changes.
+        // Cached because reading it searches the whole scene.
         private sealed class State
         {
             public bool Installed;
-            public List<string> Open = new List<string>();
+            public List<string> Missing = new List<string>();
             public List<string> Notes = new List<string>();
             public string Failure;
         }
@@ -81,7 +80,7 @@ namespace Asoyon.Editor
 
         private void OnGUI()
         {
-            // Only between two drawings: Unity needs the same controls in all events that belong to one.
+            // Read only in Layout: Unity needs the same controls in every event of one repaint.
             if (Event.current.type == EventType.Layout && states == null) Read();
             if (states == null) return;
             using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(scroll))
@@ -105,19 +104,19 @@ namespace Asoyon.Editor
             if (!state.Installed) return state;
             try
             {
-                state.Open = package.Open(config);
+                state.Missing = package.Missing(config);
                 state.Notes = package.Notes(config);
-                if (state.Open.Count > 0) state.Failure = package.Problem(config);
+                if (state.Missing.Count > 0) state.Failure = package.Problem(config);
             }
             catch (AsoForeign.Unsupported failure)
             {
-                state.Open.Clear();
+                state.Missing.Clear();
                 state.Failure = failure.Message;
             }
             return state;
         }
 
-        // Of every scene that is open, the active one first.
+        // Players of all open scenes, the active scene first.
         public static IEnumerable<AsoConfig> Players()
         {
             Scene active = SceneManager.GetActiveScene();
@@ -167,7 +166,7 @@ namespace Asoyon.Editor
             foreach (AsoIntegration package in AsoIntegrationSetup.All) Row(package, states[package]);
 
             EditorGUILayout.Space(10);
-            using (new EditorGUI.DisabledScope(states.Values.All(state => state.Open.Count == 0)))
+            using (new EditorGUI.DisabledScope(states.Values.All(state => state.Missing.Count == 0)))
             {
                 if (GUILayout.Button("Set up everything", GUILayout.Height(28)))
                 {
@@ -178,7 +177,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The menu makes a submenu of a slash and shows equal names once.
+        // A popup turns a slash into a submenu and shows equal names once.
         public static GUIContent[] Names(AsoConfig[] players)
         {
             string[] names = System.Array.ConvertAll(players, player => player.name.Replace('/', '\u2215'));
@@ -194,14 +193,14 @@ namespace Asoyon.Editor
                 return;
             }
             if (state.Failure != null) AsoGui.Note(state.Failure, MessageType.Error);
-            if (state.Open.Count > 0) AsoGui.Note(string.Join("\n", state.Open), MessageType.Warning, "Set up", () =>
+            if (state.Missing.Count > 0) AsoGui.Note(string.Join("\n", state.Missing), MessageType.Warning, "Set up", () =>
             {
                 AsoIntegrationSetup.Setup(package, config);
                 Refresh();
             });
             foreach (string note in state.Notes) AsoGui.Note(note, MessageType.Info);
-            if (state.Failure != null && state.Open.Count == 0) return;
-            if (state.Open.Count == 0 && state.Notes.Count == 0) Ready();
+            if (state.Failure != null && state.Missing.Count == 0) return;
+            if (state.Missing.Count == 0 && state.Notes.Count == 0) Ready();
             package.DrawOptions(config);
         }
 

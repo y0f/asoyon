@@ -14,7 +14,6 @@ using UnityEngine.TestTools;
 
 namespace Asoyon.Tests
 {
-    // Titles, link checks, and the job that asks for many of them.
     public class AsoLinkLookupTests
     {
         private AsoTestServer server;
@@ -215,7 +214,7 @@ namespace Asoyon.Tests
         [UnityTest, UnityPlatform(RuntimePlatform.WindowsEditor)]
         public IEnumerator StoppingAlsoEndsTheChildOfYtDlp()
         {
-            // yt-dlp works in a child of itself. This one writes a line every second for as long as it lives.
+            // yt-dlp does its work in a child process. This child writes a line every second while it lives.
             string ticks = Path.Combine(folder, "ticks.txt");
             File.WriteAllText(Path.Combine(folder, "child.cmd"), "@echo off\r\n:next\r\necho x>>\"" + ticks + "\"\r\nping -n 2 127.0.0.1 >nul\r\ngoto next\r\n");
             string binary = Binary("cmd /c \"%~dp0child.cmd\"");
@@ -287,7 +286,7 @@ namespace Asoyon.Tests
             int finished = 0;
             AsoLinkJob job = new AsoLinkJob("Test", new[] { "quick", "slow", "never" }, 1, async (link, token) =>
             {
-                // On purpose without the token: an answer that is already on its way.
+                // Without the token on purpose: this answer arrives after the stop.
                 if (link == "slow") await Task.Delay(100);
                 return AsoLinkAnswer.Works();
             }, done => finished++);

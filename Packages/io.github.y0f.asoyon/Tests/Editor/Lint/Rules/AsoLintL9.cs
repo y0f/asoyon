@@ -48,7 +48,7 @@ namespace Asoyon.Tests
 
         private static string FindStamp(ExpressionSyntax operand)
         {
-            // What a call returns is not the stamp it was given: Find(bag, mediaId) < 0 orders an index.
+            // A stamp passed as an argument is not compared itself: Find(bag, mediaId) < 0 orders an index.
             foreach (IdentifierNameSyntax name in operand
                 .DescendantNodesAndSelf(n => !(n is ArgumentListSyntax && n.Parent is InvocationExpressionSyntax)).OfType<IdentifierNameSyntax>())
             {

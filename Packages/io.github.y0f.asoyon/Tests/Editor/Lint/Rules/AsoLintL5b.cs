@@ -32,7 +32,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // The null of "no argument is null" enters one call up: a sender only hands its parameters on.
+        // Senders only pass their parameters on, so a null argument has to be found one call up.
         private void CheckCaller(AsoLintPass pass, AsoLintFile file, InvocationExpressionSyntax call)
         {
             string name = AsoLintSyntax.InvokedName(call);

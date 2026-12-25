@@ -6,7 +6,7 @@ using NUnit.Framework.Internal;
 
 namespace Asoyon.Tests.Sim
 {
-    // Fixed scripts against the real kernel. Every scenario ends with the checks that must hold whatever it did.
+    // Every scenario ends with the checks that must hold whatever it did.
     public abstract class SimScenario
     {
         protected const string A = SimScript.FILE_A;
@@ -39,12 +39,17 @@ namespace Asoyon.Tests.Sim
             Assert.IsNotNull(W.Authority(), "no acting authority after the instance booted");
         }
 
-        // Runs one scenario outside the test that asks, with a mechanism switched off: true when the scenario or its closing checks fail.
+        protected void SetCfg(int index, double value)
+        {
+            foreach (SimClient c in W.Clients) ((double[])c.Bag[AsoK.BAG_CFG_D])[index] = value;
+        }
+
+        // Runs a scenario with a mechanism switched off: true when the scenario or its closing checks fail.
         public static bool Fails<T>(int mutation, Action<T> script) where T : SimScenario, new()
         {
-            // An assertion that fails is recorded in the running test even when its exception is caught; a result of its own takes it instead.
-            // Not TestExecutionContext.IsolatedContext: the NUnit 3.5 of Unity's test framework 1.1 has none. Its context also
-            // knows no current test, because Unity's runner keeps its own, and that NUnit reports a failed assertion by the exception alone.
+            // NUnit records a failed assertion in the running test even when its exception is caught, so it gets a result of its own.
+            // Unity's test framework 1.1 (NUnit 3.5) has no TestExecutionContext.IsolatedContext. CurrentTest is null there, because Unity's
+            // runner keeps its own context, and a failed assertion is then reported by the exception alone.
             var context = TestExecutionContext.CurrentContext;
             TestResult result = context.CurrentResult;
             if (context.CurrentTest != null) context.CurrentResult = context.CurrentTest.MakeTestResult();
@@ -138,7 +143,7 @@ namespace Asoyon.Tests.Sim
             return entryId;
         }
 
-        // An enqueue in IDLE, ENDED or FAILED starts the entry at once, so an entry that has to wait is added while media is wanted.
+        // An enqueue in IDLE, ENDED or FAILED starts the entry at once, so wait until media is wanted.
         protected int Queued(string url, SimClient by = null)
         {
             Until(() => Wanted(Auth.Phase), 2.0, "media loads or plays before " + url + " is enqueued");
@@ -206,7 +211,7 @@ namespace Asoyon.Tests.Sim
             return next;
         }
 
-        // The kernel picks the backend, so a scenario chooses one through the configuration every client is built with.
+        // The kernel picks the backend, so set it in the configuration of present and later clients.
         protected void UseBackend(int backend)
         {
             Configure(W.CfgI, backend);
@@ -219,7 +224,7 @@ namespace Asoyon.Tests.Sim
             cfgI[AsoK.CI_PREFER_UNITY_FILES] = backend == AsoK.BACKEND_UNITY ? 1 : 0;
         }
 
-        // A client that hears neither state nor heartbeat for OWNER_SILENT takes over, so a fault that hides a media change starts shortly before it.
+        // A client that hears nothing for OWNER_SILENT takes over, so a fault that hides a media change must start shortly before it.
         protected void NearEnd(SimClient auth, double lead = 4.0)
         {
             Until(() => auth.Phase == AsoK.PHASE_PLAYING && auth.D(AsoK.D_DURATION) > 0.0

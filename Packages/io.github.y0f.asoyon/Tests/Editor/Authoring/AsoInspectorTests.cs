@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // Draws the inspectors in a real window. With ASO_SHOTS set to a folder, each picture is written there.
+    // Draws the inspectors in a real window. If ASO_SHOTS names a folder, each picture is saved there.
     public class AsoInspectorTests
     {
         private const int Width = 420;
@@ -59,7 +59,7 @@ namespace Asoyon.Tests
         {
             Host window = ScriptableObject.CreateInstance<Host>();
             UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(target);
-            // UdonSharp puts its own editor around ours and shows it with UI Toolkit.
+            // UdonSharp wraps this inspector in its own editor and shows it with UI Toolkit.
             object inner = editor.GetType().GetField("_userEditor", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(editor);
             try
             {
@@ -67,37 +67,16 @@ namespace Asoyon.Tests
                 window.Shown = inner as UnityEditor.Editor ?? editor;
                 window.ShowPopup();
                 window.position = new Rect(50, 50, Width, height);
-                object view = typeof(EditorWindow).GetField("m_Parent", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
-                MethodInfo repaint = view.GetType().GetMethod("RepaintImmediately", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-                repaint.Invoke(view, null);
-                repaint.Invoke(view, null);
+                AsoWindowShot.Draw(window);
+                AsoWindowShot.Draw(window, name);
                 Assert.IsNull(window.Failure, name + ": " + window.Failure);
                 Assert.Greater(window.Bottom, 60f, name + " drew nothing");
-                string folder = Environment.GetEnvironmentVariable("ASO_SHOTS");
-                if (!string.IsNullOrEmpty(folder)) Save(view, Path.Combine(folder, name + (EditorGUIUtility.isProSkin ? " dark" : " light") + ".png"), Width, height);
             }
             finally
             {
                 window.Close();
                 Object.DestroyImmediate(editor);
             }
-        }
-
-        internal static void Save(object view, string path, int width, int height)
-        {
-            RenderTexture target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            view.GetType().GetMethod("GrabPixels", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Invoke(view, new object[] { target, new Rect(0, 0, width, height) });
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = target;
-            Texture2D picture = new Texture2D(width, height, TextureFormat.RGB24, false);
-            picture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            RenderTexture.active = previous;
-            Color32[] pixels = picture.GetPixels32();
-            picture.SetPixels32(Enumerable.Range(0, height).SelectMany(row => pixels.Skip((height - 1 - row) * width).Take(width)).ToArray());
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllBytes(path, picture.EncodeToPNG());
-            Object.DestroyImmediate(picture);
-            Object.DestroyImmediate(target);
         }
 
         [Test]

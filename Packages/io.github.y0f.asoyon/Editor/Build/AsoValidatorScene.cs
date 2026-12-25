@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // What the rules look at, collected once for a run, and what they found. The settable fields are facts of the project.
+    // Scene data collected once per run, and the findings. The non-readonly fields are project facts that tests replace.
     public sealed class AsoValidatorScene
     {
         public readonly Scene Scene;
@@ -24,7 +24,7 @@ namespace Asoyon.Editor
         public bool AVProStub = AsoAVProStubInstaller.Present;
         public string Sdk = SdkVersion();
         public string Texts = AsoLocFiles.LocalizationPath;
-        // Not TMP_Settings.instance: that opens an import window in a project without the asset.
+        // Not TMP_Settings.instance: it opens an import window in a project without the asset.
         public TMP_Settings TextSettings = Resources.Load<TMP_Settings>("TMP Settings");
 
         public AsoValidatorScene(Scene scene, BuildTarget target)
@@ -39,7 +39,7 @@ namespace Asoyon.Editor
 
         public AsoConfig First => Players[0].Config;
 
-        // The order of AsoSceneLinks: the reference, the player above, the only player.
+        // Same order as AsoSceneLinks: reference, parent player, only player.
         public AsoConfig Owner(Component item, AsoConfig reference)
         {
             AsoConfig owner = reference != null ? reference : item.GetComponentInParent<AsoConfig>(true);
@@ -66,12 +66,6 @@ namespace Asoyon.Editor
         public IEnumerable<AsoUI> PanelsOf(AsoConfig player)
         {
             return Behaviours.OfType<AsoUI>().Where(panel => Owner(panel, panel.player) == player);
-        }
-
-        // Components of other packages, which need not be installed.
-        public List<MonoBehaviour> Named(params string[] types)
-        {
-            return Behaviours.Where(behaviour => Array.IndexOf(types, behaviour.GetType().FullName) >= 0).ToList();
         }
 
         public void Error(string code, AsoConfigTab tab, AsoConfig player, Object target, string message, string label = null, Action fix = null)

@@ -7,7 +7,7 @@ namespace Asoyon.Tests
     public class AsoHookSpy : AsoHook
     {
         public int vetoAction = -1;
-        // Asks for a seek from inside the hook, once per call while positive.
+        // While positive, each call asks for a seek from inside the hook.
         public int seekLeft;
         public int seekRequest;
         public int calls;

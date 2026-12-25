@@ -9,8 +9,8 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // Runs the C# class, where a delayed event does nothing: each test calls _T_Pump itself.
-    // The clock is Time.realtimeSinceStartupAsDouble, so the tests that cross a debounce or an interval sleep.
+    // Runs the C# class, where a delayed event does nothing, so each test calls _T_Pump itself.
+    // The clock is Time.realtimeSinceStartupAsDouble, so tests that cross a debounce or an interval must sleep.
     public class AsoLoadSchedulerTests
     {
         private const float INTERVAL = 5.25f;

@@ -23,7 +23,7 @@ namespace Asoyon
         [UdonSynced] public VRCUrl[] hSub;
         [UdonSynced] public string[] hSubLang;
 
-        // The state bag of the player: the applied state, which the synced fields above run ahead of or lag behind.
+        // The player's state bag, which holds the applied state; the synced fields can be ahead of or behind it.
         private object[] _state;
 
         public void _Bind(object[] bag)
@@ -102,7 +102,7 @@ namespace Asoyon
             hRev = numbers[AsoK.I_HREV];
             hAuthId = numbers[AsoK.I_HAUTH_ID];
             hLastMediaId = numbers[AsoK.I_HLAST_MEDIA_ID];
-            // VRChat reads the fields later than this: a copy cannot run ahead of the numbers above.
+            // VRChat reads the synced fields later, so they need copies that do not change with the state.
             hId = (int[])((int[])_state[AsoK.BAG_H_ID]).Clone();
             hMain = (VRCUrl[])((VRCUrl[])_state[AsoK.BAG_H_MAIN]).Clone();
             hAlt = (VRCUrl[])((VRCUrl[])_state[AsoK.BAG_H_ALT]).Clone();
@@ -134,7 +134,7 @@ namespace Asoyon
         public override void OnDeserialization(DeserializationResult result)
         {
             if (!Utilities.IsValid(player)) return;
-            // It may have arrived before the player's first event, and only the player builds the state it goes into.
+            // Data can arrive before the player's first event, and only the player builds the state.
             player._EnsureReady();
             if (_state == null) return;
             _Fill();
@@ -142,7 +142,7 @@ namespace Asoyon
             numbers[AsoK.I_HREV] = hRev;
             numbers[AsoK.I_HAUTH_ID] = hAuthId;
             numbers[AsoK.I_HLAST_MEDIA_ID] = hLastMediaId;
-            // The bag takes these arrays over; the synced fields must not be the same objects.
+            // The bag keeps these arrays, so they must be copies of the synced fields.
             object[] arrays = (object[])_state[AsoK.BAG_RX_ARR];
             arrays[AsoK.BAG_H_ID - AsoK.BAG_SUB_URL] = hId.Clone();
             arrays[AsoK.BAG_H_MAIN - AsoK.BAG_SUB_URL] = hMain.Clone();

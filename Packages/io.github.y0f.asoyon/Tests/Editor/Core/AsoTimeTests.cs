@@ -8,7 +8,7 @@ namespace Asoyon.Tests
         private const double Half = 2147483.648;
         private const double Wrap = 4294967.296;
 
-        // now, then, expected: hand-computed around the int32-millisecond wrap.
+        // now, then, expected: computed by hand around the int32 millisecond wrap.
         public static readonly double[][] Cases =
         {
             new[] { 0.0, 0.0, 0.0 },

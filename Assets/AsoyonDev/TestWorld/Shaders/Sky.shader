@@ -48,7 +48,7 @@ Shader "asoyon/Dev/Sky"
             {
                 float height = normalize(i.way).y;
                 fixed4 colour = height > 0 ? lerp(_Horizon, _Top, sqrt(height)) : lerp(_Horizon, _Bottom, saturate(-height * 6));
-                // A dark gradient shows steps without a little noise.
+                // Noise hides the banding of the dark gradient.
                 colour.rgb *= 0.98 + 0.04 * frac(sin(dot(i.pos.xy, float2(12.9898, 78.233))) * 43758.5453);
                 return colour;
             }

@@ -24,10 +24,10 @@ namespace Asoyon
         public const float SIZE_MIN = 0.5f;
         public const float SIZE_MAX = 2f;
 
-        // VRChat starts one string download per 5 seconds and picks at random among those that wait, so nothing is sent early.
+        // VRChat starts one string download per 5 seconds and picks at random among waiting ones, so each waits here until its slot.
         public const float DOWNLOAD_INTERVAL = 5.1f;
         public const float RETRY_DELAY = 10f;
-        // A download without an answer would hold back the titles for good.
+        // Without a timeout, a download that never answers would block the titles.
         public const float DOWNLOAD_TIMEOUT = 30f;
         private const int CODE_TIMEOUT = 504;
 
@@ -54,10 +54,10 @@ namespace Asoyon
         public AsoStrings strings;
         public bool defaultOn;
         public TMP_Text[] targets;
-        // Pairs of first and last code point, both covered, in ascending order. Empty: the coverage is unknown and nothing is replaced.
+        // Pairs of first and last covered code point, ascending. Empty means unknown coverage: nothing is replaced.
         public int[] glyphRanges;
 
-        // What the player says, copied by ReadPlayer and ReadClock.
+        // Copies of the player's state, set by ReadPlayer and ReadClock.
         protected AsoContent content;
         protected AsoPrefs prefs;
         protected int mediaId;
@@ -94,7 +94,7 @@ namespace Asoyon
         private int chosen;
         private bool manual;
 
-        // A track is known by its id, "c" and the index of the playlist track or "u" and the URL, so the cues of a replay are kept.
+        // A track id is "c" and the playlist track index, or "u" and the URL, so a replay keeps its cues.
         private string loadedId;
         private string loadingId;
         private string failedId;
@@ -153,7 +153,7 @@ namespace Asoyon
 
         public string CurrentText => current == null ? "" : current;
 
-        // Also true while the download waits for its slot or its retry: a title must not take that slot.
+        // Also true while the download waits for its slot or its retry, so that a title does not take the slot.
         public bool DownloadPending => loadStage == LOAD_WAIT || loadStage == LOAD_ISSUED;
 
         public float Offset
@@ -183,7 +183,7 @@ namespace Asoyon
             }
         }
 
-        // The stored choice counts in VR only: the same viewer on desktop reads the subtitles on the screens.
+        // Applies in VR only; on desktop the subtitles stay on the screens.
         public bool AttachToView
         {
             get
@@ -242,7 +242,7 @@ namespace Asoyon
             return label == "" || label == trackLangs[track] ? LanguageName(trackLangs[track]) : label;
         }
 
-        // TrackName, and for the track of a viewer who added it.
+        // TrackName, plus who added the track if a viewer did.
         public string TrackLabel(int track)
         {
             string label = TrackName(track);
@@ -358,7 +358,7 @@ namespace Asoyon
             Notify();
         }
 
-        // The player calls this for new media, for a changed list of subtitle URLs and for a new local state.
+        // The player calls this for new media, a changed list of subtitle URLs or a new local state.
         public void _OnMediaChanged()
         {
             EnsureInit();
@@ -366,7 +366,7 @@ namespace Asoyon
             if (mediaId != seenMedia)
             {
                 seenMedia = mediaId;
-                // A track picked from the playlist entry stays picked when the entry repeats. A link of a viewer is picked for one media.
+                // A track picked from the playlist entry stays picked when the entry repeats; a viewer's link counts for one media only.
                 if (chosen >= 0 && trackBy[chosen] != -1)
                 {
                     chosen = -1;
@@ -409,7 +409,7 @@ namespace Asoyon
             Notify();
         }
 
-        // AsoStrings stays silent when the interface falls back to the same language, but the subtitles may have the new one.
+        // AsoStrings sends no event when the interface falls back to the same language, but the subtitles may have the new one.
         public override void OnLanguageChanged(string language)
         {
             _OnAsoLanguageChanged();
@@ -452,7 +452,7 @@ namespace Asoyon
 
         public void _ParseSlice()
         {
-            // Two events can wait after OnEnable or a new track. The one that ran in this frame has asked for the next.
+            // Two events can be waiting after OnEnable or a new track; only one per frame may continue the chain.
             if (loadStage != LOAD_PARSE || Time.frameCount == sliceFrame) return;
             sliceFrame = Time.frameCount;
             double until = Time.realtimeSinceStartupAsDouble + SLICE_SECONDS;
@@ -465,7 +465,7 @@ namespace Asoyon
 
         public void _OnCuePoll()
         {
-            // OnEnable can begin a second chain; the one that is out of step ends here.
+            // OnEnable can start a second chain; the one that is out of step ends here.
             if (!polling || Time.time < pollDue - POLL_INTERVAL * 0.5f) return;
             ReadClock();
             if (!IsShowing())
@@ -480,17 +480,8 @@ namespace Asoyon
 
             int now = AsoNum.ToIntSat((position - (double)offset) * 1000.0);
             int first = AsoSubCue.Find(starts, ends, count, now, lastFound);
-            int second = -1;
-            if (first >= 0)
-            {
-                lastFound = first;
-                for (int i = first + 1; i < count && starts[i] <= now; i++)
-                {
-                    if (ends[i] <= now) continue;
-                    second = i;
-                    break;
-                }
-            }
+            int second = AsoSubCue.FindSecond(starts, ends, count, now, first);
+            if (first >= 0) lastFound = first;
             if (first == shownFirst && second == shownSecond) return;
             shownFirst = first;
             shownSecond = second;
@@ -539,7 +530,7 @@ namespace Asoyon
             EnsureInit();
         }
 
-        // The delayed events of a disabled object may be lost: every stage asks for its event again.
+        // Udon can drop delayed events of a disabled object, so every stage sends its event again.
         private void OnEnable()
         {
             if (!ready) return;
@@ -593,7 +584,7 @@ namespace Asoyon
             return Mathf.Round(Mathf.Clamp(seconds, -OFFSET_MAX, OFFSET_MAX) * 10f) / 10f;
         }
 
-        // The last statement of every entry point: a listener may call back into this behaviour.
+        // Must be the last statement of every entry point: a listener may call back into this behaviour.
         private void Notify()
         {
             if (textDirty)
@@ -608,8 +599,8 @@ namespace Asoyon
             }
         }
 
-        // The index in the flat playlist arrays of the entry that plays, -1 for none. A link from the queue or typed by a viewer
-        // is found by its URL, so an entry has its subtitles however it was started.
+        // Index of the playing entry in the flat playlist arrays, or -1. A link that was queued or typed is found by its URL,
+        // so an entry has its subtitles however it was started.
         private int FindEntry()
         {
             if (!Utilities.IsValid(content)) return -1;
@@ -626,7 +617,7 @@ namespace Asoyon
             return System.Array.IndexOf((System.Array)mains, (object)mainUrl);
         }
 
-        // Returns false when the list is what it was. The choice follows its track to a new index.
+        // Returns false when the list did not change. The choice follows its track to a new index.
         private bool BuildTracks()
         {
             int from = 0;
@@ -711,7 +702,7 @@ namespace Asoyon
             return true;
         }
 
-        // A track of another viewer is never chosen here: nobody can put text in front of everyone.
+        // Never chooses a track that a viewer added, so nobody can put text in front of everyone.
         private void AutoSelect()
         {
             if (manual) return;
@@ -751,7 +742,6 @@ namespace Asoyon
             return cut < 0 ? code : code.Substring(0, cut);
         }
 
-        // Brings loading and display in line with the choice.
         private void Sync()
         {
             string wanted = chosen >= 0 ? trackIds[chosen] : null;
@@ -785,7 +775,7 @@ namespace Asoyon
             ArmDownload(LOAD_WAIT, Mathf.Max(0f, nextDownloadAt - Time.realtimeSinceStartup));
         }
 
-        // Always through the timer: the answer of a refused URL may come inside LoadUrl.
+        // Always through the timer, because a refused URL may answer inside LoadUrl.
         private void ArmDownload(int stage, float seconds)
         {
             loadStage = stage;
@@ -870,7 +860,7 @@ namespace Asoyon
         private void BeginParse(string text)
         {
             if (text == null) text = "";
-            // The parser needs one character more than its limit to see that the file was cut.
+            // One character over the limit lets the parser see that the file was cut.
             if (text.Length > AsoSubParse.MAX_CHARS + 1) text = text.Substring(0, AsoSubParse.MAX_CHARS + 1);
             if (text.IndexOf(REPLACEMENT) >= 0 || text.IndexOf('\0') >= 0)
             {
@@ -943,7 +933,7 @@ namespace Asoyon
         private void CheckGlyphs(double until)
         {
 #if UNITY_EDITOR
-            // The client has fonts of its own for the letters these lack; the editor would show boxes.
+            // The client has fallback fonts for missing letters; the editor would show boxes.
             while (glyphRanges != null && glyphRanges.Length > 1 && cursor < count)
             {
                 if (Time.realtimeSinceStartupAsDouble > until) return;
@@ -1030,7 +1020,7 @@ namespace Asoyon
             SendCustomEventDelayedSeconds(nameof(_OnCuePoll), 0f);
         }
 
-        // The newer of two cues stands below the older one. The tags are closed so that a style cannot run into the next cue.
+        // The newer of two cues goes below the older one. Closing the tags keeps a style from running into the next cue.
         private string Compose(int first, int second)
         {
             if (first < 0) return "";
@@ -1055,7 +1045,7 @@ namespace Asoyon
             ApplyText();
         }
 
-        // While the text is attached to the view, AsoOverlay shows it and the screens stay clear.
+        // While the text is attached to the view, AsoOverlay shows it and the screens stay empty.
         private void ApplyText()
         {
             string shown = attach && inVr ? "" : current;
@@ -1071,7 +1061,7 @@ namespace Asoyon
             {
                 if (!Utilities.IsValid(targets[i])) continue;
                 targets[i].fontSize = baseSizes[i] * size;
-                // The text of the overlay part shrinks when it would leave the screen, and this is its largest size.
+                // The overlay text auto-sizes to stay on screen; this is its largest size.
                 targets[i].fontSizeMax = baseSizes[i] * size;
             }
         }

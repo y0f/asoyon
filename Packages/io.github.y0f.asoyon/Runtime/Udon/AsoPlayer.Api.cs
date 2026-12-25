@@ -8,7 +8,7 @@ namespace Asoyon
 {
     public partial class AsoPlayer
     {
-        private const float USER_OFFSET_MAX = 5f;
+        public const float USER_OFFSET_MAX = 5f;
 
         public int MediaId
         {
@@ -109,7 +109,7 @@ namespace Asoyon
             }
         }
 
-        // 0 while it is unknown and for live media.
+        // 0 for live media and while the length is unknown.
         public float Duration
         {
             get
@@ -413,7 +413,9 @@ namespace Asoyon
             }
         }
 
-        public Texture VideoTexture => _OutputTexture();
+        public Texture VideoTexture => Utilities.IsValid(output) ? output.OutputTexture : null;
+        // Unlike VideoTexture, does not make the output draw every frame.
+        public Texture PeekVideoTexture => _OutputTexture();
         public AsoQueueStore Queue => queueStore;
         public AsoHistoryStore History => historyStore;
         public AsoContent Content => content;
@@ -421,7 +423,7 @@ namespace Asoyon
         public AsoAudio Audio => audioOut;
         public AsoSubtitles Subtitles => subtitles;
 
-        // For the debug panel and the tests; nothing else reads them.
+        // Only for the package's own parts and the tests.
         public object[] Bag
         {
             get
@@ -447,7 +449,7 @@ namespace Asoyon
         private bool _judgedUntrusted;
         private bool _variantChosen;
 
-        // For the stores: their state is built with the player's.
+        // For the stores, which need the player's state to exist.
         public void _EnsureReady()
         {
             _EnsureInit();
@@ -503,7 +505,7 @@ namespace Asoyon
             return i >= 0 && i < list.Length ? list[i] : -1;
         }
 
-        // While the pump runs, the caller is a listener, a hook or a filter that the event of another client led to, not that client.
+        // While the pump runs, the caller is a local listener, hook or filter, even if a network event started the pump.
         public int PlayUrl(VRCUrl main, VRCUrl alt)
         {
             if (NetworkCalling.InNetworkCall && !_inPump) return -1;
@@ -739,7 +741,7 @@ namespace Asoyon
             return _Request(AsoK.REQ_RELOAD_ALL);
         }
 
-        // Called from a listener, a hook or a filter it returns before any local of the running pump is written.
+        // When a listener, hook or filter calls this, it returns before it writes any local, because the outer call still uses them.
         private int _Request(int kind)
         {
             _lastReqId = AsoKernel.PostRequest(_bag, kind, _argI, _argD, _argO);
@@ -840,6 +842,12 @@ namespace Asoyon
         public void _ReloadLocal()
         {
             _EnsureInit();
+            // No client loads media that failed for everyone, so only a new start for everyone helps.
+            if (_bagI[AsoK.I_PHASE] == AsoK.PHASE_FAILED)
+            {
+                _ReloadForEveryone();
+                return;
+            }
             _PostUser(AsoK.USER_RELOAD, 0, 0f);
             _Pump();
         }
@@ -903,7 +911,7 @@ namespace Asoyon
             _argI[1] = number;
             _argD[0] = value;
             AsoKernel.Post(_bag, AsoK.EV_USER, _argI, _argD, _argO);
-            // The panel in the hand shows what was set on the wall.
+            // Makes the other panels of this viewer redraw.
             _localRaise |= LR_LOCAL;
         }
 
@@ -919,7 +927,7 @@ namespace Asoyon
             _PostUser(AsoK.USER_VARIANT, Mathf.Max(resolution, 0), lowLatency ? 1f : 0f);
         }
 
-        // Stored settings outlive the version that wrote them: what this one does not know is "automatic".
+        // Stored settings can come from another version, so an unknown value means automatic.
         private int _BackendChoice(int backend)
         {
             return backend == AsoK.BACKEND_UNITY || backend == AsoK.BACKEND_AVPRO ? backend : AsoK.BACKEND_AUTO;
@@ -938,6 +946,8 @@ namespace Asoyon
             System.Array.Copy(listeners, longer, listeners.Length);
             longer[listeners.Length] = listener;
             listeners = longer;
+            // OnAsoTextureChanged hands it the texture.
+            if (Utilities.IsValid(output)) output._KeepOutputLive();
         }
 
         public void _RemoveListener(AsoListener listener)

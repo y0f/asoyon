@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Adds the players of the scene to the Auto-Configure buttons of LTCGI's own inspector. LTCGI finds the class by its interface
-    // in every assembly whose name contains Assembly-CSharp-Editor, and calls it for each repaint.
+    // Adds an Auto-Configure button per player to LTCGI's inspector. LTCGI finds the class by its interface in every assembly
+    // whose name contains Assembly-CSharp-Editor, and calls it for each repaint.
     public class AsoLtcgiAutoSetup : ILTCGI_AutoSetup
     {
         public GameObject AutoSetupEditor(LTCGI_Controller controller)

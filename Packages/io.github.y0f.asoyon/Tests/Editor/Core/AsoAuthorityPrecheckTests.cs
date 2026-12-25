@@ -4,7 +4,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Arguments, then permission, then URLs, then what the media supports.
+    // The checks run in this order: arguments, permission, URLs, media support.
     public class AsoAuthorityPrecheckTests
     {
         private const int Me = C2Bag.Me;
@@ -162,7 +162,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SEEK, seek, C2Bag.Doubles(5.0), null, A, AsoK.RF_MASTER));
             Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SEEK, seek, C2Bag.Doubles(5.0), null, A, AsoK.RF_ALLOWLISTED));
             bag[AsoK.BAG_GRANTS] = new[] { A };
-            Assert.AreEqual(AsoK.RES_LOCKED, Pre(bag, AsoK.REQ_SEEK, seek, C2Bag.Doubles(5.0), null, A, 0), "a grant is below the default lock tier");
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SEEK, seek, C2Bag.Doubles(5.0), null, A, 0), "a grant gives control of a locked player");
         }
 
         [TestCase(AsoK.REQ_SET_LOCKED, 0, AsoK.RES_PERMISSION)]
@@ -177,7 +177,30 @@ namespace Asoyon.Tests
         [TestCase(AsoK.REQ_QUEUE_MOVE, AsoK.RF_MASTER, AsoK.RES_OK)]
         public void PrivilegedActionsNeedTheirTierAlsoWhenUnlocked(int kind, int flags, int expected)
         {
-            Assert.AreEqual(expected, Pre(Instance(), kind, C2Bag.Ints(kind == AsoK.REQ_SET_LOCKED ? 1 : A, 1), null, null, A, flags));
+            Assert.AreEqual(expected, Pre(Instance(), kind, C2Bag.Ints(kind == AsoK.REQ_SET_LOCKED ? 1 : kind == AsoK.REQ_RELOAD_ALL ? Media : A, 1), null, null, A, flags));
+        }
+
+        [TestCase(AsoK.PHASE_PLAYING, false, 0, AsoK.RES_PERMISSION)]
+        [TestCase(AsoK.PHASE_ENDED, false, 0, AsoK.RES_PERMISSION)]
+        [TestCase(AsoK.PHASE_FAILED, false, 0, AsoK.RES_OK)]
+        [TestCase(AsoK.PHASE_FAILED, true, 0, AsoK.RES_LOCKED)]
+        [TestCase(AsoK.PHASE_FAILED, true, AsoK.RF_MASTER, AsoK.RES_OK)]
+        public void WhoMayPlayALinkMayRestartMediaThatFailedForEveryone(int phase, bool locked, int flags, int expected)
+        {
+            object[] bag = Instance();
+            C2Bag.I(bag)[AsoK.I_PHASE] = phase;
+            if (locked) Lock(bag);
+            Assert.AreEqual(expected, Pre(bag, AsoK.REQ_RELOAD_ALL, C2Bag.Ints(Media), null, null, A, flags));
+        }
+
+        [Test]
+        public void ASecondRestartIsTooLateInsteadOfForbidden()
+        {
+            object[] bag = Instance();
+            int[] ints = C2Bag.Ints(Media - 1);
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_RELOAD_ALL, ints));
+            Assert.AreEqual(AsoK.RES_STALE, AsoAuthority.Apply(bag, A, AsoK.REQ_RELOAD_ALL, ints, C2Bag.Doubles(), C2Bag.Objects()));
+            Assert.AreEqual(0, C2Bag.I(bag)[AsoK.I_RELOAD_SEQ]);
         }
 
         [Test]

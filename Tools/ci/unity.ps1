@@ -1,5 +1,5 @@
 # asoyon by y0f (jonathan)
-# Runs the Unity editor in batch mode on this repository and waits for it; PowerShell does not wait for a GUI program by itself.
+# Runs the Unity editor in batch mode on this repository and waits for it, which PowerShell does not do for a GUI program.
 #   Tools/ci/unity.ps1 <log name> <Unity arguments...>
 # The log goes to Logs/ci/<log name>.log. The editor is $env:UNITY_EXE or the Hub's 2022.3.22f1.
 $ErrorActionPreference = 'Stop'

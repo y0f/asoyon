@@ -45,6 +45,7 @@ namespace Asoyon.Editor
             serializedObject.Update();
             AsoGui.Title("Playlist", "The videos visitors can pick. Drag a row to change the order; open it for subtitles and other versions.");
             AsoGui.Field(serializedObject, "playlistName", "Name", "Shown in the list of playlists. Empty uses the name of this object");
+            if (AsoBakeContent.SwitchedOff(Playlist)) AsoGui.Note("This playlist is " + AsoBakeContent.OffLabel + ".", MessageType.Info);
             EditorGUILayout.Space(4);
             list.DoLayoutList();
             serializedObject.ApplyModifiedProperties();
@@ -58,7 +59,7 @@ namespace Asoyon.Editor
             open.Add(index);
         }
 
-        // The subtitles and other versions of one video, for the playlist window.
+        // Used by the playlist window.
         public float DetailsHeight(int index)
         {
             serializedObject.Update();
@@ -293,7 +294,7 @@ namespace Asoyon.Editor
             Undo.RecordObject(Playlist, "Add subtitles");
             foreach (string file in files)
             {
-                // A file that is already here is read again, in the encoding that was chosen for it.
+                // Read a known file again with its chosen encoding.
                 AsoPlaylistSubtitle known = Array.Find(Playlist.entries[entry].subtitles, item => item.source != null && AssetDatabase.GetAssetPath(item.source) == file.Replace('\\', '/'));
                 if (known != null)
                 {
@@ -315,7 +316,7 @@ namespace Asoyon.Editor
             serializedObject.Update();
         }
 
-        // Unity copies the row above into a new one; a new video starts empty.
+        // Unity copies the previous row into a new one, so add an empty video here.
         private void Add(ReorderableList changed)
         {
             serializedObject.ApplyModifiedProperties();

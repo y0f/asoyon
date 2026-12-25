@@ -15,8 +15,6 @@ namespace Asoyon.Tests
             return AsoRoleRig.Stamp(playerId, counter);
         }
 
-        // ---- stamps
-
         [TestCase(5, 0, (5 << 20) | 1)]
         [TestCase(5, 41, (5 << 20) | 42)]
         [TestCase(1, 0xFFFFE, (1 << 20) | 0xFFFFF)]
@@ -90,8 +88,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(S(Me, 73), AsoRole.NewStamp(rig.bag, AsoK.STAMP_QREV));
             Assert.AreEqual(S(Me, 74), AsoRole.NewStamp(rig.bag, AsoK.STAMP_HREV));
         }
-
-        // ---- roster
 
         [Test]
         public void Roster_AddsARecordPerPlayer()
@@ -263,8 +259,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(-1, AsoRole.RosterIndex(rig.bag, Me));
         }
 
-        // ---- freeze detection
-
         [Test]
         public void ResumeAuthority_WritesTheOwnReportIntoTheOwnTallyEntry()
         {
@@ -273,7 +267,7 @@ namespace Asoyon.Tests
             rig.bi[AsoK.I_MEDIA_ID] = 77;
             rig.ri[row + AsoK.RS_TALLY_STATE] = AsoK.REP_READY;
             rig.ri[row + AsoK.RS_TALLY_VALUE] = -1;
-            // It reloaded while it was passive: that report went to an owner that was not acting, itself.
+            // It reloaded while passive, so its report went to itself, an owner that was not acting.
             rig.bi[AsoK.I_REPORT_MEDIA_ID] = 77;
             rig.bi[AsoK.I_REPORT_STATE] = AsoK.REP_READY;
             rig.bi[AsoK.I_REPORT_VALUE] = 60000;
@@ -398,8 +392,6 @@ namespace Asoyon.Tests
             Assert.DoesNotThrow(() => rig.Step(0.1));
             Assert.AreNotEqual(AsoK.R_AUTHORITY, rig.Role);
         }
-
-        // ---- role machine
 
         [Test]
         public void UpdateRole_TheFirstStepPreparesTheTimeSlots()
@@ -680,8 +672,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, rig.bi[AsoK.I_HAS_STATE]);
         }
 
-        // ---- freeze and wake
-
         private static AsoRoleRig Frozen(double tickLate, bool resume = false)
         {
             AsoRoleRig rig = AsoRoleRig.Authority(Me, Me, Other);
@@ -834,8 +824,6 @@ namespace Asoyon.Tests
             rig.Tick(0.1);
             Assert.AreEqual(AsoK.NO_TIME, rig.bd[AsoK.D_TOOK_AT]);
         }
-
-        // ---- becoming authority
 
         [Test]
         public void BecomeAuthority_StartsANewEpochAndANewTallyPeriod()
@@ -991,8 +979,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, loser.bi[AsoK.I_AUTH_SEQ], "the loser wrote nothing");
             Assert.AreEqual(AsoK.NO_TIME, loser.bd[AsoK.D_BECAME_AT]);
         }
-
-        // ---- confirmation
 
         [TestCase(-1.0, 2, false, true)]
         [TestCase(0.0, 2, true, false)]
@@ -1179,7 +1165,7 @@ namespace Asoyon.Tests
         public void ATakeoverWithTheNewCoreAndTheOldQueueStillMarksThePlayingEntry()
         {
             AsoRoleRig rig = AsoRoleRig.Viewer(Me, Other, Me, Other, Third);
-            // The core plays entry 77 and was written knowing queue 6; this client holds queue 5, which lists 77 as waiting.
+            // The core plays entry 77 and was written after queue 6; this client holds queue 5, which lists 77 as waiting.
             rig.bi[AsoK.I_PHASE] = AsoK.PHASE_PLAYING;
             rig.bi[AsoK.I_MEDIA_ID] = S(Other, 9);
             rig.bi[AsoK.I_ENTRY_ID] = 77;
@@ -1231,7 +1217,7 @@ namespace Asoyon.Tests
         {
             AsoRoleRig rig = Unconfirmed();
             int epoch = rig.bi[AsoK.I_AUTH_SEQ];
-            // The other candidate comes back with a new epoch every second: each is a foreign epoch this client has not been challenged by.
+            // The other candidate beats with a new epoch every second, which this client treats as foreign each time.
             for (int second = 1; second <= 8; second++)
             {
                 AsoRole.OnBeat(rig.bag, Third, S(Third, 10 + second), S(Third, 2), S(Third, 3), S(Third, 4));
@@ -1253,7 +1239,7 @@ namespace Asoyon.Tests
                 double since = rig.bd[AsoK.D_UNCONFIRMED_SINCE];
                 while (rig.Role == AsoK.R_AUTHORITY)
                 {
-                    // Another candidate that also took the ownership keeps beating: this client hears it and is never addressed.
+                    // Another candidate also took the ownership and keeps beating, but never addresses this client.
                     AsoRole.OnBeat(rig.bag, Third, S(Third, 1), S(Third, 2), S(Third, 3), S(Third, 4));
                     if (rig.Role != AsoK.R_AUTHORITY) break;
                     Assert.IsFalse(rig.Confirmed);
@@ -1273,8 +1259,6 @@ namespace Asoyon.Tests
             Assert.IsTrue(rig.Confirmed);
             Assert.AreEqual(rig.cd[AsoK.CD_CONFIRM_TIMEOUT], rig.bd[AsoK.D_CONFIRM_WAIT]);
         }
-
-        // ---- receiving state
 
         private static void FillCore(AsoRoleRig rig, int authId, int counter)
         {
@@ -1340,7 +1324,7 @@ namespace Asoyon.Tests
             AsoRoleRig rig = AsoRoleRig.Viewer(Me, Other, Me, Other, Third);
             rig.ReceiveAll(Other, S(Other, 1), S(Other, 2), S(Other, 2), S(Other, 2));
             rig.Step(5.0);
-            // Third took over and left while this client slept: its last queue arrives under a view that still names Other.
+            // Third took over and left while this client slept, so its last queue arrives while the view still names Other.
             rig.ReceiveQueue(Third, S(Third, 5), 4711);
             Assert.AreEqual(S(Other, 2), rig.bi[AsoK.I_QREV], "not applied under this view");
 
@@ -1377,7 +1361,7 @@ namespace Asoyon.Tests
         {
             AsoRoleRig rig = AsoRoleRig.Viewer(Me, Other, Me, Other, Third);
             rig.ReceiveAll(Other, S(Other, 1), S(Other, 2), S(Other, 2), S(Other, 2));
-            // Under a view that VRChat reverted it took over and wrote for itself: its stamps count on.
+            // This client took over under a view that VRChat reverted, so its own stamps are higher.
             rig.bi[AsoK.I_QREV] = S(Me, 20);
             rig.bi[AsoK.I_QAUTH_ID] = Me;
             rig.Run(1.0);
@@ -1429,7 +1413,7 @@ namespace Asoyon.Tests
             rig.owner = Me;
             rig.Run(5.0);
             Assert.AreEqual(AsoK.R_AUTHORITY, rig.Role);
-            // It slept for a minute with a view of itself as owner; the view catches up, and the client it names leaves at once.
+            // It wakes with a view that names itself as owner; the view then updates, and the new owner leaves at once.
             rig.Step(60.0);
             Assert.AreEqual(AsoK.R_PASSIVE, rig.Role);
             rig.owner = -1;
@@ -1441,7 +1425,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.PASSIVE_WOKE, rig.bi[AsoK.I_PASSIVE_REASON]);
         }
 
-        // The core is written before the queue: revSeen of a queue tells which cores its writer knew.
+        // The core is written before the queue, so revSeen of a queue tells which cores its writer knew.
         [TestCase(2, true)]
         [TestCase(8, false)]
         public void ACoreThatReplacesTheStartOfAnEntryLeavesANoteUntilAQueueWrittenAfterIt(int queueSaw, bool noted)
@@ -1763,8 +1747,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(3, rig.Commands(AsoK.CMD_RAISE).Count);
         }
 
-        // ---- heartbeat
-
         [Test]
         public void Beat_TheOwnersFullBeatIsASignalAnEpochAndAComparison()
         {
@@ -1958,8 +1940,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, rig.Commands(AsoK.CMD_SEND_ACK).Count);
         }
 
-        // ---- anti-entropy
-
         [TestCase(0, 0, 0, 0, AsoK.SYNC_ALL)]
         [TestCase(1, 0, 0, 0, AsoK.SYNC_QUEUE | AsoK.SYNC_HISTORY)]
         [TestCase(1, 1, 0, 0, AsoK.SYNC_HISTORY)]
@@ -2140,8 +2120,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.SYNC_QUEUE | AsoK.SYNC_CORE, rig.bi[AsoK.I_SYNC_MASK], "never dropped, and only the three known bits");
         }
 
-        // ---- holding state
-
         [TestCase(false, 1, 1, 1, 0, false)]
         [TestCase(true, 0, 0, 0, 0, false)]
         [TestCase(true, 0, 1, 1, 0, false)]
@@ -2223,7 +2201,7 @@ namespace Asoyon.Tests
             rig.Run(rig.cd[AsoK.CD_PARTIAL_FALLBACK] - 0.6);
             Assert.IsFalse(AsoRole.HasState(rig.bag));
 
-            // The beat of a new epoch, then its core and its queue, but not its history.
+            // The new epoch sends its beat, core and queue, but its history has not arrived.
             rig.Step(0.1);
             AsoRole.OnBeat(rig.bag, Other, S(Other, 6), S(Other, 7), S(Other, 8), S(Other, 9));
             rig.Step(0.1);
@@ -2332,8 +2310,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(Me, rig.bi[AsoK.I_AUTH_ID]);
         }
 
-        // ---- state applied after a heartbeat
-
         private static AsoRoleRig InSync()
         {
             AsoRoleRig rig = AsoRoleRig.Viewer(Me, 2, 2, Me, Other);
@@ -2416,8 +2392,6 @@ namespace Asoyon.Tests
             Assert.IsTrue(AsoRole.HasState(rig.bag), "a beat of an older epoch says nothing about this core");
         }
 
-        // ---- forced re-apply on a new epoch (I1)
-
         [Test]
         public void ACoreOfANewEpochIsForcedAlsoWhenItsBeatCameFirst()
         {
@@ -2449,8 +2423,6 @@ namespace Asoyon.Tests
             rig.ReceiveCore(Other, S(Other, 30), S(Other, 32));
             Assert.AreEqual(0, rig.bi[AsoK.I_CORE_FORCED]);
         }
-
-        // ---- commands: one test per kind
 
         [Test]
         public void Commands_ATakeoverAsksForTheOwnership()

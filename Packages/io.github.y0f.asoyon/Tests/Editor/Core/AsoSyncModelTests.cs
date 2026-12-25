@@ -56,7 +56,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(0.4, AsoSync.LocalDelay(r.Bag), 1e-9);
         }
 
-        // abStart, abEnd, repeat, duration -> length, looping, native, start, end
         [TestCase(0.0, 0.0, AsoK.REPEAT_NONE, 600.0, 0.0, false, false, 0.0, 600.0)]
         [TestCase(0.0, 0.0, AsoK.REPEAT_ALL, 600.0, 0.0, false, false, 0.0, 600.0)]
         [TestCase(0.0, 0.0, AsoK.REPEAT_ONE, 600.0, 600.0, true, true, 0.0, 600.0)]
@@ -81,7 +80,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(end, AsoSync.LoopEnd(r.Bag), 1e-9);
         }
 
-        // abStart, abEnd, repeat, duration, p -> folded
         [TestCase(10.0, 25.0, AsoK.REPEAT_NONE, 600.0, 12.0, 12.0)]
         [TestCase(10.0, 25.0, AsoK.REPEAT_NONE, 600.0, 5.0, 5.0)]
         [TestCase(10.0, 25.0, AsoK.REPEAT_NONE, 600.0, -3.0, 0.0)]
@@ -143,7 +141,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(11.0, AsoSync.LocalTarget(r.Bag), 1e-9);
         }
 
-        // localDuration, raw position, offset -> local target
         [TestCase(0.0, 50.0, 0.0, 50.0)]
         [TestCase(100.0, 50.0, 0.0, 50.0)]
         [TestCase(100.0, 99.9, 0.0, 99.75)]
@@ -158,7 +155,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(expected, AsoSync.LocalTarget(r.Bag), 1e-9);
         }
 
-        // elapsed, anchorMedia, offset, speed -> delay
         [TestCase(5.0, 0.0, 0.0, 1.0, -5.0)]
         [TestCase(-0.4, 30.0, 0.0, 1.0, 0.4)]
         [TestCase(1.0, 0.0, -3.0, 1.0, 2.0)]
@@ -183,7 +179,6 @@ namespace Asoyon.Tests
             Assert.IsTrue(double.IsPositiveInfinity(AsoSync.LocalDelay(r.Bag)));
         }
 
-        // abStart, abEnd, repeat, duration, pos, target -> err
         [TestCase(0.0, 0.0, AsoK.REPEAT_NONE, 600.0, 101.0, 100.0, 1.0)]
         [TestCase(0.0, 0.0, AsoK.REPEAT_NONE, 600.0, 1.0, 599.0, -598.0)]
         [TestCase(0.0, 0.0, AsoK.REPEAT_ONE, 600.0, 1.0, 599.0, 2.0)]
@@ -206,7 +201,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(expected, AsoSync.Err(r.Bag, pos, target), 1e-9);
         }
 
-        // localDuration, raw, offset, repeat -> past
         [TestCase(0.0, 5000.0, 0.0, AsoK.REPEAT_NONE, false)]
         [TestCase(100.0, 99.0, 0.0, AsoK.REPEAT_NONE, false)]
         [TestCase(100.0, 99.75, 0.0, AsoK.REPEAT_NONE, true)]

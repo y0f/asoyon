@@ -6,7 +6,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // One client's bag, driven the way AsoKernel.Step and its tick drive the role module.
+    // Drives one bag in the order AsoKernel.Step and its tick use for the role module.
     internal sealed class AsoRoleRig
     {
         public const double ServerAhead = 5000.0;
@@ -94,7 +94,7 @@ namespace Asoyon.Tests
             bi[AsoK.I_SAMPLE_FLAGS] = settled ? AsoK.SAMPLE_SETTLED : 0;
         }
 
-        // What Step does before it dispatches an event.
+        // What AsoKernel.Step does before it dispatches an event.
         public double Step(double dt = 0.0, bool resume = false)
         {
             now += dt;
@@ -131,7 +131,6 @@ namespace Asoyon.Tests
             while (now < until) Tick(interval, interval);
         }
 
-        // Pairs of id and flags.
         public void Roster(params int[] idsAndFlags)
         {
             int count = idsAndFlags.Length / 2;
@@ -209,7 +208,7 @@ namespace Asoyon.Tests
             return found;
         }
 
-        // A viewer of `ownerId` that holds all three objects and has heard from the owner just now.
+        // Holds all three objects and has just heard from the owner.
         public static AsoRoleRig Viewer(int localId, int ownerId, params int[] players)
         {
             AsoRoleRig rig = new AsoRoleRig(localId);
@@ -221,7 +220,6 @@ namespace Asoyon.Tests
             return rig;
         }
 
-        // An acting, confirmed authority.
         public static AsoRoleRig Authority(int localId, params int[] players)
         {
             AsoRoleRig rig = new AsoRoleRig(localId);

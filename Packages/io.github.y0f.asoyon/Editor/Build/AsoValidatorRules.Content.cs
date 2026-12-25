@@ -14,7 +14,7 @@ namespace Asoyon.Editor
     {
         public const int ManyTracks = 5000;
 
-        // VRChat's list for text files. Video links have a list of their own, AsoTrustedHosts.
+        // VRChat's allowlist for text files. Video links have their own list, AsoTrustedHosts.
         public static readonly string[] TextHosts = { "*.github.io", "gist.githubusercontent.com", "pastebin.com", "*.vrcdn.cloud", "*.disbridge.com" };
 
         private static string[] videoHosts;
@@ -24,12 +24,12 @@ namespace Asoyon.Editor
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
             {
                 StartLink(scene, config);
-                foreach (AsoPlaylist list in AsoBakeContent.Playlists(config).Where(list => list.entries != null)) PlaylistLinks(scene, config, list);
+                foreach (AsoPlaylist list in AsoBakeContent.InWorld(config).Where(list => list.entries != null)) PlaylistLinks(scene, config, list);
                 Hosts(scene, config);
             }
         }
 
-        // The inspector hides these links while the player starts with something else, and then nothing loads them.
+        // These links load only when the player starts with a link; otherwise the inspector hides them.
         private static void StartLink(AsoValidatorScene scene, AsoConfig config)
         {
             if (config.autoplay != AsoAutoplay.DefaultUrl) return;
@@ -63,7 +63,7 @@ namespace Asoyon.Editor
                 }));
         }
 
-        // One finding for a whole playlist: a list of a thousand old links is one problem and not a thousand.
+        // One finding per playlist and problem, not one per video.
         private static void Entries(AsoValidatorScene scene, string code, MessageType level, AsoConfig config, AsoPlaylist list, Func<AsoPlaylistEntry, bool> wrong, Func<string, string> many, Func<string, string> one, string label = null, Action fix = null)
         {
             int[] rows = Enumerable.Range(0, list.entries.Length).Where(row => wrong(list.entries[row])).ToArray();
@@ -100,7 +100,7 @@ namespace Asoyon.Editor
             return AsoUrl.Scheme(url) == "http";
         }
 
-        // A phone falls back from one link of the pair to the other, so one that is secure is enough.
+        // A phone falls back from one link of the pair to the other, so one secure link is enough.
         private static MessageType InsecureLevel(AsoValidatorScene scene, string main, string mobile)
         {
             bool pair = Insecure(main) || Insecure(mobile);
@@ -125,7 +125,7 @@ namespace Asoyon.Editor
         private static void Hosts(AsoValidatorScene scene, AsoConfig config)
         {
             if (videoHosts == null) videoHosts = AsoTrustedHosts.Load();
-            AsoPlaylistEntry[] entries = AsoBakeContent.Playlists(config).Where(list => list.entries != null).SelectMany(list => list.entries).ToArray();
+            AsoPlaylistEntry[] entries = AsoBakeContent.InWorld(config).Where(list => list.entries != null).SelectMany(list => list.entries).ToArray();
             IEnumerable<VRCUrl> videos = entries.SelectMany(entry => new[] { entry.url, entry.urlMobile }.Concat(Variants(entry).Select(variant => variant.url)));
             if (config.autoplay == AsoAutoplay.DefaultUrl) videos = videos.Concat(new[] { config.defaultUrl, config.defaultUrlMobile });
             string[] unknown = Unknown(videos, videoHosts).Concat(Unknown(entries.SelectMany(Subtitles).Select(track => track.url), TextHosts)).Distinct().OrderBy(host => host, StringComparer.Ordinal).ToArray();
@@ -144,7 +144,7 @@ namespace Asoyon.Editor
         {
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
             {
-                int count = AsoBakeContent.Playlists(config).Sum(list => list.entries == null ? 0 : list.entries.Length);
+                int count = AsoBakeContent.InWorld(config).Sum(list => list.entries == null ? 0 : list.entries.Length);
                 if (count > ManyTracks) scene.Warn("ASO0024", AsoConfigTab.Content, config, config, "'" + config.name + "' has " + count + " videos in its playlists. More than " + ManyTracks + " makes the world larger and slower to join.");
             }
         }
@@ -153,7 +153,7 @@ namespace Asoyon.Editor
         {
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
             {
-                foreach (AsoPlaylist list in AsoBakeContent.Playlists(config).Where(list => list.entries != null))
+                foreach (AsoPlaylist list in AsoBakeContent.InWorld(config).Where(list => list.entries != null))
                 {
                     for (int i = 0; i < list.entries.Length; i++)
                     {
@@ -166,6 +166,19 @@ namespace Asoyon.Editor
                                 "Open video " + (row + 1), () => AsoValidatorFixes.Open(list, row));
                         }
                     }
+                }
+            }
+        }
+
+        private static void SubtitleOverlays(AsoValidatorScene scene)
+        {
+            foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
+            {
+                if (!AsoBakeContent.InWorld(config).Where(list => list.entries != null).SelectMany(list => list.entries).SelectMany(Subtitles).Any()) continue;
+                foreach (AsoScreen screen in scene.ScreensOf(config).Where(screen => screen.showSubtitles && AsoScreenEditor.LacksOverlay(screen)))
+                {
+                    scene.Warn("ASO0028", AsoConfigTab.Subtitles, config, screen, "The screen '" + screen.name + "' has no text for subtitles, so the subtitles of your videos do not show on it.",
+                        "Add it", () => AsoScreenEditor.AddOverlay(screen));
                 }
             }
         }
@@ -195,7 +208,7 @@ namespace Asoyon.Editor
         }
     }
 
-    // What the player will find in a subtitle file. Read once for each version of the file, since the inspector asks every second.
+    // What the player will find in a subtitle file. Cached per file version, because the inspector checks every second.
     public sealed class AsoValidatorSubtitle
     {
         private static readonly Dictionary<string, AsoValidatorSubtitle> Known = new Dictionary<string, AsoValidatorSubtitle>();
@@ -233,7 +246,7 @@ namespace Asoyon.Editor
             return read;
         }
 
-        // The characters AsoSubtitles tests: joiners and variation signs are not drawn.
+        // Must skip the same undrawn characters as AsoSubtitles: joiners and variation selectors.
         private void Collect(string text)
         {
             for (int i = 0; i < text.Length; i++)

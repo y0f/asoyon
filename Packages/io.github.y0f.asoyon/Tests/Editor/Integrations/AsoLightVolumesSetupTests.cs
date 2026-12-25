@@ -40,7 +40,7 @@ namespace Asoyon.Tests
 
         public static AsoIntegrationScene Version(int major)
         {
-            // Version 3 keeps the old light for its converter.
+            // Version 3 still has the version 2 light, for its converter.
             (string, Type)[] types =
             {
                 (Manager, typeof(AsoLightVolumeManagerStandIn)), (Volume, typeof(AsoLightVolumeStandIn)), (Average, typeof(AsoLightVolumeAverageStandIn)),
@@ -91,7 +91,7 @@ namespace Asoyon.Tests
         {
             AsoScreen screen = AsoIntegrationScene.Main(config);
             config.transform.SetPositionAndRotation(new Vector3(3f, 0f, -2f), Quaternion.Euler(0f, 70f, 0f));
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Component light = Setup.Following(config).Single();
             ShowsTheVideo(light);
@@ -99,7 +99,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1f, AsoForeign.Get(light, "Intensity").floatValue);
             Assert.IsFalse(AsoForeign.Get(light, DynamicField).boolValue);
             Assert.Less(Vector3.Distance(light.transform.position, screen.transform.position), 0.02f);
-            // A quad is seen from its negative z side.
+            // A quad is visible from its negative z side.
             Assert.Less(Vector3.Angle(light.transform.forward, -screen.transform.forward), 0.1f);
             Assert.Less(Vector3.Angle(light.transform.up, screen.transform.up), 0.1f);
             Assert.Less(Vector3.Distance(light.transform.lossyScale, new Vector3(3.2f, 1.8f, 1f)), 0.001f);
@@ -119,7 +119,7 @@ namespace Asoyon.Tests
         public void APlayerWithoutAFlatScreenIsToldSo()
         {
             UnityEngine.Object.DestroyImmediate(AsoIntegrationScene.Main(config).gameObject);
-            Assert.IsEmpty(Setup.Open(config), "the button cannot help here");
+            Assert.IsEmpty(Setup.Missing(config), "the button cannot help here");
             Assert.AreEqual(1, Setup.Notes(config).Count);
         }
 
@@ -138,7 +138,7 @@ namespace Asoyon.Tests
             AsoIntegrationScene.Main(config).gameObject.AddComponent<Rigidbody>();
             Setup.Setup(config);
             AsoForeign.Set(Switches(), "AutoUpdateVolumes", false);
-            StringAssert.Contains("Auto Update Volumes", Setup.Open(config).Single());
+            StringAssert.Contains("Auto Update Volumes", Setup.Missing(config).Single());
         }
 
         [Test]
@@ -185,12 +185,12 @@ namespace Asoyon.Tests
         {
             Setup.Setup(config);
             AsoForeign.Set(Switches(), "AutoUpdateTextures", false);
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             if (major == 3)
             {
                 AsoForeign.Set(Setup.Following(config).Single(), "AutoUpdateCustomTexture", false);
-                Assert.IsNotEmpty(Setup.Open(config));
+                Assert.IsNotEmpty(Setup.Missing(config));
             }
             Setup.Setup(config);
             scene.Settled(Setup, config);
@@ -226,14 +226,14 @@ namespace Asoyon.Tests
                 Assert.AreEqual(1, setup.Notes(config).Count);
                 setup.Setup(config);
                 Component average = scene.Add("VRCLightVolumes.LightVolumeTVGI");
-                Assert.IsNotEmpty(setup.Open(config));
+                Assert.IsNotEmpty(setup.Missing(config));
                 setup.Setup(config);
                 Assert.AreEqual(config.outputTexture, AsoForeign.Get(average, "TargetRenderTexture").objectReferenceValue);
                 scene.Settled(setup, config);
             }
         }
 
-        // The pair of fields of version 3 that the setup writes, and the pair that the component makes of it.
+        // In version 3 the setup writes Cookie and Projection; the component derives CustomTexture and ProjectionMode from them.
         [Test]
         public void TheInstalledComponentTakesThePictureOver()
         {

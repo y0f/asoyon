@@ -37,8 +37,7 @@ namespace Asoyon.Editor
             parts.Diagnostics.version = AsoAssets.Version;
         }
 
-        // A player has one behaviour of each of these types, so the type of a field names its neighbour. The owner of a behaviour
-        // may add such a field (C.6) without a change here.
+        // Sets every public field whose type is one of the player's own behaviours. Each type occurs once per player.
         private static void Connect(AsoPlayerParts parts, AsoSceneLinks.Links links)
         {
             foreach (UdonSharpBehaviour behaviour in parts.Own.Concat(links.Receivers()))
@@ -55,7 +54,7 @@ namespace Asoyon.Editor
         {
             int[] values = new int[AsoK.CI_COUNT];
             values[AsoK.CI_AUTOPLAY] = (int)config.autoplay;
-            values[AsoK.CI_AUTOPLAY_LIST] = Array.IndexOf(AsoBakeContent.Playlists(config), config.autoplayPlaylist);
+            values[AsoK.CI_AUTOPLAY_LIST] = Array.IndexOf(AsoBakeContent.InWorld(config), config.autoplayPlaylist);
             values[AsoK.CI_DEFAULT_REPEAT] = (int)config.defaultRepeat;
             values[AsoK.CI_DEFAULT_SHUFFLE] = Flag(config.defaultShuffle);
             values[AsoK.CI_DEFAULT_BACKEND] = (int)config.defaultBackend;
@@ -148,22 +147,31 @@ namespace Asoyon.Editor
             values[AsoK.CD_SYNC_PLEASE_MIN] = t.syncPleaseMin;
             values[AsoK.CD_SYNC_CHECK_DELAY] = t.syncCheckDelay;
             values[AsoK.CD_QUEUE_SER_MIN] = t.queueSerMin;
-            // Through decimal: 0.3f widened directly is 0.30000001192.
+            // Cast through decimal: 0.3f cast directly to double is 0.30000001192.
+            values[AsoK.CD_VIEWER_WAIT] = (double)(decimal)config.viewerWait;
             values[AsoK.CD_SPEED_MIN] = (double)(decimal)config.speedMin;
             values[AsoK.CD_SPEED_MAX] = (double)(decimal)config.speedMax;
             values[AsoK.CD_NEAR_RADIUS] = (double)(decimal)config.nearRadius;
             return values;
         }
 
-        // The unlocked row, then the locked row.
+        // Unlocked tiers first, then locked tiers.
         public static int[] Tiers(AsoConfig config, int[] cfgI)
         {
+            int grantUnlocked = Tier(config.actionTiersUnlocked, cfgI, AsoK.ACT_GRANT, false);
+            int grantLocked = Tier(config.actionTiersLocked, cfgI, AsoK.ACT_GRANT, true);
+            // A grant given while unlocked still counts after locking, so the lowest of the two levels decides.
+            int[] rules = (int[])cfgI.Clone();
+            rules[AsoK.CI_GRANT_TIER] = Math.Min(grantUnlocked, grantLocked);
+
             int[] tiers = new int[2 * AsoK.ACT_COUNT];
             for (int action = 0; action < AsoK.ACT_COUNT; action++)
             {
-                tiers[action] = Tier(config.actionTiersUnlocked, cfgI, action, false);
-                tiers[AsoK.ACT_COUNT + action] = Tier(config.actionTiersLocked, cfgI, action, true);
+                tiers[action] = Tier(config.actionTiersUnlocked, rules, action, false);
+                tiers[AsoK.ACT_COUNT + action] = Tier(config.actionTiersLocked, rules, action, true);
             }
+            tiers[AsoK.ACT_GRANT] = grantUnlocked;
+            tiers[AsoK.ACT_COUNT + AsoK.ACT_GRANT] = grantLocked;
             return tiers;
         }
 
@@ -182,7 +190,7 @@ namespace Asoyon.Editor
 
         private static Transform[] Anchors(AsoPlayerParts parts, AsoSceneLinks.Links links)
         {
-            // An audio-only player has no screen; distance is then measured to the player itself.
+            // An audio-only player has no screen, so distance is measured to the player itself.
             if (links.Screens.Count == 0) return new[] { parts.Config.transform };
             return links.Screens.Select(screen => screen.transform).ToArray();
         }

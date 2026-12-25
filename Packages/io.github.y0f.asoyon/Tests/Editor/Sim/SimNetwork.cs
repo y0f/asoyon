@@ -118,7 +118,7 @@ namespace Asoyon.Tests.Sim
 
         public void SyncView(SimClient c)
         {
-            // A sleeping client keeps the view it fell asleep with; Wake brings it up to date after the stale time.
+            // A sleeping client keeps its view of the owner; Wake updates it after the stale time.
             if (c.Left || c.Suspended || world.Now < c.StaleViewUntil) return;
             SetView(c, TrueOwner);
         }
@@ -128,18 +128,18 @@ namespace Asoyon.Tests.Sim
             EventsSent++;
             double leaves = world.Now + (from.Clogged ? Profile.SendQueueDelay : 0.0);
             if (leaves > world.Now) from.Outbox.Add(new KeyValuePair<string, double>(name, leaves));
-            // A sender that routes at send time knows only its own view of the owner; at delivery the network knows the real one.
+            // Routed at send time, an event goes to the owner the sender sees; routed at delivery, to the real one.
             int owner = Profile.OwnerRoutedAtSend ? from.OwnerView : TrueOwner;
             bool ownerIsSelf = target == TO_OWNER && owner == from.Id;
             if (target == from.Id || target == TO_ALL || ownerIsSelf) deliver(from);
             if (target == from.Id || ownerIsSelf) return;
 
-            // Order holds per sender and receiver, except that past the rate limit it holds only among events of one name.
+            // Events keep their order per sender and receiver; past the rate limit only among events of one name.
             bool over = Profile.Reorder && Recent(from.Id + "/" + name) > Profile.ReorderThreshold;
             List<SimClient> carriers = new List<SimClient>();
             if (target == TO_OWNER)
             {
-                // An event to Owner travels once: to the owner the sender sees, or to whoever owns the object when it arrives.
+                // An event to Owner travels once, whichever way it is routed.
                 SimClient carrier = Profile.OwnerRoutedAtSend ? world.Find(owner) : from;
                 if (carrier != null) carriers.Add(carrier);
                 else EventsLost++;
@@ -158,7 +158,7 @@ namespace Asoyon.Tests.Sim
                 double t = leaves + world.Rng.Range(Profile.EventDelayMin, Profile.EventDelayMax);
                 if (bytes > Profile.LargeEventBytes) t += world.Rng.Range(0.0, Profile.LargeEventExtra);
                 if (over) t += world.Rng.Range(0.0, Profile.ReorderExtra);
-                // An event routed at delivery may land on any receiver, so it keeps its place among all events of its sender.
+                // An event routed at delivery can reach any receiver, so it keeps its place among all events of its sender.
                 bool roaming = target == TO_OWNER && !Profile.OwnerRoutedAtSend;
                 string sender = from.Id.ToString(), lane = sender + ">" + (roaming ? "owner" : candidate.Id.ToString());
                 foreach (string key in roaming ? new[] { sender } : new[] { lane, sender + ">owner" })
@@ -197,7 +197,7 @@ namespace Asoyon.Tests.Sim
             if (!lastDelivery.TryGetValue(key, out last) || t > last) lastDelivery[key] = t;
         }
 
-        // A scripted fault of the receiver: negative loses the event, positive holds it back that long.
+        // EventFault: negative loses the event, positive delays it by that many seconds.
         private void Arrive(SimClient receiver, string name, Action<SimClient> deliver)
         {
             double fault = receiver.EventFault == null ? 0.0 : receiver.EventFault(name);
@@ -227,9 +227,8 @@ namespace Asoyon.Tests.Sim
             return n;
         }
 
-        // Who does not hold the state every client converges on, null when every awake client does: by its stamps, because a copy that arrives
-        // can be turned away and the same state sent again has another serial. The reference is the acting owner, or what went out last when
-        // there is none: an owner whose write was refused while its take was open acts on a state that is newer than the last one sent.
+        // Names a client that lacks the state everyone converges on, or null. Compares stamps, because a resent state has a new serial.
+        // The reference is the acting owner, whose state can be newer than the last one sent, or else what went out last.
         public string Undelivered()
         {
             SimClient owner = world.Find(TrueOwner);
@@ -261,13 +260,12 @@ namespace Asoyon.Tests.Sim
                 ok = false;
             }
             bool sent = ok && TrueOwner == c.Id;
-            // Commands run after the step. An authority that was challenged by the event of the step that serialised reads as a claimant by then.
+            // Commands run after the step, so an authority that this step's event challenged already reads as a claimant.
             bool steppedBack = c.Role == AsoK.R_CLAIM && c.D(AsoK.D_CLAIM_AT) == c.D(AsoK.D_NOW_LOCAL);
-            // A step decides its role before it handles its event: a roster that names a joiner in that same step comes after the decision.
+            // A step decides its role before it handles its event, so a joiner named by a roster in this step does not count yet.
             int active = c.ActiveBefore == 1 ? 1 : SimBag.Active(c.Bag);
-            // What a client holds is what the network gave it, not the flags the kernel keeps about it, and how long it has been in doubt is
-            // the simulator's own time. A client that writes after the fallback of 5.12, or alone, proceeds with the copy it has: all three
-            // objects are its own from then on.
+            // State and doubt are judged by the simulator, not by the kernel's flags.
+            // A client that writes after PARTIAL_FALLBACK, or alone, proceeds with the copy it has: all three objects are its own from then on.
             double doubtFor = c.DoubtBefore;
             bool certain = doubtFor < 0.0 || doubtFor >= world.CfgD[AsoK.CD_PARTIAL_FALLBACK] || active == 1;
             bool state = (c.HeldObjects & AsoK.SYNC_CORE) != 0 && certain;
@@ -278,7 +276,7 @@ namespace Asoyon.Tests.Sim
                 At = world.Now, Which = which, Snapshot = snap, Role = steppedBack ? AsoK.R_AUTHORITY : c.Role, Confirmed = c.I(AsoK.I_CONFIRMED) != 0, HasState = state,
                 EverHeld = held, SeesSelfAsOwner = sees, Sent = sent, Active = active, DoubtFor = doubtFor
             });
-            // RequestSerialization on an object this client does not own, or that is off, does nothing, and no OnPostSerialization follows.
+            // VRChat ignores RequestSerialization on an object that is disabled or not owned, and raises no OnPostSerialization.
             if (!sees || c.Off) return;
             if (Profile.SerializesAlone || world.Present() > 1) world.At(world.Now + SimClient.FRAME, () => c.Local(AsoK.EV_POST_SERIALIZE, which, ok ? 1 : 0, snap.Bytes));
             if (!sent) return;
@@ -294,9 +292,9 @@ namespace Asoyon.Tests.Sim
             }
         }
 
-        // Every queue entry that left its writer in a serialisation of the real owner.
+        // Queue entries that went out in a serialisation of the real owner.
         public readonly HashSet<int> SentEntries = new HashSet<int>();
-        // Every media that did.
+        // Media ids that went out in one.
         public readonly HashSet<int> SentMedia = new HashSet<int>();
 
         public void Redeliver(SimClient c)
@@ -328,7 +326,7 @@ namespace Asoyon.Tests.Sim
             else Revert(c, OwnerDelay());
         }
 
-        // A take that hung with its owner is answered when the owner runs again: ownership settles, as I5 and I14 assume.
+        // A take that hung with its owner is answered when the owner runs again.
         public void Roused(SimClient owner)
         {
             if (TrueOwner != owner.Id || !owner.Awake) return;
@@ -373,7 +371,7 @@ namespace Asoyon.Tests.Sim
 
         private void DeliverState(SimClient r, SimSnapshot snap)
         {
-            // A suspended client gets the latest state when it wakes, not the ones it slept through.
+            // A suspended client gets only the latest state, when it wakes.
             if (r.Left || r.Suspended) return;
             double fault = r.StateFault == null ? 0.0 : r.StateFault(snap);
             if (fault < 0.0)

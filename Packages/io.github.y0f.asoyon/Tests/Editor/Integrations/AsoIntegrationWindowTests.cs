@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -13,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // Draws the setup window. With ASO_SHOTS set to a folder, each picture is written there.
+    // Draws the setup window. If ASO_SHOTS names a folder, each picture is saved there.
     public class AsoIntegrationWindowTests
     {
         private const int Width = 440;
@@ -49,13 +48,9 @@ namespace Asoyon.Tests
                 typeof(AsoIntegrationWindow).GetField("config", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(window, player);
                 window.ShowPopup();
                 window.position = new Rect(50, 50, Width, Height);
-                object view = typeof(EditorWindow).GetField("m_Parent", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
-                MethodInfo repaint = view.GetType().GetMethod("RepaintImmediately", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
                 // An error in the window is logged, and a logged error fails the test.
-                repaint.Invoke(view, null);
-                repaint.Invoke(view, null);
-                string folder = Environment.GetEnvironmentVariable("ASO_SHOTS");
-                if (!string.IsNullOrEmpty(folder)) AsoInspectorTests.Save(view, Path.Combine(folder, name + (EditorGUIUtility.isProSkin ? " dark" : " light") + ".png"), Width, Height);
+                AsoWindowShot.Draw(window);
+                AsoWindowShot.Draw(window, name);
             }
             finally
             {
@@ -72,7 +67,7 @@ namespace Asoyon.Tests
             scene.Add(AsoIntegrationSetup.Vrsl.Type);
             Draw(config, "Integrations 2 open");
             AsoIntegrationSetup.SetupAll(config);
-            foreach (AsoIntegration package in AsoIntegrationSetup.All) Assert.IsEmpty(package.Open(config), package.Name);
+            foreach (AsoIntegration package in AsoIntegrationSetup.All) Assert.IsEmpty(package.Missing(config), package.Name);
             Draw(config, "Integrations 3 connected");
             AsoConfig second = scene.Players.Add();
             Draw(second, "Integrations 4 second player");
@@ -83,7 +78,7 @@ namespace Asoyon.Tests
             Draw(null, "Integrations 6 no player");
         }
 
-        // An old version has the type but not the fields. The other packages are set up all the same.
+        // An old version has the type but not the fields. The other packages must still be set up.
         [Test]
         public void AVersionThatIsNotKnownStopsNobodyElse()
         {
@@ -94,7 +89,7 @@ namespace Asoyon.Tests
             Draw(config, "Integrations 7 old version");
             LogAssert.Expect(LogType.Error, new Regex("AudioLink.*autoSetMediaState"));
             AsoIntegrationSetup.SetupAll(config);
-            Assert.IsEmpty(AsoIntegrationSetup.Ltcgi.Open(config));
+            Assert.IsEmpty(AsoIntegrationSetup.Ltcgi.Missing(config));
             Assert.IsNull(config.GetComponentInChildren<AsoAudio>(true).audioLink, "a setup that fails leaves nothing behind");
             Assert.IsNotNull(AsoIntegrationSetup.AudioLink.Problem(config));
             Assert.IsNull(AsoIntegrationSetup.AudioLink.Problem(scene.Players.Add()), "another player has no problem yet");

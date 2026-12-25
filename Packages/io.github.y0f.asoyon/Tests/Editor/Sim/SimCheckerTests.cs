@@ -308,7 +308,7 @@ namespace Asoyon.Tests.Sim
             Assert.IsNull(After(0));
             Probes.SetD(b, AsoK.D_DOUBT_SINCE, AsoK.NO_TIME);
             Probes.SetD(c, AsoK.D_DOUBT_SINCE, AsoK.NO_TIME);
-            // The flag the kernel keeps says nothing: b never got the queue from the network.
+            // The flag of the kernel does not count: b never got the queue from the network.
             Probes.SetI(b, AsoK.I_QUEUE_EVER_RECEIVED, 1);
             Probes.Do(b, k => k.Emit(AsoK.CMD_SERIALIZE_QUEUE));
             StringAssert.Contains("client 2", After(10));
@@ -477,7 +477,7 @@ namespace Asoyon.Tests.Sim
         {
             Authority(a);
             SimClient asker = asksItself ? b : c;
-            // The view of the asker is wrong in both cases; only one of the two answered itself as the owner it is not.
+            // Both askers see the wrong owner; only one of them answered its own request as that owner.
             asker.OwnerView = b.Id;
             asker.Probe.NextEntryId = 4242;
             Answer(asker, AsoK.RES_OK);
@@ -632,7 +632,7 @@ namespace Asoyon.Tests.Sim
             Anchor(x);
         }
 
-        // The probe kernel stores no clocks: the last step was now, and the shared position is where the decoder is.
+        // The probe kernel stores no clocks, so set the last step to now and the shared position to the decoder's.
         private static void Anchor(SimClient x)
         {
             double server = x.NowServer();
@@ -669,8 +669,8 @@ namespace Asoyon.Tests.Sim
         [TestCase(0.0, true)]
         public void I16_AWholeRangeAwayFromTheTargetIsNotOnIt(double abEnd, bool violated)
         {
-            // The decoder stands just before B and the shared position is just past A: next to each other on the loop, but no decoder wraps
-            // at B by itself. Without a range the same distance is the wrap of the file, which it does take.
+            // Just before B and just past A are neighbours on the loop, but no decoder wraps at B by itself.
+            // Without a range the same distance is the wrap of the file, which it does take.
             Playing(c);
             if (abEnd > 0.0)
             {
@@ -699,7 +699,7 @@ namespace Asoyon.Tests.Sim
         [Test]
         public void I16_ATargetThatPassedTheEndSinceTheLastStepIsNotTheOneItFollows()
         {
-            // Repeat one is switched on in the step in which the file ran out: the target it followed stood still at the end.
+            // Repeat one is switched on in the step in which the file ran out: the target it followed had stopped at the end.
             Playing(c);
             Probes.SetD(c, AsoK.D_DURATION, 120.0);
             Probes.SetD(c, AsoK.D_LOCAL_DURATION, 120.0);
@@ -736,8 +736,7 @@ namespace Asoyon.Tests.Sim
             Assert.IsNull(After(16));
         }
 
-        // A pass is one round of the shared clock through the range: the second seek is 1 s into the same pass, 0.1 s before the
-        // next wrap (which makes it that wrap's seek), or one pass on.
+        // The second seek is in the same pass, 0.1 s before the next wrap (so it counts as that wrap's seek), or one pass later.
         [TestCase(1.0, true)]
         [TestCase(6.0, true)]
         [TestCase(9.9, false)]

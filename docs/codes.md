@@ -86,9 +86,9 @@ The object `Sync` belongs to the player alone. Everything on one object shares o
 
 ## ASO0011
 
-**A list has an empty line.** Error. The build stops.
+**A list has an empty line.** Error if a script that was there is missing. Otherwise a warning.
 
-A list on the tab Integrations has an empty line. Often the script in it was deleted.
+A list on the tab Integrations has an empty line. The build leaves it out. If a script was deleted, the player would run without it, so the build stops.
 
 **What to do:** Press **Remove empty lines**, or fill the line with the right script.
 
@@ -201,9 +201,17 @@ A subtitle file is missing, is larger than 512 KB, is not UTF-8 text, or has no 
 
 **What to do:** Drop the original `.srt` or `.vtt` file on the subtitle again. asoyon then converts it to text it can read. Check in a text editor that it has lines such as `00:00:01,000 --> 00:00:04,000`. An empty line can simply be removed.
 
+## ASO0028
+
+**A screen has no text for subtitles.** Warning. The build goes on.
+
+Your playlists have subtitles, but this screen has no text object to show them on.
+
+**What to do:** Press **Add it**, or turn off **Subtitles** on the screen.
+
 ## ASO0030
 
-**A name on the allowlist is empty or double.** Error. The build stops.
+**A name on the allowlist is empty or double.** Warning. The build goes on.
 
 The list of trusted names has an empty line or the same name twice. Someone may have been forgotten.
 
@@ -340,7 +348,7 @@ asoyon makes a small font of only the missing letters in `Assets/AsoyonData/Font
 
 Two of the colours you picked are close to each other, so text or buttons are hard to see.
 
-**What to do:** Open the tab Appearance and make the text lighter or the background darker, or press **Back to the default**.
+**What to do:** Open the tab Appearance and move the text and the background further apart, or press one of the presets, such as **Grayish black**.
 
 ## ASO0054
 

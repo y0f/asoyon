@@ -10,7 +10,6 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // All playlists of a player: the table, the selected video next to it, the import page, and the work that looks up links.
     public sealed class AsoPlaylistWindow : EditorWindow
     {
         public const string TITLE = "Playlists";
@@ -24,7 +23,7 @@ namespace Asoyon.Editor
         private static readonly string[] FilterNames = { "All videos", "Without a title", "Repeats", "Problems" };
 
         [SerializeField] private AsoConfig player;
-        // Set in place of player for a playlist that belongs to none.
+        // Set instead of player for a playlist that belongs to no player.
         [SerializeField] private AsoPlaylist single;
         [SerializeField] private TreeViewState tableState;
         [SerializeField] private MultiColumnHeaderState headerState;
@@ -69,7 +68,7 @@ namespace Asoyon.Editor
             get { return message; }
         }
 
-        // Of the player the selection belongs to, or of the first player.
+        // Opens the player of the selection, or the first player.
         public static AsoPlaylistWindow Open()
         {
             AsoPlaylistWindow window = GetWindow<AsoPlaylistWindow>(TITLE);
@@ -103,7 +102,7 @@ namespace Asoyon.Editor
         public void Show(AsoPlaylist list)
         {
             AsoConfig config = list.GetComponentInParent<AsoConfig>(true);
-            // The same search as the bake: what it leaves out is not part of the player.
+            // Uses the search of the bake: a list it skips is not part of the player.
             bool belongs = config != null && Array.IndexOf(AsoBakeContent.Playlists(config), list) >= 0;
             Show(belongs ? config : null);
             if (!belongs) single = list;
@@ -163,7 +162,7 @@ namespace Asoyon.Editor
             Repaint();
         }
 
-        // About ten times a second, also when nothing happens in the window.
+        // Unity calls this about ten times a second, also without input.
         private void OnInspectorUpdate()
         {
             if (job != null || panel.Reading || Changes() != seenChanges) Repaint();
@@ -182,7 +181,7 @@ namespace Asoyon.Editor
             Refresh();
         }
 
-        // A playlist can also be changed by its inspector or by a script; Unity counts those changes.
+        // The dirty count also covers changes made by an inspector or a script.
         private int Changes()
         {
             int count = 0;
@@ -299,7 +298,7 @@ namespace Asoyon.Editor
                 using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(detailsScroll, GUILayout.Width(DetailsWidth)))
                 {
                     detailsScroll = view.scrollPosition;
-                    // A width of its own, or one wide field would push the others out of sight.
+                    // A fixed width, so a wide field cannot push the others out of view.
                     using (new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins, GUILayout.Width(DetailsWidth - 14f))) Details();
                 }
             }
@@ -494,7 +493,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Keys, unless a text field has them.
+        // Ignored while a text field has the keyboard.
         private void Commands()
         {
             Event now = Event.current;
@@ -519,7 +518,7 @@ namespace Asoyon.Editor
         {
             AsoPlaylistEdit.Remove(rows);
             Refresh();
-            // The next video is selected, so that Delete can be pressed again.
+            // Selects the next video, so Delete can be pressed again.
             AsoPlaylist list = rows[0].List;
             int next = Mathf.Min(rows[0].Index, AsoPlaylistEdit.Count(list) - 1);
             table.Select(next < 0 || rows.Count > 1 ? new AsoPlaylistRow[0] : new[] { new AsoPlaylistRow(list, next) });
@@ -542,7 +541,7 @@ namespace Asoyon.Editor
             Paste(EditorGUIUtility.systemCopyBuffer);
         }
 
-        // Rows copied here, or any text with links.
+        // text is rows copied from this window, or any text with links.
         public void Paste(string text)
         {
             AsoPlaylist list = CurrentList();
@@ -584,7 +583,7 @@ namespace Asoyon.Editor
             if (notes.Length > 0) Say(message + " " + notes, MessageType.Warning);
         }
 
-        // Where new videos go: the playlist of the selection, else the last one.
+        // New videos go to the playlist of the selection, else the last one.
         private AsoPlaylist CurrentList()
         {
             List<AsoPlaylistRow> rows = table.SelectedVideos();
@@ -629,7 +628,7 @@ namespace Asoyon.Editor
         private void SelectionMoved()
         {
             detailsScroll = Vector2.zero;
-            // A text field that keeps the keyboard would show the text of the video before.
+            // A focused text field would keep showing the text of the previous video.
             GUIUtility.keyboardControl = 0;
             EditorGUIUtility.editingTextField = false;
         }
@@ -651,7 +650,7 @@ namespace Asoyon.Editor
             if (now.type == EventType.DragPerform)
             {
                 DragAndDrop.AcceptDrag();
-                // A file is a playlist of its own, and so is that of another player.
+                // With a player, dropped content goes to new playlists instead of an existing one.
                 Import(AsoImportSource.File, player != null ? null : single);
                 panel.ShowFile(file);
             }
@@ -684,7 +683,7 @@ namespace Asoyon.Editor
                 Say("Every video with a link already has a title.", MessageType.Info);
                 return;
             }
-            // The window can show another player before the answers are there.
+            // The window can show another player by the time the answers arrive.
             AsoPlaylist[] asked = lists;
             string binary = AsoYtDlp.Find();
             AsoTitleLookup lookup = new AsoTitleLookup(AsoTitleDefs.Load(), binary == AsoYtDlp.ClientPath ? "" : binary);
@@ -699,7 +698,7 @@ namespace Asoyon.Editor
             int count = AsoPlaylistEdit.SetTitles(asked.Where(list => list != null), titles);
             string text = count == 1 ? "Filled in 1 title." : "Filled in " + count + " titles.";
             List<AsoLinkAnswer> without = done.Answers.Values.Where(answer => answer.Title.Length == 0 && !answer.SlowDown).ToList();
-            // The most common reason stands for the others.
+            // Only the most common reason is shown.
             if (without.Count > 0) text += " " + (without.Count == 1 ? "1 link" : without.Count + " links") + " gave none: " + without.GroupBy(answer => answer.Message).OrderByDescending(group => group.Count()).First().Key;
             Report(done, text, without.Count > 0);
         }
@@ -712,7 +711,7 @@ namespace Asoyon.Editor
                 Say("These videos have no links to test.", MessageType.Info);
                 return;
             }
-            // A job that was stopped goes on where it was; once everything works, it starts over.
+            // Skips links that already work, so a stopped job continues. When all work, it checks all again.
             List<string> left = links.Where(link => !checks.TryGetValue(link, out AsoLinkAnswer known) || known.State != AsoLinkState.Works).ToList();
             Run(new AsoLinkJob("Checking links", left.Count > 0 ? left : links, AsoLinkCheck.AT_ONCE, new AsoLinkCheck(AsoYtDlp.Find()).Ask, LinksChecked));
         }

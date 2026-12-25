@@ -8,18 +8,18 @@ using VRC.SDKBase.Editor.BuildPipeline;
 
 namespace Asoyon.Editor
 {
-    // Stops a build of the VRChat SDK while the scene has an error. A warning never stops it.
+    // Stops a VRChat SDK build while the scene has an error. Warnings do not stop it.
     public class AsoValidator : IVRCSDKBuildRequestedCallback
     {
         public int callbackOrder => 50;
 
-        // What the inspector of one player shows.
+        // Findings of one player, including those of the whole scene.
         public static IEnumerable<AsoFinding> Of(AsoConfig config)
         {
             return AsoValidatorRules.Check(config.gameObject.scene, EditorUserBuildSettings.activeBuildTarget).Where(finding => finding.Player == null || finding.Player == config);
         }
 
-        // Both are written out: with one missing, the default body of the interface would answer that all is well.
+        // Implement both overloads: the interface's default body for a missing one allows the build.
         bool IVRCSDKBuildRequestedCallback.OnBuildRequested(VRCSDKRequestedBuildType type)
         {
             return Allow(type, EditorUserBuildSettings.activeBuildTarget);

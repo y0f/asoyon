@@ -9,6 +9,8 @@ namespace Asoyon.Tests
         private const int OTHER = AsoK.PLAN_OTHER_BACKEND;
         private const int ALT = AsoK.PLAN_USE_ALT;
         private const int COST = AsoK.PLAN_COSTS_ATTEMPT;
+        private const int FAILED = AsoK.PLAN_REPORT_FAILED;
+        private const int ERROR = AsoK.PLAN_RAISE_ERROR;
 
         private static int Plan(int flags, int failClass, int step)
         {
@@ -86,7 +88,7 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Next_LivePlan_A10_TenAttemptsThenStreamOffline()
+        public void Next_LivePlan_A10_AfterTenAttemptsItKeepsCheckingEveryMinute()
         {
             for (int attempt = 1; attempt < AsoRetry.LIVE_ATTEMPTS; attempt++)
             {
@@ -94,8 +96,10 @@ namespace Asoyon.Tests
                 Assert.AreEqual(Plan(flags, AsoK.FAIL_STREAM_END, attempt), AsoRetry.Next(AsoK.FAIL_STREAM_END, attempt, 0, 0, true, true, true), "attempt " + attempt);
                 Assert.AreEqual(Plan(R | COST, AsoK.FAIL_PLAYER, attempt), AsoRetry.Next(AsoK.FAIL_PLAYER, attempt, 0, 0, true, false, true), "no alternate, attempt " + attempt);
             }
-            Assert.AreEqual(Stop(AsoK.FAIL_STREAM_OFFLINE), AsoRetry.Next(AsoK.FAIL_STREAM_END, 10, 0, 0, true, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_STREAM_OFFLINE), AsoRetry.Next(AsoK.FAIL_TIMEOUT, 11, 0, 0, true, false, false));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR, AsoK.FAIL_STREAM_OFFLINE, 10), AsoRetry.Next(AsoK.FAIL_STREAM_END, 10, 0, 0, true, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ALT, AsoK.FAIL_STREAM_OFFLINE, 11), AsoRetry.Next(AsoK.FAIL_TIMEOUT, 11, 0, 0, true, true, false));
+            Assert.AreEqual(Plan(R | COST | FAILED, AsoK.FAIL_STREAM_OFFLINE, 10), AsoRetry.Next(AsoK.FAIL_TIMEOUT, 12, 0, 0, true, true, false));
+            Assert.AreEqual(AsoRetry.BACKOFF_MAX, AsoRetry.Delay(AsoRetry.Next(AsoK.FAIL_TIMEOUT, 12, 0, 0, true, true, false), 0.0));
         }
 
         [Test]
@@ -115,7 +119,7 @@ namespace Asoyon.Tests
         {
             Assert.AreEqual(Plan(R | COST | ALT, AsoK.FAIL_INVALID, 1), AsoRetry.Next(AsoK.FAIL_INVALID, 1, 0, 0, true, true, true));
             Assert.AreEqual(Plan(R | COST, AsoK.FAIL_INVALID, 4), AsoRetry.Next(AsoK.FAIL_INVALID, 4, 0, 0, true, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_STREAM_OFFLINE), AsoRetry.Next(AsoK.FAIL_INVALID, 10, 0, 0, true, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR, AsoK.FAIL_STREAM_OFFLINE, 10), AsoRetry.Next(AsoK.FAIL_INVALID, 10, 0, 0, true, true, true));
         }
 
         [Test]
@@ -129,7 +133,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(Plan(R | COST | OTHER, AsoK.FAIL_RATE_LIMITED, 1), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 1, 0, 6, false, true, true));
             Assert.AreEqual(Plan(R | COST, AsoK.FAIL_RATE_LIMITED, 3), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 3, 0, 7, false, true, true));
             Assert.AreEqual(Stop(AsoK.FAIL_RATE_LIMITED), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 4, 0, 6, false, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_STREAM_OFFLINE), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 10, 0, 6, true, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR, AsoK.FAIL_STREAM_OFFLINE, 10), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 10, 0, 6, true, true, true));
         }
 
         [Test]
@@ -142,12 +146,14 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Next_Stall_AtMostTwoInARow()
+        public void Next_Stall_AfterTwoInARowOnlyTheWaitsGrow()
         {
             Assert.AreEqual(Plan(R, AsoK.FAIL_STALL, 0), AsoRetry.Next(AsoK.FAIL_STALL, 1, 0, 0, false, false, false));
             Assert.AreEqual(Plan(R, AsoK.FAIL_STALL, 0), AsoRetry.Next(AsoK.FAIL_STALL, 4, 1, 0, false, false, false));
-            Assert.AreEqual(Stop(AsoK.FAIL_STALL), AsoRetry.Next(AsoK.FAIL_STALL, 1, 2, 0, false, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_STALL), AsoRetry.Next(AsoK.FAIL_STALL, 1, 3, 0, true, true, true));
+            Assert.AreEqual(Plan(R | FAILED | ERROR, AsoK.FAIL_STALL, 1), AsoRetry.Next(AsoK.FAIL_STALL, 1, 2, 0, false, true, true));
+            Assert.AreEqual(Plan(R | FAILED, AsoK.FAIL_STALL, 2), AsoRetry.Next(AsoK.FAIL_STALL, 1, 3, 0, true, true, true));
+            Assert.AreEqual(Plan(R | FAILED, AsoK.FAIL_STALL, 5), AsoRetry.Next(AsoK.FAIL_STALL, 1, 1000, 0, false, false, false));
+            Assert.AreEqual(AsoRetry.BACKOFF_MAX, AsoRetry.Delay(AsoRetry.Next(AsoK.FAIL_STALL, 1, 1000, 0, false, false, false), 0.0));
             Assert.AreEqual(Plan(R, AsoK.FAIL_STALL, 0), AsoRetry.Next(AsoK.FAIL_STALL, 10, 1, 0, true, false, false));
         }
 
@@ -216,7 +222,7 @@ namespace Asoyon.Tests
                     {
                         int plan = AsoRetry.Next(failClass, attempt, stalls, run, live, hasAlt, other);
                         int planClass = (plan >> AsoK.PLAN_CLASS_SHIFT) & 0xF;
-                        if ((plan & R) == 0)
+                        if ((plan & R) == 0 || (plan & FAILED) != 0)
                         {
                             Assert.AreNotEqual(AsoK.FAIL_NONE, planClass);
                             break;
@@ -318,6 +324,18 @@ namespace Asoyon.Tests
             Assert.Less(AsoRetry.PlanSeconds(AsoK.DEF_LOAD_TIMEOUT, AsoSchedCore.INTERVAL), AsoK.DEF_FAIL_SKIP_CAP);
             Assert.AreEqual(4 * 65.25 + 45.9375, AsoRetry.PlanSeconds(60.0, 5.25), 1e-9);
             Assert.AreEqual(45.9375, AsoRetry.PlanSeconds(0.0, 0.0), 1e-9);
+        }
+
+        [Test]
+        public void LivePlanSeconds_CoversTheLongestLivePlan()
+        {
+            double total = 0.0;
+            for (int attempt = 1; attempt <= AsoRetry.LIVE_ATTEMPTS; attempt++)
+            {
+                total += AsoK.DEF_LOAD_TIMEOUT + AsoSchedCore.INTERVAL;
+                if (attempt < AsoRetry.LIVE_ATTEMPTS) total += AsoRetry.Delay(AsoRetry.Next(AsoK.FAIL_TIMEOUT, attempt, 0, 0, true, true, true), 1.0);
+            }
+            Assert.AreEqual(total, AsoRetry.LivePlanSeconds(AsoK.DEF_LOAD_TIMEOUT, AsoSchedCore.INTERVAL), 1e-9);
         }
 
         [Test]

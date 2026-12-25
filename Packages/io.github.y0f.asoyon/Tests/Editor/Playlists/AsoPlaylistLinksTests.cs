@@ -72,9 +72,18 @@ namespace Asoyon.Tests
 
         [TestCase("rtspt://example.com/live")]
         [TestCase("rtmp://example.com/live")]
+        [TestCase("https://www.twitch.tv/someone")]
+        [TestCase("https://stream.vrcdn.live/live/someone.live.ts")]
         public void AStreamAddressIsLive(string line)
         {
             Assert.IsTrue(One(line).live);
+        }
+
+        [TestCase("https://www.twitch.tv/videos/123")]
+        [TestCase("https://clips.twitch.tv/Name")]
+        public void ARecordingIsNotLive(string line)
+        {
+            Assert.IsFalse(One(line).live);
         }
 
         [Test]

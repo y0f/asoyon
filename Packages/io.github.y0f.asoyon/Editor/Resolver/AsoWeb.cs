@@ -11,14 +11,14 @@ using System.Threading.Tasks;
 
 namespace Asoyon.Editor
 {
-    // The web requests of the playlist tools. They run beside the editor and never on their own: a creator starts them.
-    // HttpClient and not UnityWebRequest, because a project may forbid plain http there and links may still use it.
+    // Web requests of the playlist tools, made only when the creator starts them.
+    // HttpClient instead of UnityWebRequest, because a project can forbid plain http there and links may use it.
     public static class AsoWeb
     {
         public const int PAGE_BYTES = 4 * 1024 * 1024;
 
         private const double TIMEOUT = 30.0;
-        // Without a word about it the runtime opens two connections to a host and lets the others wait.
+        // The runtime default is two connections per host.
         private const int CONNECTIONS = 8;
 
         private static readonly Regex Charset = new Regex("charset\\s*=\\s*[\"']?([A-Za-z0-9_-]+)", RegexOptions.IgnoreCase);
@@ -43,11 +43,11 @@ namespace Asoyon.Editor
             return Uri.TryCreate(url, UriKind.Absolute, out Uri address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps) && address.Host.Length > 0;
         }
 
-        // At most maxBytes of text. Of anything that is not text, such as a video, only the head is read.
+        // Reads at most maxBytes of text. For other content, such as video, only the headers are read.
         public static Task<AsoWebAnswer> Get(string url, int maxBytes, CancellationToken token)
         {
             HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
-            // Without it YouTube answers some countries with a page that asks for consent to cookies.
+            // Without this cookie YouTube shows a consent page in some countries.
             if (request.RequestUri.Host.EndsWith("youtube.com", StringComparison.Ordinal)) request.Headers.TryAddWithoutValidation("Cookie", "SOCS=CAI");
             return Send(request, maxBytes, token);
         }
@@ -57,7 +57,7 @@ namespace Asoyon.Editor
             return Send(new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(json, Encoding.UTF8, "application/json") }, maxBytes, token);
         }
 
-        // Whether the address answers, without downloading the file behind it.
+        // Tests the address without downloading the file.
         public static async Task<AsoWebAnswer> Probe(string url, CancellationToken token)
         {
             AsoWebAnswer answer = await Send(new HttpRequestMessage(HttpMethod.Head, url), 0, token).ConfigureAwait(false);
@@ -68,7 +68,7 @@ namespace Asoyon.Editor
 
         private static async Task<AsoWebAnswer> Send(HttpRequestMessage request, int maxBytes, CancellationToken token)
         {
-            // Unity's HttpClientHandler has no limit of its own.
+            // Set here because Unity's HttpClientHandler has no connection limit of its own.
             ServicePointManager.FindServicePoint(request.RequestUri).ConnectionLimit = CONNECTIONS;
             using (request)
             using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -80,7 +80,7 @@ namespace Asoyon.Editor
                     {
                         AsoWebAnswer answer = new AsoWebAnswer { Status = (int)response.StatusCode };
                         IEnumerable<string> types;
-                        // Read as text: servers send types that do not parse.
+                        // Read as a raw string, because some servers send types that do not parse.
                         if (response.Content != null && response.Content.Headers.TryGetValues("Content-Type", out types)) answer.ContentType = string.Join(";", types).ToLowerInvariant();
                         if (maxBytes > 0 && response.Content != null && IsText(answer.ContentType))
                         {

@@ -1,14 +1,15 @@
 // asoyon by y0f (jonathan)
-// Subtitle text over a video. The outline is a pass of its own, under every letter: in one pass the outline of a letter
-// covers the edge of the letter before it. The property names are the ones TextMeshPro reads and copies to fallback fonts.
+// The outline has its own pass: in a single pass the outline of a letter covers the edge of the letter before it.
+// TextMeshPro reads these property names and copies them to fallback fonts.
 Shader "asoyon/Subtitle"
 {
     Properties
     {
         _MainTex ("Font Atlas", 2D) = "white" {}
         _OutlineColor ("Outline Color", Color) = (0.0706, 0.0431, 0.0902, 1)
-        // 1 is the whole distance field. The outline lies outside the letter.
+        // 1 is the whole distance field, outside the letter.
         _OutlineWidth ("Outline Thickness", Range(0, 0.9)) = 0.64
+        [ToggleUI] _AsoMirrorFlip ("Readable In Mirrors", Float) = 1
 
         [HideInInspector] _FaceDilate ("Face Dilate", Float) = 0
         [HideInInspector] _OutlineSoftness ("Outline Softness", Float) = 0
@@ -63,6 +64,8 @@ Shader "asoyon/Subtitle"
         half _WeightNormal;
         half _WeightBold;
         fixed4 _OutlineColor;
+        float _AsoMirrorFlip;
+        float _VRChatMirrorMode;
 
         struct Vertex
         {
@@ -87,6 +90,9 @@ Shader "asoyon/Subtitle"
             UNITY_SETUP_INSTANCE_ID(v);
             UNITY_INITIALIZE_OUTPUT(Varyings, o);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+            // Around the middle of the canvas, like the picture. A mirror behind the text already shows it the right way round.
+            bool front = ObjSpaceViewDir(v.position).z < 0;
+            if (_AsoMirrorFlip > 0.5 && _VRChatMirrorMode > 0.5 && front) v.position.x = -v.position.x;
             o.position = UnityObjectToClipPos(v.position);
             o.color = v.color;
             // TextMeshPro marks bold text with a negative scale in the second channel.

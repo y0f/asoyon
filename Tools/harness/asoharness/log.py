@@ -18,7 +18,7 @@ _HALF = 1 << 31
 
 
 class Malformed(ValueError):
-    """A line that carries the asoyon prefix but not the format of 14.1."""
+    """A line that carries the asoyon prefix but not the log format."""
 
 
 @dataclass
@@ -98,7 +98,7 @@ class Timeline:
             self._origin = event.t
         self._seq[client] += 1
         event.client, event.seq, event.line = client, self._seq[client], lineno
-        # The server clock is resynchronised and can step back; file order is the truth within one client.
+        # The server clock can step back when it is resynchronised; within one client the file order counts.
         event.rel = self._last[client] = max(delta_ms(event.t, self._origin), self._last.get(client, -_HALF))
         self.events.append(event)
         return event

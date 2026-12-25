@@ -9,12 +9,11 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // A playing world resizes the render textures and fills their materials. Both are assets, so what play mode wrote would
-    // stay in the project after every test of a world.
+    // Play mode resizes the render textures and fills their materials. Both are assets, so the changes would persist without this.
     [InitializeOnLoad]
     public static class AsoPlayModeAssets
     {
-        // Entering play mode reloads the domain, and only the session outlives that.
+        // SessionState survives the domain reload on entering play mode; static fields do not.
         private const string Key = "Asoyon.AsoPlayModeAssets";
 
         [Serializable]

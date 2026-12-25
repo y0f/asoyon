@@ -33,7 +33,19 @@ namespace Asoyon.Core
             return IsLive(Scheme(text));
         }
 
-        // The path is what lies between the authority and the first '?' or '#'; the comparison ignores case.
+        // A Twitch channel or a VRCDN stream. Recordings and clips on Twitch have a longer path than a channel.
+        public static bool IsKnownLive(string text)
+        {
+            string host = AsoHost.Host(text);
+            if (host == "stream.vrcdn.live") return true;
+            if (host != "twitch.tv" && host != "www.twitch.tv" && host != "m.twitch.tv") return false;
+            string path = Path(text);
+            if (path.Length < 2) return false;
+            int slash = path.IndexOf('/', 1);
+            return slash < 0 || slash == path.Length - 1;
+        }
+
+        // Ignores case, query and fragment.
         public static bool PathEndsWith(string text, string extension)
         {
             return extension != null && extension.Length > 0 && EndsWith(Path(text), extension.ToLowerInvariant());
@@ -51,14 +63,14 @@ namespace Asoyon.Core
             return ms < 0 ? -1.0 : ms / 1000.0;
         }
 
-        public static int PickBackend(string text, int entryFlags, int syncedHint, int viewerOverride, int platform, int defaultBackend, bool preferUnityForFiles, bool inEditor)
+        public static int PickBackend(string text, int entryFlags, int syncedHint, int viewerOverride, int defaultBackend, bool preferUnityForFiles, bool inEditor)
         {
             if (inEditor) return AsoK.BACKEND_UNITY;
             string scheme = Scheme(text);
             if (IsLive(scheme)) return AsoK.BACKEND_AVPRO;
             string path = Path(text);
             if ((entryFlags & AsoK.EF_LIVE) != 0 || EndsWith(path, ".m3u8") || EndsWith(path, ".mpd")) return AsoK.BACKEND_AVPRO;
-            // The schemes only AVPro plays were decided above; both backends play the web schemes.
+            // Both backends play the web schemes; the override must not apply to any other scheme.
             if (IsBackend(viewerOverride) && (scheme == "http" || scheme == "https")) return viewerOverride;
             int entryHint = (entryFlags & AsoK.EF_BACKEND_MASK) >> AsoK.EF_BACKEND_SHIFT;
             if (IsBackend(entryHint)) return entryHint;
@@ -82,7 +94,7 @@ namespace Asoyon.Core
             return AsoNum.Fnv1a(chars, chars.Length);
         }
 
-        static bool IsLive(string scheme)
+        public static bool IsLive(string scheme)
         {
             return scheme == "rtsp" || scheme == "rtmp" || scheme == "rtspt" || scheme == "rtspu" || scheme == "rtmps" || scheme == "rtsps";
         }

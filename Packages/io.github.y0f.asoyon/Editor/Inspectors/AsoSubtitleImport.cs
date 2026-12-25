@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Turns a subtitle file in any of the listed encodings into the UTF-8 text the player reads.
+    // Converts a subtitle file to the UTF-8 text the player reads.
     public static class AsoSubtitleImport
     {
         public const string Folder = AsoPlayerTextures.DataFolder + "/Subtitles";
@@ -21,7 +21,7 @@ namespace Asoyon.Editor
             return extension == ".srt" || extension == ".vtt";
         }
 
-        // Auto means a byte-order mark, then valid UTF-8. The legacy code pages cannot be told apart from their bytes, so the creator picks one.
+        // Tries the byte-order mark, then valid UTF-8. Legacy code pages cannot be detected, so the creator picks one.
         public static bool TryDetect(byte[] bytes, out Encoding encoding)
         {
             encoding = Mark(bytes);
@@ -73,7 +73,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // "movie.ja.srt" is Japanese.
+        // For example "ja" for "movie.ja.srt".
         public static string LanguageOf(string path)
         {
             Match match = LanguageSuffix.Match(Path.GetFileNameWithoutExtension(path));
@@ -85,7 +85,7 @@ namespace Asoyon.Editor
             return "";
         }
 
-        // The spoken lines, without numbers and times, for the preview.
+        // Subtitle text without numbers and times.
         public static string Preview(string text, int lines)
         {
             StringBuilder preview = new StringBuilder();
@@ -100,13 +100,13 @@ namespace Asoyon.Editor
             return preview.ToString();
         }
 
-        // Adds a dropped file to a track. A file from outside the project is copied in, so its encoding can be changed later.
+        // A file from outside the project is copied in, so its encoding can be changed later.
         public static void Import(AsoPlaylistSubtitle track, string path)
         {
             string asset = path.Replace('\\', '/');
             if (!asset.StartsWith("Assets/", StringComparison.Ordinal) && !asset.StartsWith("Packages/", StringComparison.Ordinal))
             {
-                EnsureFolder();
+                AsoPlayerTextures.EnsureFolder("Subtitles");
                 string copy = AssetDatabase.GenerateUniqueAssetPath(Folder + "/" + Path.GetFileName(asset));
                 File.Copy(path, copy);
                 AssetDatabase.ImportAsset(copy);
@@ -125,7 +125,7 @@ namespace Asoyon.Editor
             string output = track.file != null ? AssetDatabase.GetAssetPath(track.file) : "";
             if (!output.StartsWith(Folder + "/", StringComparison.Ordinal))
             {
-                EnsureFolder();
+                AsoPlayerTextures.EnsureFolder("Subtitles");
                 output = AssetDatabase.GenerateUniqueAssetPath(Folder + "/" + Path.GetFileNameWithoutExtension(source) + ".txt");
             }
             File.WriteAllText(output, text, new UTF8Encoding(false));
@@ -139,12 +139,6 @@ namespace Asoyon.Editor
             if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return Encoding.Unicode;
             if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return Encoding.BigEndianUnicode;
             return null;
-        }
-
-        private static void EnsureFolder()
-        {
-            if (!AssetDatabase.IsValidFolder(AsoPlayerTextures.DataFolder)) AssetDatabase.CreateFolder("Assets", "AsoyonData");
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder(AsoPlayerTextures.DataFolder, "Subtitles");
         }
     }
 }

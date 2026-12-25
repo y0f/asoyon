@@ -10,9 +10,8 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // Runs the compiled Udon programs in play mode: only there does a delayed event fire, so only here is the
-    // pump timer of AsoLoadScheduler under test. No test calls _T_Pump unless it says so.
-    // Entering play mode reloads the domain; a test keeps nothing from before it and finds its objects by name.
+    // Delayed events only fire in play mode, so the pump timer of AsoLoadScheduler is tested here.
+    // Entering play mode reloads the domain: a test keeps no locals from before it and finds its objects by name.
     public class AsoLoadSchedulerPlayTests
     {
         private const string PKG = "Packages/io.github.y0f.asoyon/";
@@ -116,9 +115,8 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, Grants(b));
         }
 
-        // The delay of an Udon event counts from the start of the frame (UdonManager.Update adds Time.deltaTime
-        // once per frame), the scheduler computes it at the moment of the call. After a hitch inside the frame
-        // the event fires that much before its time on the realtime clock.
+        // The delay of an Udon event counts from the start of the frame (UdonManager.Update adds Time.deltaTime once per frame),
+        // but the scheduler computes it at the moment of the call. After a hitch in the frame the event fires that much too early.
         [UnityTest]
         public IEnumerator AnEventThatFiresEarlyAfterAHitchDoesNotStopTheTimer()
         {
@@ -175,7 +173,7 @@ namespace Asoyon.Tests
             UdonBehaviour a = Client("A", AsoK.PRIO_ACTIVE);
             UdonBehaviour b = Client("B");
 
-            // A arms the timer at the end of its debounce; B is due at once and arms an earlier one.
+            // A arms the timer for the end of its debounce; B is due at once and arms an earlier one.
             a.SendCustomEvent("_Ask");
             b.SendCustomEvent("_Ask");
             double until = Now() + INTERVAL + 2.0;
@@ -206,7 +204,7 @@ namespace Asoyon.Tests
             while (Grants(a) == 0 && Now() < until) yield return null;
             Assert.AreEqual(1, Grants(a));
 
-            // Off across the time B is due.
+            // Disabled until after B is due.
             scheduler.SetActive(false);
             until = Now() + INTERVAL + 0.5;
             while (Now() < until) yield return null;

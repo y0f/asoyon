@@ -50,7 +50,7 @@ namespace Asoyon.Tests
             AsoSchedCore.Request(sched, now, client, AVPRO, prio, 0.0, client, false, 0.0, false);
         }
 
-        // Runs the pump the way the shell does: at the time the state names, until nothing is waiting.
+        // Pumps at the time the state names, as the shell does, until nothing is waiting.
         private static int[] Drain(object[] sched, double from, double[] times)
         {
             int[] order = new int[AsoSchedCore.TABLE];
@@ -406,7 +406,7 @@ namespace Asoyon.Tests
             Ask(sched, 1.0, 3, USER);
             Assert.AreEqual(2, Client(sched, AsoSchedCore.Pump(sched, I)));
 
-            // Client 1 was still resolving; its result and the decline of client 2 arrive in one frame.
+            // The result of client 1 and the decline of client 2 arrive in one frame.
             if (earlierResultFirst) AsoSchedCore.ReportResult(sched, I, 1, AVPRO, AsoK.SLOT_READY);
             AsoSchedCore.ReportResult(sched, I, 2, AVPRO, AsoK.SLOT_DECLINED);
             if (!earlierResultFirst) AsoSchedCore.ReportResult(sched, I, 1, AVPRO, AsoK.SLOT_READY);

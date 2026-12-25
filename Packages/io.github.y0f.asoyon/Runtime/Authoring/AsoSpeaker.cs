@@ -14,7 +14,7 @@ namespace Asoyon
         Both = Unity | AVPro,
     }
 
-    // The numbers of VRCAVProVideoSpeaker.ChannelMode.
+    // The values match VRCAVProVideoSpeaker.ChannelMode.
     public enum AsoSpeakerChannel
     {
         StereoMix,
@@ -38,10 +38,12 @@ namespace Asoyon
 
     public class AsoSpeaker : MonoBehaviour, IEditorOnly
     {
-        // Empty: the player this object lies under.
+        // Empty means the player above this object.
         public AsoConfig config;
         public AsoSpeakerBackends backends = AsoSpeakerBackends.Both;
         public AsoSpeakerChannel channel = AsoSpeakerChannel.StereoMix;
         public AsoAudioLinkRole audioLinkRole = AsoAudioLinkRole.None;
+        // Multiplies the volume of the viewer, which replaces the volume of the Audio Source.
+        [Range(0f, 1f)] public float level = 1f;
     }
 }

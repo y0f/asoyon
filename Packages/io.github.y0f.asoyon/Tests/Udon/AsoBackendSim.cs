@@ -17,17 +17,17 @@ namespace Asoyon.Tests
         // One entry per load, in order: OUTCOME_READY, OUTCOME_SILENT (no callback at all) or a VideoError 0..4.
         // Loads past the end become ready.
         public int[] outcomes;
-        // May be infinite, NaN or 0, as a component reports for a stream.
+        // May be infinite, NaN or 0, as the video components report for a stream.
         public float duration = 60f;
         // Seconds after ready during which the duration still reads 0.
         public float durationDelay;
-        // Seconds of duration gained per second of playback: a DVR window.
+        // Seconds of duration gained per second of playback, as in a live stream with a DVR window.
         public float durationGrowth;
         public float readyPosition;
         public float seekError;
         // Media position at which the position stops advancing, or negative for none.
         public float stallAt = -1f;
-        // 0 lasts until the next seek or load.
+        // 0 stalls until the next seek or load.
         public float stallSeconds;
         public bool audioOnly;
         public Texture texture;
@@ -35,9 +35,9 @@ namespace Asoyon.Tests
         public float textureDelay;
         public int width = 1920;
         public int height = 1080;
-        // The AVPro kind: the speed set before the load stays until the next load.
+        // As AVPro: the speed set before a load applies until the next load.
         public bool speedNeedsReload;
-        // Off: the loop flag is ignored and every pass ends.
+        // When false, the loop flag is ignored and every pass ends.
         public bool nativeLoop = true;
 
         public int loadCount;
@@ -147,7 +147,7 @@ namespace Asoyon.Tests
             SendCustomEventDelayedSeconds(nameof(_SimTick), TICK_SECONDS);
         }
 
-        // The clock of the simulated component. A test without delayed events calls it directly.
+        // Advances the simulated clock. A test without delayed events calls it directly.
         public void _Advance(float seconds)
         {
             if (serial == 0 || seconds <= 0f) return;

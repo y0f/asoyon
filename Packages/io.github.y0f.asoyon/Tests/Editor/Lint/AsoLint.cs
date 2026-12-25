@@ -41,7 +41,7 @@ namespace Asoyon.Tests
                 .ToList();
         }
 
-        // Errors of the two passes that use the project's own symbols. A rule that asks for a type is only as good as the binding.
+        // Compile errors under the project's own symbols. The rules that ask for a type need a source that binds.
         public static List<string> BindErrors(AsoLintInput input)
         {
             List<string> errors = new List<string>();
@@ -56,11 +56,11 @@ namespace Asoyon.Tests
             return errors;
         }
 
-        // More symbols than this and the power set is replaced by one symbol set per branch.
+        // Above this number of symbols, one symbol set per branch replaces all combinations.
         public const int PowerSetLimit = 6;
 
-        // A rule must hold in every branch of an #if. While the directives name few symbols every combination is run, so
-        // "A && !B" and an #if nested in another are reached. Symbols no directive names keep the project's value.
+        // A rule must hold in every branch of an #if. With few symbols every combination is run, which also reaches "A && !B" and
+        // nested #ifs. Symbols that no directive names keep the project's value.
         public static List<string[]> SymbolSets(AsoLintInput input)
         {
             List<SyntaxTree> trees = input.Sources.Values.Select(text => CSharpSyntaxTree.ParseText(text)).ToList();
@@ -108,7 +108,7 @@ namespace Asoyon.Tests
             return condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Select(n => n.Identifier.ValueText);
         }
 
-        // The base set with the symbols whose bit is set in the mask switched to the other value.
+        // Switches each symbol whose bit is set in the mask.
         private static HashSet<string> Flip(HashSet<string> basis, string[] symbols, int mask)
         {
             HashSet<string> set = new HashSet<string>(basis);
@@ -119,7 +119,7 @@ namespace Asoyon.Tests
             return set;
         }
 
-        // For every #if, #elif and #else branch of a file the symbol set nearest to the project's that compiles it:
+        // For every #if, #elif and #else branch, the symbol set nearest to the project's that compiles it:
         // its own condition and the enclosing ones hold, the earlier branches of each group do not.
         private static IEnumerable<HashSet<string>> BranchSets(SyntaxTree tree, HashSet<string> project)
         {

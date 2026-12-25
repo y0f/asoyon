@@ -32,7 +32,7 @@ EXPECTED = ("Asoyon.Core", "Asoyon.Runtime", "Asoyon.Authoring", "Asoyon.Editor"
 REPORT = "aso-import-check.json"
 OPTIONAL = Path(__file__).resolve().parent / "optional-packages.json"
 
-# Runs inside the checked project, not in the package: it compiles UdonSharp and writes down what Unity ended up with.
+# Runs inside the checked project: compiles UdonSharp and reports the result.
 PROBE = r"""
 using System;
 using System.Collections.Generic;
@@ -124,8 +124,7 @@ def prepare(project, zip_path, sdk, extra, optional=()):
     (project / "Assets" / "Editor").mkdir(parents=True)
     for name in ("manifest.json", "vpm-manifest.json"):
         shutil.copy(REPO_ROOT / "Packages" / name, packages / name)
-    # The settings of this repository are those of a VRChat world project: the SDK's scripting defines are in them,
-    # and packages such as AudioLink compile against those.
+    # These settings hold the SDK's scripting defines, which packages such as AudioLink need to compile.
     shutil.copytree(REPO_ROOT / "ProjectSettings", project / "ProjectSettings")
     (project / "Assets" / "Editor" / "AsoImportCheck.cs").write_text(PROBE, encoding="utf-8")
 
@@ -168,8 +167,7 @@ def judge(project, exit_code, log):
         return problems + ["the project did not compile far enough to run the check"]
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    # One failing script stops UdonSharp before it compiles any program, so an error of a package that is installed
-    # next to asoyon, such as LTCGI without VRC Light Volumes, leaves the package unchecked.
+    # One failing script stops UdonSharp for all, so an error in another package, such as LTCGI without VRC Light Volumes, leaves asoyon unchecked.
     problems += [f"UdonSharp stopped outside the package, so the package was not compiled: {line}" for line in foreign[:20]]
     if report["udonSharpError"] and not own and not foreign:
         problems.append("UdonSharp reports a compile error")
@@ -202,8 +200,7 @@ def main(argv=None):
     project = Path(args.project).resolve()
     optional = json.loads(OPTIONAL.read_text(encoding="utf-8")) if args.optional else []
     prepare(project, Path(args.zip), args.sdk, args.extra, optional)
-    # The first start lets the SDK set the project up: it copies its own UdonSharp scripts into Assets, and they
-    # compile only on the next start. The second start is the check.
+    # On the first start the SDK copies its UdonSharp scripts into Assets. They compile only on the next start, which is the check.
     launch(args.unity, project, "setup.log")
     exit_code = launch(args.unity, project, "import.log", "-executeMethod", "AsoImportCheck.Run")
     log_path = project / "import.log"

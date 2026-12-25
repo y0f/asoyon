@@ -11,7 +11,7 @@ timeout_s = 60
 id = "grants"
 code = "LOAD.GRANT"
 min = 2
-# INTERVAL (5250) is kept on the local clock and `t` is server time: 50 ms for the difference, still above VRChat's 5 s.
+# The player waits 5250 ms (INTERVAL) on the local clock, but `t` is server time: 50 ms of tolerance, still above VRChat's 5 s.
 min_gap = 5200
 span = 30000
 note = "a client issued two loads less than 5.2 s apart"

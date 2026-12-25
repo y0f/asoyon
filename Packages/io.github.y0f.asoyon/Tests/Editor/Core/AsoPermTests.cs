@@ -96,25 +96,25 @@ namespace Asoyon.Tests
             }
         }
 
-        // The permissions at the defaults (lockTier Master, grantTier Master): the lowest tier that passes, unlocked and locked.
-        [TestCase(AsoK.ACT_PLAY_URL, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_PLAY_ENTRY, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_PLAY_TRACK, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_ENQUEUE, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
+        // With lockTier and grantTier at Master.
+        [TestCase(AsoK.ACT_PLAY_URL, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_PLAY_ENTRY, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_PLAY_TRACK, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_ENQUEUE, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
         [TestCase(AsoK.ACT_QUEUE_REMOVE_OWN, AsoK.TIER_EVERYONE, AsoK.TIER_EVERYONE)]
-        [TestCase(AsoK.ACT_QUEUE_REMOVE, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_QUEUE_MOVE, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_QUEUE_CLEAR, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_PAUSE, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_SEEK, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_SPEED, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_AB, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_ADVANCE, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_STOP, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_REPEAT, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_SHUFFLE, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_VIDEO_MODE, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
-        [TestCase(AsoK.ACT_BACKEND_HINT, AsoK.TIER_EVERYONE, AsoK.TIER_MASTER)]
+        [TestCase(AsoK.ACT_QUEUE_REMOVE, AsoK.TIER_GRANTED, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_QUEUE_MOVE, AsoK.TIER_GRANTED, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_QUEUE_CLEAR, AsoK.TIER_GRANTED, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_PAUSE, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_SEEK, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_SPEED, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_AB, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_ADVANCE, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_STOP, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_REPEAT, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_SHUFFLE, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_VIDEO_MODE, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.ACT_BACKEND_HINT, AsoK.TIER_EVERYONE, AsoK.TIER_GRANTED)]
         [TestCase(AsoK.ACT_SUBTITLE, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
         [TestCase(AsoK.ACT_TITLE, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
         [TestCase(AsoK.ACT_LOCK, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
@@ -123,7 +123,7 @@ namespace Asoyon.Tests
         [TestCase(AsoK.ACT_ROLL_CALL, AsoK.TIER_MASTER, AsoK.TIER_MASTER)]
         public void CheckFollowsTheActionTable(int action, int unlockedTier, int lockedTier)
         {
-            // Once with the baked tables and once with the defaults a player falls back to without them.
+            // Without baked tables a player falls back to the defaults.
             foreach (bool baked in new[] { true, false })
             {
                 object[] bag = C2Bag.New();
@@ -147,9 +147,32 @@ namespace Asoyon.Tests
             object[] bag = C2Bag.New();
             C2Bag.I(bag)[AsoK.I_FLAGS] = AsoK.F_LOCKED;
             Assert.AreEqual(AsoK.RES_LOCKED, AsoPerm.Check(bag, AsoK.ACT_SEEK, AsoK.TIER_EVERYONE, false));
-            Assert.AreEqual(AsoK.RES_LOCKED, AsoPerm.Check(bag, AsoK.ACT_SEEK, AsoK.TIER_GRANTED, false));
+            Assert.AreEqual(AsoK.RES_OK, AsoPerm.Check(bag, AsoK.ACT_SEEK, AsoK.TIER_GRANTED, false));
             Assert.AreEqual(AsoK.RES_PERMISSION, AsoPerm.Check(bag, AsoK.ACT_LOCK, AsoK.TIER_GRANTED, false));
             Assert.AreEqual(AsoK.RES_PERMISSION, AsoPerm.Check(bag, AsoK.ACT_GRANT, AsoK.TIER_GRANTED, false));
+        }
+
+        [TestCase(AsoK.TIER_EVERYONE, AsoK.TIER_MASTER, AsoK.TIER_EVERYONE)]
+        [TestCase(AsoK.TIER_GRANTED, AsoK.TIER_GRANTED, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.TIER_MASTER, AsoK.TIER_GRANTED, AsoK.TIER_MASTER)]
+        [TestCase(AsoK.TIER_MASTER, AsoK.TIER_INSTANCE_OWNER, AsoK.TIER_GRANTED)]
+        [TestCase(AsoK.TIER_INSTANCE_OWNER, AsoK.TIER_MASTER, AsoK.TIER_INSTANCE_OWNER)]
+        [TestCase(AsoK.TIER_ALLOWLIST, AsoK.TIER_INSTANCE_OWNER, AsoK.TIER_ALLOWLIST)]
+        [TestCase(AsoK.TIER_ALLOWLIST, AsoK.TIER_ALLOWLIST, AsoK.TIER_GRANTED)]
+        public void AGrantDoesNotPassALockThatIsStricterThanTheGranter(int lockTier, int grantTier, int lowest)
+        {
+            object[] bag = C2Bag.New();
+            bag[AsoK.BAG_CFG_TIERS] = null;
+            C2Bag.Cfg(bag)[AsoK.CI_LOCK_TIER] = lockTier;
+            C2Bag.Cfg(bag)[AsoK.CI_GRANT_TIER] = grantTier;
+            C2Bag.I(bag)[AsoK.I_FLAGS] = AsoK.F_LOCKED;
+            foreach (int action in new[] { AsoK.ACT_SEEK, AsoK.ACT_ENQUEUE, AsoK.ACT_QUEUE_CLEAR })
+            {
+                for (int tier = AsoK.TIER_EVERYONE; tier <= AsoK.TIER_ALLOWLIST; tier++)
+                {
+                    Assert.AreEqual(tier >= lowest, AsoPerm.Check(bag, action, tier, false) == AsoK.RES_OK, "action " + action + ", tier " + tier);
+                }
+            }
         }
 
         [TestCase(AsoK.ACT_SUBTITLE, true)]

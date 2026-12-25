@@ -54,7 +54,7 @@ namespace Asoyon.Tests
             return "{\"continuationItemViewModel\":{\"continuationCommand\":{\"innertubeCommand\":{\"continuationCommand\":{\"token\":\"" + token + "\"}}}}}";
         }
 
-        // As YouTube writes it: the playlist, then a list of suggestions with a token of its own.
+        // A YouTube page has the playlist, then a list of suggestions with its own continuation token.
         private static string Page(params string[] items)
         {
             return "<html><script>if (window['ytInitialData']) {}</script><script>ytcfg.set({\"INNERTUBE_CONTEXT_CLIENT_VERSION\":\"2.1.2\"});</script><script>var ytInitialData = "
@@ -102,6 +102,21 @@ namespace Asoyon.Tests
             CollectionAssert.AreEqual(new[] { "GET /playlist?list=" + Id + "&hl=en", "POST /youtubei/v1/browse?prettyPrint=false" }, server.Asked);
             StringAssert.Contains("\"clientVersion\":\"2.1.2\"", server.Bodies[1]);
             StringAssert.Contains("\"continuation\":\"NEXT\"", server.Bodies[1]);
+        }
+
+        [UnityTest]
+        public IEnumerator ItemsOfAnotherKindAreCountedOnceForTheWholeList()
+        {
+            const string Short = "{\"shortsLockupViewModel\":{}}";
+            server.Add("/playlist", Page(Tile("aaaaaaaaaaa", "One"), Short));
+            yield return Wait(Read(Link));
+            StringAssert.StartsWith("1 item is of a kind", result.Playlists[0].Notes.Single());
+
+            server.Add("/playlist", Page(Tile("aaaaaaaaaaa", "One"), Short, More("NEXT")));
+            server.Add("/youtubei/v1/browse", "{\"continuationItems\":[" + Tile("ccccccccccc", "Three") + "," + Short + "," + Short + "]}", 200, "application/json");
+            yield return Wait(Read(Link));
+            Assert.AreEqual(2, Videos().Length);
+            StringAssert.StartsWith("3 items are of a kind", result.Playlists[0].Notes.Single());
         }
 
         [UnityTest]

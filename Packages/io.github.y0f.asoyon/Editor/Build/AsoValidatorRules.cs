@@ -16,15 +16,14 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // The rules of the scene check. The window, the inspector and the build run the same ones.
-    // This file holds the player and its objects; the others are sorted by the tab they belong to.
+    // The rules of the scene check, shared by the window, the inspector and the build.
     public static partial class AsoValidatorRules
     {
         private static readonly Action<AsoValidatorScene>[] All =
         {
             Parts, SyncModes, VideoComponents, SpeakersOfBackends, Schedulers, SyncObject, SwitchedOff, Strays, EmptyLines, TestScripts,
             SharedTextures, Globals, BrokenTextures, DirectMaterials,
-            Links, TrackCount, SubtitleFiles,
+            Links, TrackCount, SubtitleFiles, SubtitleOverlays,
             Names, Locks, Limits, Sites,
             AudioLink, Ltcgi, LightVolumes, Vrsl, TextureShape, OtherPlayers,
             UnknownTexts, LanguageLetters, SubtitleLetters, Colours, TextMaterials,
@@ -54,7 +53,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Unity's own Revert of a removed script can leave it without the UdonBehaviour that runs it.
+        // Unity's own Revert of a removed script can restore it without its UdonBehaviour.
         private static UdonSharpBehaviour[] Dead(AsoPlayerParts parts)
         {
             return parts.Own.Where(script => script != null && UdonSharpEditorUtility.GetBackingUdonBehaviour(script) == null).ToArray();
@@ -189,20 +188,25 @@ namespace Asoyon.Editor
         {
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
             {
-                string[] lists = new[] { Holes(config.listeners, "Listeners"), Holes(config.hooks, "Hooks"), Holes(config.urlFilters, "Link filters") }.Where(name => name != null).ToArray();
-                if (lists.Length == 0) continue;
-                scene.Error("ASO0011", AsoConfigTab.Integrations, config, config, "Empty lines in: " + string.Join(", ", lists) + ". A script that was there may be deleted.", "Remove empty lines", () => AsoValidatorFixes.Change(config, () =>
+                Action clean = () => AsoValidatorFixes.Change(config, () =>
                 {
                     config.listeners = AsoBakePlayer.Present(config.listeners);
                     config.hooks = AsoBakePlayer.Present(config.hooks);
                     config.urlFilters = AsoBakePlayer.Present(config.urlFilters);
-                }));
+                });
+                string lost = ListsWith(config, line => line.objectReferenceInstanceIDValue != 0), empty = ListsWith(config, line => true);
+                if (lost.Length > 0) scene.Error("ASO0011", AsoConfigTab.Integrations, config, config, "A script is missing in: " + lost + ". It may be deleted, and the player would run without it.", "Remove empty lines", clean);
+                else if (empty.Length > 0) scene.Warn("ASO0011", AsoConfigTab.Integrations, config, config, "Empty lines in: " + empty + ". The build leaves them out.", "Remove empty lines", clean);
             }
         }
 
-        private static string Holes(Object[] items, string name)
+        // The names of the lists that have an empty line of this kind.
+        private static string ListsWith(AsoConfig config, Func<SerializedProperty, bool> kind)
         {
-            return items != null && items.Any(item => item == null) ? name : null;
+            SerializedObject data = new SerializedObject(config);
+            return string.Join(", ", new[] { "listeners", "hooks", "urlFilters" }.Select(data.FindProperty)
+                .Where(list => Enumerable.Range(0, list.arraySize).Select(list.GetArrayElementAtIndex).Any(line => line.objectReferenceValue == null && kind(line)))
+                .Select(list => list.name == "urlFilters" ? "Link filters" : list.displayName));
         }
 
         private static void TestScripts(AsoValidatorScene scene)

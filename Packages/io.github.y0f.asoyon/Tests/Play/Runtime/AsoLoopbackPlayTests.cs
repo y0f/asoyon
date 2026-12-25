@@ -10,7 +10,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Two compiled players that talk to each other only through typed events and synced variables.
+    // Two compiled players that communicate only through typed events and synced variables.
     public class AsoLoopbackPlayTests
     {
         private const string OTHER = "https://example.com/other.mp4";
@@ -19,7 +19,7 @@ namespace Asoyon.Tests
         [UnityTearDown]
         public IEnumerator Leave()
         {
-            // A failed assertion does not run the end of a using block that lies in an iterator.
+            // A failed assertion does not run the end of a using block inside an iterator.
             if (AsoLoopback.Open != null) AsoLoopback.Open.Dispose();
             if (EditorApplication.isPlaying) yield return new ExitPlayMode();
             AsoShellRig.RestoreScene();
@@ -53,7 +53,7 @@ namespace Asoyon.Tests
             yield return AsoShellRig.Until(() => net.B.Local == AsoK.L_PLAYING, 20, "the late joiner plays");
         }
 
-        // What is shared is the same on both sides, stamps included, and nothing waits to be sent.
+        // The shared state is equal on both sides, stamps included, and nothing waits to be sent.
         private static IEnumerator Same(AsoLoopback net, string what)
         {
             yield return AsoShellRig.Until(() => net.A.Shared() == net.B.Shared()
@@ -61,7 +61,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(State(net.A), State(net.B), "what the viewer made of it after " + what);
         }
 
-        // The shared part of the state itself, so that a variable that lands in the wrong place or nowhere shows.
+        // Read from the bag, so that a synced variable that is applied to the wrong slot or not at all is found.
         private static string State(AsoShellRig rig)
         {
             int[] numbers =
@@ -127,7 +127,7 @@ namespace Asoyon.Tests
                 yield return Same(net, "a grant");
                 Assert.AreEqual(AsoK.TIER_GRANTED, b.Call("get_LocalTier"));
 
-                // Every request once, in an order in which each has something to act on.
+                // Every request once, in an order in which each one has an effect.
                 yield return Asked(net, "SetPaused", true);
                 Assert.IsFalse(a.BackendPlays);
                 yield return AsoShellRig.Until(() => !b.BackendPlays, 3, "the asker pauses with the rest");
@@ -190,7 +190,7 @@ namespace Asoyon.Tests
 
         private static IEnumerator Asked(AsoLoopback net, string method, params object[] args)
         {
-            // Four a second is what one player may ask on average.
+            // Stays below the rate limit of ten requests per player in five seconds.
             yield return AsoShellRig.Wait(0.6);
             yield return net.B.Asks(AsoK.RES_OK, method, args);
             yield return Same(net, method);
@@ -289,14 +289,14 @@ namespace Asoyon.Tests
                 yield return net.A.Asks(AsoK.RES_OK, "Grant", net.PlayerB, true);
                 yield return Same(net, "a grant");
 
-                // The authority raises the seek while it handles the request of the viewer.
+                // The listener of the authority sends a request while the request of the viewer is handled.
                 net.A.Spy.SetProgramVariable("nestOn", "Seek ");
                 net.A.Spy.SetProgramVariable("nestLeft", 1);
                 yield return net.B.Asks(AsoK.RES_OK, "Seek", 20f);
                 yield return AsoShellRig.Until(() => net.B.Title == "nested 1", 5, "the title the authority's listener asked for");
                 Assert.AreEqual(0, net.A.Spy.GetProgramVariable("nestedRefused"));
 
-                // The viewer hears the result while it handles the answer of the authority.
+                // The listener of the viewer sends a request while the answer of the authority is handled.
                 net.B.Spy.SetProgramVariable("nestOn", "RequestResult ");
                 net.B.Spy.SetProgramVariable("nestLeft", 1);
                 yield return net.B.Asks(AsoK.RES_OK, "SetSpeed", 1.25f);

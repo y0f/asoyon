@@ -7,7 +7,7 @@ namespace Asoyon.Editor
         public int Status;
         public string Problem = "";
         public string ContentType = "";
-        // Cut at the limit of the request.
+        // Cut at the byte limit of the request.
         public string Text = "";
 
         public bool Ok

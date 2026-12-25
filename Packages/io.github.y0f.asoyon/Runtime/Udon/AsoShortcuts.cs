@@ -5,7 +5,7 @@ using VRC.SDKBase;
 
 namespace Asoyon
 {
-    // Keys of the desktop viewer. Update runs only near a screen or in fullscreen; a check once per second decides that.
+    // Desktop keys. Update runs only near a screen or in fullscreen; a check once per second decides that.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoShortcuts : UdonSharpBehaviour
     {
@@ -27,6 +27,7 @@ namespace Asoyon
 
         private void Start()
         {
+            if (Utilities.IsValid(player) && Utilities.IsValid(player.scheduler)) player.scheduler._JoinKeys(this);
             _Check();
         }
 
@@ -60,7 +61,7 @@ namespace Asoyon
             return Utilities.IsValid(shown) && shown.Fullscreen;
         }
 
-        // Every panel has an overlay of its own. The one that fills the view was perhaps opened on another panel.
+        // Every panel has its own overlay, and fullscreen may have been opened on another panel.
         private AsoOverlay _Overlay()
         {
             for (int i = 0; panels != null && i < panels.Length; i++)
@@ -82,16 +83,43 @@ namespace Asoyon
 
         public bool _Near(Vector3 position)
         {
+            return _Distance(position) <= radius;
+        }
+
+        private float _Distance(Vector3 position)
+        {
+            float least = float.MaxValue;
             for (int i = 0; screens != null && i < screens.Length; i++)
             {
-                if (Utilities.IsValid(screens[i]) && Vector3.Distance(position, screens[i].position) <= radius) return true;
+                if (Utilities.IsValid(screens[i])) least = Mathf.Min(least, Vector3.Distance(position, screens[i].position));
             }
-            return false;
+            return least;
+        }
+
+        // The player with the lowest rank answers a key. Fullscreen and typing come before any distance.
+        public float _Rank(Vector3 position)
+        {
+            if (!gameObject.activeInHierarchy) return float.MaxValue;
+            if (_InFullscreen() || _Typing()) return -1f;
+            return allowed && _HasKey() && _Near(position) ? _Distance(position) : float.MaxValue;
+        }
+
+        private bool _HasKey()
+        {
+            return fullscreenKey != KeyCode.None || resyncKey != KeyCode.None || subtitlesKey != KeyCode.None || volumeDownKey != KeyCode.None || volumeUpKey != KeyCode.None || muteKey != KeyCode.None;
+        }
+
+        // Another player may be nearer. A world without a load scheduler has nothing to compare with.
+        private bool _MayAnswer()
+        {
+            VRCPlayerApi local = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player.scheduler) || !Utilities.IsValid(local)) return true;
+            return player.scheduler._TakeKey(this, local.GetPosition());
         }
 
         private void Update()
         {
-            // Fullscreen covers the whole view, so there is always a key that leaves it, also when the shortcuts are off.
+            // Escape always leaves fullscreen, even when the shortcuts are off.
             if (Input.GetKeyDown(KeyCode.Escape) && _InFullscreen())
             {
                 _Overlay()._SetFullscreen(false);
@@ -112,7 +140,7 @@ namespace Asoyon
 
         public void _Press(KeyCode key)
         {
-            if (key == KeyCode.None || _Typing()) return;
+            if (key == KeyCode.None || _Typing() || !_MayAnswer()) return;
             if (key == fullscreenKey)
             {
                 AsoOverlay shown = _Overlay();
@@ -125,10 +153,10 @@ namespace Asoyon
             else if (key == subtitlesKey) _Subtitles();
             else if (key == volumeDownKey && Utilities.IsValid(audioOut)) _StepVolume(audioOut, -0.05f);
             else if (key == volumeUpKey && Utilities.IsValid(audioOut)) _StepVolume(audioOut, 0.05f);
-            else if (key == muteKey && Utilities.IsValid(audioOut)) audioOut._SetMuted(!audioOut.Muted);
+            else if (key == muteKey && Utilities.IsValid(audioOut)) audioOut._ToggleMute();
         }
 
-        // The same as the button on a panel, which offers the tracks when none is in the language of the viewer.
+        // Same as the panel button, which offers the tracks when none is in the viewer's language.
         private void _Subtitles()
         {
             AsoUI panel = _NearestPanel();

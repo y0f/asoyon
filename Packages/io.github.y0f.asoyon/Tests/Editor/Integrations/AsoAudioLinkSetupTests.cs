@@ -51,7 +51,7 @@ namespace Asoyon.Tests
         [Test]
         public void AudioLinkListensToThePlayer()
         {
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Assert.AreSame(link, Audio(config).audioLink);
             Assert.IsTrue(Audio(config).claimsAudioLink);
@@ -94,7 +94,7 @@ namespace Asoyon.Tests
             AsoForeign.Set(link, "audioSource", music);
             Setup.Setup(config);
             Assert.IsTrue(AsoForeign.Is(link, "audioSource", music), "the source of the creator");
-            Assert.IsEmpty(Setup.Open(config), "the button cannot help here");
+            Assert.IsEmpty(Setup.Missing(config), "the button cannot help here");
             Assert.IsNotEmpty(Setup.Notes(config));
         }
 
@@ -112,7 +112,7 @@ namespace Asoyon.Tests
         {
             AsoConfig second = scene.Players.Add();
             Setup.Setup(config);
-            StringAssert.Contains(config.name, Setup.Open(second).First());
+            StringAssert.Contains(config.name, Setup.Missing(second).First());
             Setup.Setup(second);
             Assert.IsTrue(Audio(second).claimsAudioLink);
             Assert.IsFalse(Audio(config).claimsAudioLink);
@@ -147,7 +147,7 @@ namespace Asoyon.Tests
         public void SpeakersOfTheCreatorGetTheirRole()
         {
             foreach (AsoSpeaker speaker in config.GetComponentsInChildren<AsoSpeaker>(true)) speaker.audioLinkRole = AsoAudioLinkRole.None;
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Assert.AreEqual(AsoAudioLinkRole.Main, Source(config, "Left").GetComponent<AsoSpeaker>().audioLinkRole);
             Assert.AreEqual(AsoAudioLinkRole.Right, Source(config, "Right").GetComponent<AsoSpeaker>().audioLinkRole);
@@ -171,7 +171,7 @@ namespace Asoyon.Tests
         public void ASceneWithoutAudioLinkGetsItsPrefab()
         {
             Object.DestroyImmediate(link.gameObject);
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             if (!real)
             {
                 StringAssert.Contains("'AudioLink' is missing", Assert.Throws<AsoForeign.Unsupported>(() => Setup.Setup(config)).Message, "there is no prefab of a stand-in");

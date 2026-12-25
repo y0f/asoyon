@@ -54,7 +54,7 @@ namespace Asoyon.Tests
 
         private void CheckPump(AsoLintPass pass, AsoLintFile file, InvocationExpressionSyntax call, string name)
         {
-            // Inside the pump _inPump is set and a nested entry point returns before it pumps.
+            // Inside the pump _inPump is set, so a nested entry point returns before it pumps.
             if (AsoLintSyntax.MemberName(call) == Pump) return;
             IMethodSymbol callee = AsoLintSyntax.Method(file.Model, call);
             if (name == "SendCustomEvent" && call.ArgumentList.Arguments.Count == 1 && !(call.Expression is MemberAccessExpressionSyntax access
@@ -77,7 +77,7 @@ namespace Asoyon.Tests
                 : name + "() runs the pump and must be the last statement of its method, or be followed only by a return of a local");
         }
 
-        // The methods of the synced classes that run the pump: _Pump and every method that calls one of them.
+        // _Pump and every method of the synced classes that calls it, directly or indirectly.
         private HashSet<ISymbol> Pumping(AsoLintPass pass)
         {
             if (_pass == pass) return _pumping;
@@ -111,7 +111,7 @@ namespace Asoyon.Tests
             return pumping;
         }
 
-        // Nothing may run after the pump except the return of a local: a nested call may have overwritten every field and parameter.
+        // Only the return of a local may follow the pump: a nested call may have overwritten every field and parameter.
         private static bool IsTail(SemanticModel model, InvocationExpressionSyntax call)
         {
             if (call.Parent is ArrowExpressionClauseSyntax || call.Parent is ReturnStatementSyntax) return true;
@@ -140,7 +140,7 @@ namespace Asoyon.Tests
             return AsoLintSyntax.Strip(last.Expression) is IdentifierNameSyntax local && model.GetSymbolInfo(local).Symbol is ILocalSymbol;
         }
 
-        // The name of a member UdonSharp exports: public methods, built-in events and the accessors of public properties.
+        // UdonSharp exports public methods, built-in events and the accessors of public properties.
         private static string Exported(AsoLintPass pass, SyntaxNode member)
         {
             if (member is MethodDeclarationSyntax method)
@@ -159,7 +159,7 @@ namespace Asoyon.Tests
             return null;
         }
 
-        // The first use of the bag in a member, directly or through a method or property of the same class, that no _EnsureInit() precedes.
+        // The first use of the bag, directly or through a member of the same class, without an _EnsureInit() before it.
         private static SyntaxNode FirstBareTouch(AsoLintPass pass, SyntaxNode member, Dictionary<ISymbol, SyntaxNode> memo)
         {
             SemanticModel model = pass.Model(member);
@@ -196,7 +196,7 @@ namespace Asoyon.Tests
             return touch;
         }
 
-        // A statement that comes earlier in a block around the node has run before it.
+        // An earlier statement in a block around the node has run before it.
         private static bool IsEnsured(SyntaxNode node, SyntaxNode member)
         {
             for (SyntaxNode n = node; n != null && n != member; n = n.Parent)

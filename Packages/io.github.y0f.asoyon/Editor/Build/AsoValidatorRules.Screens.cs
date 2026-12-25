@@ -49,7 +49,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // An empty field means the texture of the package, which is sound. A reference to a deleted asset is not empty.
+        // An empty field means the packaged texture, which is valid. A reference to a deleted asset is not empty.
         private static void BrokenTexture(AsoValidatorScene scene, AsoConfig config, SerializedProperty field, string name)
         {
             if (field.objectReferenceValue == null && field.objectReferenceInstanceIDValue == 0) return;
@@ -62,7 +62,7 @@ namespace Asoyon.Editor
             scene.Error("ASO0008", AsoConfigTab.Screens, config, config, "The render texture '" + name + "' " + problem + ", so it stays black.", "Use the default", () =>
             {
                 SerializedObject data = new SerializedObject(config);
-                // Unity keeps the reference to a deleted asset when null is written over it.
+                // Writing null does not clear a reference to a deleted asset.
                 data.FindProperty(path).objectReferenceInstanceIDValue = 0;
                 data.ApplyModifiedProperties();
             });

@@ -13,12 +13,12 @@ namespace Asoyon.Tests.Sim
         public int MediaId;
         public int DiscSeq;
         public bool OnTarget;
-        // Inside its whole tolerance when the step that sought began, by the decoder and the clock of the simulator.
+        // Within its full tolerance when the seeking step began, by the decoder and the clock of the simulator.
         public bool Within;
         public double Pass;
         public double SinceAwake;
         public long PassIndex;
-        // Seconds since the pass it belongs to began.
+        // Seconds since its pass began.
         public double Into;
 
         public bool Corrective { get { return Ev == AsoK.EV_TIMER && Arg == AsoK.T_TICK; } }
@@ -123,9 +123,9 @@ namespace Asoyon.Tests.Sim
         public int DroppedLocal;
         public int DroppedTicks;
         public double LastTick;
-        // The last tick lost more than LOCAL_GAP after one that ran: the client steps back as after a freeze, a fault like any other.
+        // When a lost tick last left more than LOCAL_GAP since the previous one: the client steps back as after a freeze.
         public double LastTickGap = double.NegativeInfinity;
-        // Tick events that were turned away as too early with no other tick event under way.
+        // Tick events rejected as too early while no other tick event was pending.
         public int TickChainEnds;
         public int DroppedAsleep;
         public int PostsRefused;

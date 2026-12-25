@@ -84,7 +84,7 @@ namespace Asoyon
 
         public void _PollTexture()
         {
-            // A second chain, left over from a restart, fires early against the due time of the first and ends here.
+            // A second chain, left from a restart, fires before the due time and ends here.
             if (Time.time < pollDue - POLL_SECONDS * 0.5f) return;
             pollQueued = false;
             if (!active || serial == 0) return;
@@ -92,7 +92,7 @@ namespace Asoyon
             CheckFrame();
         }
 
-        // A delayed event is lost while the object is disabled, and nothing but a new load would ask again.
+        // Udon drops delayed events while the object is disabled, so the poll restarts here.
         private void OnEnable()
         {
             ResumePoll();
@@ -106,7 +106,7 @@ namespace Asoyon
         private void QueuePoll()
         {
             float now = Time.time;
-            // A delayed event that never arrived must not block the chain for good.
+            // A dropped delayed event must not block polling.
             if (pollQueued && now < pollDue + POLL_LOST) return;
             pollQueued = true;
             pollDue = now + POLL_SECONDS;
@@ -173,10 +173,9 @@ namespace Asoyon
             Raise(AsoK.EV_BACKEND_ERROR, code);
         }
 
-        // The player may answer an event by calling back into this backend, and a component may fire a callback
-        // inside that call. Parameters and locals are fixed slots: nothing follows the call to the player
-        // here, and a method that raises reads only fields afterwards. _Load is the exception; the player calls
-        // it from its pump only, where an event is queued and not answered.
+        // The player may call back into this backend while it handles an event, and Udon does not keep locals across
+        // such a call. So nothing follows the call to the player here, and a method that raises reads only fields
+        // afterwards. _Load is the exception: the player calls it only from its pump, which queues events.
         protected virtual void Raise(int ev, int arg)
         {
             if (!Utilities.IsValid(player)) return;

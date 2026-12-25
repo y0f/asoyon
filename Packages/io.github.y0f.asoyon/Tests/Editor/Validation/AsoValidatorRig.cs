@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 
 namespace Asoyon.Tests
 {
-    // A scene with one sound player, in a project where nothing is wrong.
+    // A scene with one player, in a project without problems.
     public sealed class AsoValidatorRig : IDisposable
     {
         public readonly AsoPlayerScene Scene = new AsoPlayerScene();
@@ -41,13 +41,12 @@ namespace Asoyon.Tests
             return Check(Scene.Scene);
         }
 
-        // What a creator finds after closing and opening the scene.
         public List<AsoFinding> CheckSaved()
         {
             string path = Folder() + "/Saved.unity";
             EditorSceneManager.SaveScene(Scene.Scene, path);
             bool fail = LogAssert.ignoreFailingMessages;
-            // UdonSharp reports a script that a case left without its behaviour.
+            // UdonSharp logs an error for a script that a case left without its behaviour.
             LogAssert.ignoreFailingMessages = true;
             try
             {
@@ -100,7 +99,7 @@ namespace Asoyon.Tests
             return entry;
         }
 
-        // In the folder the scene cleans up.
+        // AsoPlayerScene deletes this folder at the end if the test made it.
         public static string Folder()
         {
             if (!AssetDatabase.IsValidFolder(AsoPlayerTextures.DataFolder)) AssetDatabase.CreateFolder("Assets", "AsoyonData");

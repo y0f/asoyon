@@ -4,7 +4,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests
 {
-    // Each rule against source that breaks it and source that must pass.
     public class AsoLintRuleTests
     {
         private static IEnumerable<AsoLintCase> Cases()

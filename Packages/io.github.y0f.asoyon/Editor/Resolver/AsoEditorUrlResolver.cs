@@ -50,7 +50,7 @@ namespace Asoyon.Editor
             get { return VRCUnityVideoPlayer.StartResolveURLCoroutine == Hook; }
         }
 
-        // True when another script holds the hook, so this resolver stays out.
+        // True when another script holds the hook. This resolver then stays inactive.
         public static bool Displaced
         {
             get { return VRCUnityVideoPlayer.StartResolveURLCoroutine != null && !Installed; }
@@ -85,7 +85,7 @@ namespace Asoyon.Editor
             if (change == PlayModeStateChange.ExitingPlayMode) Abort();
         }
 
-        // Drops every job without an answer: the players that asked are going away.
+        // Drops all jobs without an answer, because the players that asked are being destroyed.
         public static void Abort()
         {
             foreach (Job job in Jobs) Stop(job);
@@ -93,7 +93,7 @@ namespace Asoyon.Editor
             EditorApplication.update -= Poll;
         }
 
-        // The answer always comes on a later editor update, never inside the call: the caller is in the middle of LoadURL.
+        // Answers on a later editor update, never inside this call: the caller is still in LoadURL.
         public static void Resolve(VRCUrl url, int resolution, Object videoPlayer, Action<string> resolved, Action<VideoError> failed)
         {
             string text = url == null ? "" : url.Get() ?? "";
@@ -126,7 +126,7 @@ namespace Asoyon.Editor
                 job.error = VideoError.PlayerError;
             }
 
-            // Removed first: a load that replaced the only pending one finds the list empty while Poll is still subscribed.
+            // Removed first: Supersede can empty the list while Poll is still subscribed.
             EditorApplication.update -= Poll;
             EditorApplication.update += Poll;
             Jobs.Add(job);
@@ -173,7 +173,7 @@ namespace Asoyon.Editor
             if (Jobs.Count == 0) EditorApplication.update -= Poll;
             if (done == null) return;
 
-            // Answered last: an answer may start the next load, which changes the list.
+            // Answered after the loop, because an answer may start a load that changes the list.
             for (int i = done.Count - 1; i >= 0; i--) Answer(done[i]);
         }
 
@@ -182,7 +182,7 @@ namespace Asoyon.Editor
             if (job.run == null) return true;
             if (!job.run.Exited)
             {
-                // A stock yt-dlp walks a whole playlist; the first link is the answer.
+                // A full yt-dlp continues through a whole playlist, so the first link is taken.
                 job.link = AsoYtDlp.FirstUrl(job.run.Output);
                 if (job.link.Length > 0) return true;
                 if (now - job.startedAt < TIMEOUT) return false;

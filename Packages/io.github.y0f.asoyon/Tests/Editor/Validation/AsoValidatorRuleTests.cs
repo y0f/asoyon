@@ -28,7 +28,7 @@ namespace Asoyon.Tests
             public string Code;
             public string Name;
             public MessageType Severity = MessageType.Error;
-            // Puts the problem in the scene, and something close to it that is right.
+            // Wrong puts the problem in the scene; Right puts in something similar that is valid.
             public Action<AsoValidatorRig> Wrong;
             public Action<AsoValidatorRig> Right;
             public bool Fixed = true;
@@ -56,7 +56,7 @@ namespace Asoyon.Tests
             return test;
         }
 
-        // The rule gives no button that repairs the scene by itself.
+        // The rule has no button that repairs the scene by itself.
         private static Case ByHand(Case test)
         {
             test.Fixed = false;
@@ -76,7 +76,7 @@ namespace Asoyon.Tests
             yield return Error("ASO0001", "a renamed object with children", rig => rig.Config.transform.Find("Backends").name = "My backends");
             yield return Error("ASO0001", "a deleted script", rig => UdonSharpEditorUtility.DestroyImmediate(rig.Parts.Titles));
             Case unplugged = Error("ASO0001", "a script without its behaviour", Unplug);
-            // UdonSharp keeps a reference that an undo would empty again.
+            // UdonSharp keeps the repaired reference when an undo would empty it again.
             unplugged.Undone = false;
             yield return unplugged;
             yield return Error("ASO0001", "a script without its behaviour, unpacked", rig =>
@@ -128,7 +128,7 @@ namespace Asoyon.Tests
             yield return ByHand(Right(Error("ASO0010", "a graph bridge", rig => rig.Parts.Player.gameObject.AddUdonSharpComponent<AsoGraphBridge>().player = rig.Parts.Player),
                 rig => new GameObject("Bridge").AddUdonSharpComponent<AsoGraphBridge>().player = rig.Parts.Player));
             yield return ByHand(Error("ASO0010", "two configs", rig => rig.Config.gameObject.AddComponent<AsoConfig>()));
-            yield return Error("ASO0011", "a hole", rig => rig.Config.hooks = new AsoHook[1]);
+            yield return Warning("ASO0011", "a line that was never filled", rig => rig.Config.hooks = new AsoHook[1]);
             yield return Right(Warning("ASO0012", "a foreign material", rig => Direct(rig, new Material(Shader.Find("Unlit/Texture")))), rig => Direct(rig, AsoAssets.Load<Material>(AsoAssets.Screen)));
             yield return Warning("ASO0014", "off", rig => rig.Parts.Player.gameObject.SetActive(false));
             yield return ByHand(Warning("ASO0015", "no stub", rig => rig.Project = scene => scene.AVProStub = false));
@@ -161,9 +161,10 @@ namespace Asoyon.Tests
             yield return ByHand(Error("ASO0027", "no file", rig => rig.List(AsoValidatorRig.Subtitled(null))));
             yield return ByHand(Error("ASO0027", "too large", rig => Subtitle(rig, Cues + new string('a', AsoSubParse.MAX_CHARS))));
             yield return ByHand(Error("ASO0027", "another encoding", rig => rig.List(AsoValidatorRig.Subtitled(AsoValidatorRig.Import<TextAsset>("Latin.txt", Encoding.GetEncoding(1252).GetBytes(Cues + "Schön\n"))))));
+            yield return Right(Warning("ASO0028", "a screen without a text", rig => Captioned(rig, true)), rig => Captioned(rig, false));
 
-            yield return Right(Error("ASO0030", "an empty name", rig => rig.Config.allowlistNames = new[] { "Ann", "" }), rig => rig.Config.allowlistNames = new[] { "Ann", "Bob" });
-            yield return Error("ASO0030", "a double name", rig => rig.Config.allowlistNames = new[] { "Ann", "Ann" });
+            yield return Right(Warning("ASO0030", "an empty name", rig => rig.Config.allowlistNames = new[] { "Ann", "" }), rig => rig.Config.allowlistNames = new[] { "Ann", "Bob" });
+            yield return Warning("ASO0030", "a double name", rig => rig.Config.allowlistNames = new[] { "Ann", "Ann" });
             yield return ByHand(Right(Warning("ASO0031", "only the owner", rig => rig.Config.lockTier = AsoTier.InstanceOwner), rig =>
             {
                 rig.Config.lockTier = AsoTier.InstanceOwner;
@@ -230,7 +231,7 @@ namespace Asoyon.Tests
 
         private static void Unplug(AsoValidatorRig rig)
         {
-            // UdonSharp takes a reference that is emptied through a SerializedObject back.
+            // UdonSharp restores a reference that is cleared through a SerializedObject.
             typeof(UdonSharp.UdonSharpBehaviour).GetField("_udonSharpBackingUdonBehaviour", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig.Parts.Titles, null);
             EditorUtility.SetDirty(rig.Parts.Titles);
         }
@@ -264,6 +265,13 @@ namespace Asoyon.Tests
         private static void Subtitle(AsoValidatorRig rig, string text)
         {
             rig.List(AsoValidatorRig.Subtitled(AsoValidatorRig.Text("Subtitle.txt", text)));
+        }
+
+        private static void Captioned(AsoValidatorRig rig, bool shows)
+        {
+            Subtitle(rig, Cues + "Hello\n");
+            AsoScreen wall = GameObject.CreatePrimitive(PrimitiveType.Quad).AddComponent<AsoScreen>();
+            wall.showSubtitles = shows;
         }
 
         private static void Filter(AsoValidatorRig rig, string site)
@@ -372,7 +380,7 @@ namespace Asoyon.Tests
             if (test.Undone) Assert.AreEqual(wrong, Messages(found), "one undo takes the repair back");
 
             string[] others = all.Select(finding => finding.Code).Where(code => code != test.Code).ToArray();
-            // Two things may be missing: one button for each.
+            // Several things may be missing, with one button for each.
             for (int i = 0; i < 3 && found.Length > 0; i++)
             {
                 Assert.IsNotNull(found[0].Fix);
@@ -391,7 +399,7 @@ namespace Asoyon.Tests
             Assert.IsEmpty(Messages(rig.CheckSaved().Where(finding => finding.Code == test.Code)), "the repair is in the saved scene");
         }
 
-        // The inspector does this with every change. Without it an undo goes back to the values of the prefab.
+        // The inspector does this after every change. Without it an undo goes back to the values of the prefab.
         private static void Record(AsoValidatorRig rig)
         {
             foreach (Transform item in rig.Scene.Scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)).Where(PrefabUtility.IsPartOfPrefabInstance))
@@ -462,6 +470,39 @@ namespace Asoyon.Tests
             Assert.AreEqual(new[] { "Ann" }, rig.Config.allowlistNames);
             Undo.PerformUndo();
             Assert.AreEqual(new[] { "Ann", "" }, rig.Config.allowlistNames);
+        }
+
+        [Test]
+        public void ALostScriptStopsTheBuild()
+        {
+            rig = new AsoValidatorRig();
+            AsoHookSpy hook = new GameObject("Hook").AddUdonSharpComponent<AsoHookSpy>();
+            rig.Config.hooks = new AsoHook[] { hook, null };
+            Object.DestroyImmediate(hook.gameObject);
+            AsoFinding found = rig.Of("ASO0011").Single();
+            Assert.AreEqual(MessageType.Error, found.Severity);
+            StringAssert.Contains("Hooks", found.Message);
+            found.Fix();
+            Assert.IsEmpty(rig.Config.hooks);
+            Assert.IsEmpty(rig.Of("ASO0011"));
+        }
+
+        [Test]
+        public void AScreenWithoutATextIsFineWhileNoVideoHasSubtitles()
+        {
+            rig = new AsoValidatorRig();
+            GameObject.CreatePrimitive(PrimitiveType.Quad).AddComponent<AsoScreen>();
+            Assert.IsEmpty(rig.Of("ASO0028"));
+        }
+
+        [Test]
+        public void APlaylistThatIsSwitchedOffIsNotChecked()
+        {
+            rig = new AsoValidatorRig();
+            AsoPlaylist list = rig.List(new AsoPlaylistEntry());
+            Assert.IsNotEmpty(rig.Of("ASO0020"));
+            list.gameObject.SetActive(false);
+            Assert.IsEmpty(rig.Of("ASO0020"));
         }
 
         private static string[] Everything(AsoValidatorRig rig)

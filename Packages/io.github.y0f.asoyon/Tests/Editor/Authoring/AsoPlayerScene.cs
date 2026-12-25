@@ -10,7 +10,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // A new scene with players from the real prefab.
     public sealed class AsoPlayerScene : IDisposable
     {
         public readonly Scene Scene;
@@ -32,7 +31,7 @@ namespace Asoyon.Tests
             AsoSceneProcessor.Process(Scene, mobile);
         }
 
-        // The authoring component is gone after the bake, so the player is found by its object.
+        // The bake removes the authoring component, so the player is found by its object.
         public static T Of<T>(GameObject player) where T : Component
         {
             return player.GetComponentInChildren<T>(true);
@@ -43,17 +42,22 @@ namespace Asoyon.Tests
             return urls.Select(url => url.Get()).ToArray();
         }
 
-        // Assets the test made go, those of the project stay.
         public void Dispose()
+        {
+            CleanUp(assets);
+        }
+
+        // Deletes only the assets that the test made.
+        internal static void CleanUp(HashSet<string> before)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             foreach (string path in Assets().OrderByDescending(path => path.Length))
             {
-                if (!assets.Contains(path)) AssetDatabase.DeleteAsset(path);
+                if (!before.Contains(path)) AssetDatabase.DeleteAsset(path);
             }
         }
 
-        private static string[] Assets()
+        internal static string[] Assets()
         {
             return AssetDatabase.GetAllAssetPaths().Where(path => path == AsoPlayerTextures.DataFolder || path.StartsWith(AsoPlayerTextures.DataFolder + "/")).ToArray();
         }

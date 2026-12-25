@@ -12,7 +12,7 @@ using VRC.Udon.Common.Interfaces;
 
 namespace Asoyon.Tests
 {
-    // The traces of 300 simulator seeds through the Udon-compiled kernel and the C# kernel, compared after every call.
+    // Replays 300 simulator seeds on the Udon-compiled kernel and the C# kernel and compares them after every call.
     public class AsoKernelDifferentialTests
     {
         private const int SEEDS = 300;
@@ -25,7 +25,7 @@ namespace Asoyon.Tests
         [SetUp]
         public void SetUp()
         {
-            // The one fork of the core: Udon asks VRChat for the difference of two server times. Here VRChat answers with the model.
+            // The only code that differs in Udon: it asks VRChat for the difference of two server times. The model answers here.
             delta = Networking._CalculateServerDeltaTime;
             Networking._CalculateServerDeltaTime = AsoTime.ModelDelta;
         }
@@ -44,7 +44,7 @@ namespace Asoyon.Tests
             return new AsoUdonKernel(program);
         }
 
-        // The seed also picks which of the three founding clients runs twice.
+        // The seed also selects which of the three founding clients runs on both kernels.
         private static int Replay(AsoUdonKernel udon, SimProfile profile, int seed, out int loads)
         {
             AsoTwinKernel twin = null;
@@ -105,7 +105,7 @@ namespace Asoyon.Tests
             Assert.Greater(loads, SEEDS, "hardly anything was played");
         }
 
-        // The comparison itself: a kernel that differs in one number must not pass.
+        // Proves that the comparison detects a difference.
         [Test]
         public void ADifferenceOfOneNumberIsReported()
         {

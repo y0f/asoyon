@@ -7,7 +7,7 @@ namespace Asoyon.Editor
 {
     public static class AsoGlyphs
     {
-        // Pairs of first and last code point, ascending, of the characters that every given font can draw.
+        // First and last code point of each range that all given fonts can draw, ascending.
         public static int[] Ranges(IEnumerable<TMP_FontAsset> fonts)
         {
             HashSet<int> common = null;

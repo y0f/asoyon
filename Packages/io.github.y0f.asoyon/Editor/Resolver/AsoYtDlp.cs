@@ -28,7 +28,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The copy the VRChat client keeps next to its own data; the editor never downloads one.
+        // The copy in the data folder of the VRChat client. The editor never downloads one.
         public static string ClientPath
         {
             get
@@ -59,7 +59,7 @@ namespace Asoyon.Editor
             return Safe(url) ? PLAN_RESOLVE : PLAN_REJECT;
         }
 
-        // The URL is passed inside double quotes after "--"; anything that could end the quotes or the argument is refused.
+        // The URL is passed in double quotes after "--", so characters that could end the quotes or the argument are refused.
         private static bool Safe(string url)
         {
             foreach (char c in url.Trim())
@@ -73,20 +73,20 @@ namespace Asoyon.Editor
         {
             if (Plan(url) != PLAN_RESOLVE) throw new ArgumentException("Not a page URL that can be resolved.", nameof(url));
             if (maxHeight < 144) maxHeight = 144;
-            // Only options that the reduced build in the VRChat client accepts; it has no --no-playlist and no --no-warnings.
+            // Only options that the reduced build in the VRChat client accepts. It has no --no-playlist and no --no-warnings.
             return "--ignore-config --no-cache-dir"
                 + " -f \"(mp4/best)[height<=?" + maxHeight + "][height>=?64][protocol^=http]\""
                 + " --get-url -- \"" + url.Trim() + "\"";
         }
 
-        // Without a format: a check asks whether the video exists, not which file the editor would play.
+        // No format: the check asks whether the video exists, not which file would play.
         public static string CheckArguments(string url)
         {
             if (Plan(url) != PLAN_RESOLVE) throw new ArgumentException("Not a page URL that can be resolved.", nameof(url));
             return "--ignore-config --no-cache-dir --get-url -- \"" + url.Trim() + "\"";
         }
 
-        // Only a full yt-dlp knows these options. The title comes as JSON, whose escapes survive any code page.
+        // Needs a full yt-dlp. The title is printed as JSON, because its escapes survive any code page.
         public static string TitleArguments(string url)
         {
             if (Plan(url) != PLAN_RESOLVE) throw new ArgumentException("Not a page URL that can be resolved.", nameof(url));
@@ -114,7 +114,7 @@ namespace Asoyon.Editor
             return VideoError.InvalidURL;
         }
 
-        // The last line yt-dlp wrote that starts with "ERROR:", or "".
+        // The last line that starts with "ERROR:", or "".
         public static string ErrorLine(string errorOutput)
         {
             if (errorOutput == null) return "";

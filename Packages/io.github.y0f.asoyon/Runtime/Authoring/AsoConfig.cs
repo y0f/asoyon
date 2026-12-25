@@ -6,7 +6,7 @@ using VRC.SDKBase;
 
 namespace Asoyon
 {
-    // The numbers of these enums are the AsoK constants the scene processor bakes.
+    // The values of these enums match the AsoK constants that the scene processor bakes.
     public enum AsoAutoplay
     {
         None = 0,
@@ -87,7 +87,7 @@ namespace Asoyon
         Strict = AsoK.TRANSFER_STRICT,
     }
 
-    // Bit n is the nth language of 11.4.
+    // Bit n is language n of AsoLocFiles.Languages.
     [Flags]
     public enum AsoLanguages
     {
@@ -116,9 +116,9 @@ namespace Asoyon
     [Serializable]
     public class AsoTheme
     {
-        public Color accent = new Color32(0xff, 0x8f, 0xc0, 0xff);
-        public Color background = new Color32(0x23, 0x18, 0x29, 0xff);
-        public Color text = new Color32(0xf5, 0xea, 0xf2, 0xff);
+        public Color accent = new Color32(0xf2, 0xf2, 0xf2, 0xff);
+        public Color background = new Color32(0x1a, 0x1a, 0x1a, 0xff);
+        public Color text = new Color32(0xf2, 0xf2, 0xf2, 0xff);
         public AsoCornerStyle cornerStyle = AsoCornerStyle.Soft;
     }
 
@@ -201,6 +201,7 @@ namespace Asoyon
         public bool defaultShuffle;
         public AsoBackendChoice defaultBackend = AsoBackendChoice.Auto;
         public bool preferUnityForFiles = true;
+        [Range(0f, 30f)] public float viewerWait = (float)AsoK.DEF_VIEWER_WAIT;
 
         public bool defaultLocked;
         public AsoTier lockTier = AsoTier.Master;
@@ -208,7 +209,7 @@ namespace Asoyon
         public bool instanceOwnerCounts = true;
         public string[] allowlistNames = new string[0];
         public AsoTier grantTier = AsoTier.Master;
-        // Indexed by AsoK.ACT_*. Default, and a missing entry, mean the cell of the table in 8.2.
+        // Indexed by AsoK.ACT_*. Default or a missing entry means the tier from AsoPerm.DefaultTier.
         public AsoActionTier[] actionTiersUnlocked = DefaultTiers();
         public AsoActionTier[] actionTiersLocked = DefaultTiers();
         public AsoDomainFilter domainFilterMode = AsoDomainFilter.Off;
@@ -240,6 +241,8 @@ namespace Asoyon
         public bool muteAudioLinkDuringSilence = true;
 
         public bool publishGlobals = true;
+        public bool publishGlobalsMobile;
+        public bool outputAlwaysLive;
         public CustomRenderTexture outputTexture;
         public CustomRenderTexture globalTexture;
         public CustomRenderTexture rawTexture;
@@ -255,6 +258,7 @@ namespace Asoyon
         public AsoTheme theme = new AsoTheme();
         public bool subtitlesDefaultOn;
         public bool automaticTitles = true;
+        public bool showLink = true;
         public string persistenceScope = "";
         public AsoLanguages languages = AsoLanguages.All;
 

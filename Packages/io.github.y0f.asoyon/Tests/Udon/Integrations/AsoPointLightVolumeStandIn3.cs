@@ -12,7 +12,7 @@ namespace Asoyon.Tests
         public float Intensity = 100f;
         public int Projection;
         public Object Cookie;
-        // Derived by the component from the two above.
+        // The real component derives this from the two fields above.
         public Texture CustomTexture;
         public int ProjectionMode;
         public bool AutoUpdateCustomTexture;

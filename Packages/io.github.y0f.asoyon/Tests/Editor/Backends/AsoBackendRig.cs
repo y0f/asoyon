@@ -10,8 +10,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Shared by the backend tests: objects that are destroyed after each test, the event names of the probes
-    // and a way to let time pass for a backend, because Time.time stands still in an EditMode test.
+    // Time.time stands still in an EditMode test, so the Elapse methods move due times into the past instead.
     public abstract class AsoBackendRig
     {
         private readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
@@ -57,7 +56,6 @@ namespace Asoyon.Tests
             }
         }
 
-        // Moves the due time of the texture poll into the past, as if the seconds had gone by.
         protected static void Elapse(AsoBackend backend, float seconds)
         {
             FieldInfo due = typeof(AsoBackend).GetField("pollDue", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -75,7 +73,6 @@ namespace Asoyon.Tests
             typeof(AsoBackend).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(backend, null);
         }
 
-        // Moves the first start of the AVPro load into the past.
         protected static void ElapseStart(AsoBackend backend, float seconds)
         {
             FieldInfo at = typeof(AsoBackendAVPro).GetField("startedAt", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -83,8 +80,8 @@ namespace Asoyon.Tests
         }
     }
 
-    // The components of the tests live in this file, behind a class that is no component: Unity refuses to add
-    // a component whose script lies in an editor assembly, and a script is a file with a component it can name.
+    // Unity refuses to add a component whose script is in an editor assembly. The components below avoid this: the file is named after
+    // a class that is not a component, so Unity finds no script for them.
 
     // Stands in for a VRChat video component: records every call and reports what the test sets.
     public class AsoFakeVideoPlayer : BaseVRCVideoPlayer
@@ -132,7 +129,7 @@ namespace Asoyon.Tests
         public override float GetDuration() { return duration; }
     }
 
-    // The backends with the events they raise on their player written to a list.
+    // Backends that write the events for their player to a list.
     public class AsoProbeUnity : AsoBackendUnity
     {
         public readonly List<string> events = new List<string>();

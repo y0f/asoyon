@@ -20,10 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One job per network profile of SimProfile.Names; each makes one pass over the seeds for all invariants.
+        # The network profiles of SimProfile.Names.
         profile: [reordered, lossy-events, lossy-local, owner-at-send, hung-reverted, hung-never, wake-late, wrap]
         include:
-          # "ordered" is also part of "reordered".
+          # The filter matches part of a name, and "reordered" contains "ordered".
           - profile: ordered
             except: '&Name!~reordered'
     env:
@@ -33,8 +33,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 9.0.x
-      # Every run has a block of 1,000,000 seeds of its own, whatever count it was started with; a seed is an int32, so the blocks
-      # come round again after 2,000 runs.
+      # Every run has its own block of 1,000,000 seeds. A seed is an int32, so the blocks repeat after 2,000 runs.
       - name: Seed range
         run: |
           if ! [[ "$ASO_SIM_SEEDS" =~ ^[1-9][0-9]{0,6}$ ]] || (( ASO_SIM_SEEDS > 1000000 )); then

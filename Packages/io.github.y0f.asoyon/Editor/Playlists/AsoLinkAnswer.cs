@@ -1,13 +1,12 @@
 // asoyon by y0f (jonathan)
 namespace Asoyon.Editor
 {
-    // What a lookup found out about one link.
     public sealed class AsoLinkAnswer
     {
         public AsoLinkState State;
         public string Title = "";
         public string Message = "";
-        // The site refuses more questions for now, so the rest of the job would only make it worse.
+        // The site is rate limiting, so the job must stop.
         public bool SlowDown;
 
         public static AsoLinkAnswer Works(string message = "This link works.")

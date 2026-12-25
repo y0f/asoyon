@@ -14,9 +14,9 @@ namespace Asoyon
         // The adder fetches 2 seconds after its load, the authority 8 seconds later if nobody set a title.
         public const double FIRST_DELAY = 2.0;
         public const double FALLBACK_DELAY = 10.0;
-        // The authority or a permission can change while media plays, and no event tells this behaviour.
+        // The authority or a permission can change while media plays, without an event for this behaviour.
         public const double RECHECK = 10.0;
-        // VRChat serves one string download per 5 seconds and picks at random when more wait.
+        // VRChat serves one string download per 5 seconds and picks at random among waiting ones.
         public const double INTERVAL = 5.25;
         public const double GIVE_WAY = 1.0;
 
@@ -45,7 +45,7 @@ namespace Asoyon
         public void _OnMediaReady()
         {
             int media = player.MediaId;
-            // A reload of the same media keeps what was fetched for it.
+            // A reload of the same media keeps the fetched title.
             if (!titlesEnabled || media == 0 || media == _mediaId) return;
             _mediaId = media;
             _readyAt = Now();
@@ -62,7 +62,7 @@ namespace Asoyon
             double early = _dueAt - Now();
             if (early > 0.0)
             {
-                // An older timer may still wait for much later. Two at a time is enough for a due time and never piles up.
+                // An older timer may still be set for much later. A limit of two timers covers the due time without piling up.
                 if (_timers < 2) Send(early);
                 return;
             }
@@ -93,7 +93,7 @@ namespace Asoyon
             Log(AsoK.LOG_WARN, AsoK.LC_TITLE_ERROR, " error=" + AsoText.Int(result.ErrorCode));
         }
 
-        // Udon drops the delayed events of a behaviour that is off.
+        // Udon drops delayed events while the behaviour is disabled.
         private void OnEnable()
         {
             _timers = 0;
@@ -125,7 +125,7 @@ namespace Asoyon
                 Arm(fallback > 0.0 ? fallback : RECHECK);
                 return;
             }
-            // A subtitle the viewer asked for is never queued behind a title.
+            // A subtitle download goes before a title.
             AsoSubtitles subtitles = player.Subtitles;
             if (Utilities.IsValid(subtitles) && subtitles.DownloadPending)
             {

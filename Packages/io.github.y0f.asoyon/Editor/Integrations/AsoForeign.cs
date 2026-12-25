@@ -13,10 +13,10 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Types, components and fields of packages that may not be installed, by name only.
+    // Reaches packages that may not be installed, by type and field name only.
     public static class AsoForeign
     {
-        // A package that is not what the setup expects. The message is for the creator.
+        // The package differs from what the setup expects. The message is shown to the creator.
         public sealed class Unsupported : Exception
         {
             public Unsupported(string message) : base(message)
@@ -24,21 +24,21 @@ namespace Asoyon.Editor
             }
         }
 
-        // Tests put stand-ins here.
+        // Tests replace this.
         public static Func<string, Type> Find = FindLoaded;
 
         private static readonly Dictionary<string, Type> loaded = new Dictionary<string, Type>();
 
         public static Type FindLoaded(string name)
         {
-            // A new package brings a new domain, so an answer holds as long as this table.
+            // Installing a package reloads the domain, so cached answers, including null, stay valid.
             if (loaded.TryGetValue(name, out Type known)) return known;
             Type found = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(name)).FirstOrDefault(type => type != null);
             loaded.Add(name, found);
             return found;
         }
 
-        // Active ones first: a creator who keeps an old copy switched off means the other one.
+        // Active ones first: an inactive one is usually an old copy.
         public static List<Component> InScene(Scene scene, string type)
         {
             Type wanted = Find(type);
@@ -64,7 +64,7 @@ namespace Asoyon.Editor
             return property;
         }
 
-        // A value that is there already is not written again, so a second run leaves the scene as it is.
+        // Skips equal values, so a second setup does not change the scene.
         public static void Set(Component item, string field, object value)
         {
             SerializedProperty property = Get(item, field);
@@ -113,12 +113,12 @@ namespace Asoyon.Editor
             }
             catch (TargetInvocationException failure)
             {
-                // The wiring is saved; what the other package makes of it is reported in its own words.
+                // The wiring is already saved, so an error in the other package is only logged.
                 Debug.LogException(failure.InnerException, item);
             }
         }
 
-        // The prefab of that name that carries the component, wherever the package was installed.
+        // Searches by name and component, because the install folder differs.
         public static Component AddPrefab(Scene scene, string name, string type)
         {
             Type wanted = Find(type);

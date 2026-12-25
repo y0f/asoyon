@@ -14,7 +14,7 @@ namespace Asoyon.Tests
         [TestCase("get_LastRefusal")]
         [TestCase("get_Bag")]
         [TestCase("get_Subtitles")]
-        [TestCase("get_VideoTexture")]
+        [TestCase("get_PeekVideoTexture")]
         [TestCase("get_NeedsUntrustedUrls")]
         [TestCase("get_LastStepMs")]
         [TestCase("get_LastTickMs")]

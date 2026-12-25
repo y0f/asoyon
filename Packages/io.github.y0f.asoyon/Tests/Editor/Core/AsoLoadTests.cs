@@ -103,9 +103,8 @@ namespace Asoyon.Tests
             bagI[AsoK.I_KNOWN_AUTH_ID] = 2;
             bagI[AsoK.I_KNOWN_AUTH_SEQ] = 0x00200900;
             bagI[AsoK.I_ATTEMPT] = 1;
-            // AsoSync initialises its slots on its first call, and ApplyCore has run before any load (the slot arrives with C1).
-            FieldInfo syncInit = typeof(AsoK).GetField("I_SYNC_INIT");
-            if (syncInit != null) bagI[(int)syncInit.GetRawConstantValue()] = 1;
+            // ApplyCore has run before any load, so AsoSync must not initialise its slots again.
+            bagI[AsoK.I_SYNC_INIT] = 1;
             bagD[AsoK.D_SPEED] = 1.0;
             bagD[AsoK.D_NOW_LOCAL] = 100.0;
             bagD[AsoK.D_NOW_SERVER] = 5000.0;
@@ -116,7 +115,7 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // A client that has applied a core with this media, as ApplyCore leaves it at the load gate.
+        // The state ApplyCore leaves at the load gate.
         private static object[] Applied(string main, string alt, int flags)
         {
             object[] bag = NewBag();
@@ -171,7 +170,6 @@ namespace Asoyon.Tests
             return Loading(MAIN, null, 0);
         }
 
-        // Ready with a 600 s file at position 0, then forced into the given local state.
         private static object[] Held(int local, int flags)
         {
             object[] bag = Loading(MAIN, null, flags);
@@ -266,8 +264,6 @@ namespace Asoyon.Tests
             return mode << AsoK.F_REPEAT_SHIFT;
         }
 
-        // ---- 5.9 media identity ----
-
         [Test]
         public void SourceChanged_ZeroedBagWithoutMedia_IsFalse()
         {
@@ -345,8 +341,6 @@ namespace Asoyon.Tests
             AsoLoad.InvalidateLoad(bag);
             Assert.AreEqual(expected, I(bag)[AsoK.I_LOAD_SERIAL]);
         }
-
-        // ---- 5.6 BeginLoad ----
 
         [Test]
         public void BeginLoad_A7_AsksTheSchedulerAndReportsTrying()
@@ -459,8 +453,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.NO_TIME, D(bag)[AsoK.D_DUR_AT_READY]);
         }
 
-        // ---- 5.6 slot grant ----
-
         [TestCase(AsoK.L_NONE)]
         [TestCase(AsoK.L_LOADING)]
         [TestCase(AsoK.L_HOLD)]
@@ -564,8 +556,6 @@ namespace Asoyon.Tests
             Grant(bag);
             Emitted(bag, AsoK.CMD_BACKEND_LOOP, expected);
         }
-
-        // ---- 5.6 and 5.9 backend events ----
 
         [Test]
         public void BackendReady_LatchesTheSampleReportsTheSlotAndAppliesTheAnchor()
@@ -709,7 +699,6 @@ namespace Asoyon.Tests
             int[] bagI = I(bag);
             int serialA = bagI[AsoK.I_LOAD_SERIAL];
 
-            // The source change of ApplyCore.
             ((VRCUrl[])bag[AsoK.BAG_U])[AsoK.U_MAIN] = new VRCUrl("https://example.com/b.mp4");
             bagI[AsoK.I_MEDIA_ID] = MEDIA + 1;
             Assert.IsTrue(AsoLoad.SourceChanged(bag));
@@ -893,8 +882,6 @@ namespace Asoyon.Tests
             else Assert.AreEqual(0, I(bag)[AsoK.I_CMD_COUNT]);
         }
 
-        // ---- 5.6 Fail and 6.6 ----
-
         [TestCase(AsoK.FAIL_RATE_LIMITED, AsoK.SLOT_RATE_LIMITED)]
         [TestCase(AsoK.FAIL_TIMEOUT, AsoK.SLOT_TIMEOUT)]
         [TestCase(AsoK.FAIL_PLAYER, AsoK.SLOT_ERROR)]
@@ -984,7 +971,7 @@ namespace Asoyon.Tests
             Emitted(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, AsoK.FAIL_TIMEOUT);
             NotEmitted(bag, AsoK.CMD_TIMER);
 
-            // After the hard stop nothing issues a load until the budget is re-armed.
+            // After the hard stop nothing issues a load until the retry budget is re-armed.
             int serial = bagI[AsoK.I_LOAD_SERIAL];
             Clear(bag);
             AsoLoad.OnRetryTimer(bag);
@@ -1061,7 +1048,7 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Fail_Stall_TwoReloadsInARowThenStop()
+        public void Fail_Stall_ReportsAfterTwoReloadsInARowAndGoesOn()
         {
             object[] bag = Held(AsoK.L_PLAYING, 0);
             int[] bagI = I(bag);
@@ -1078,10 +1065,20 @@ namespace Asoyon.Tests
                 Ready(bag, 0.0, 600.0);
                 bagI[AsoK.I_LOCAL] = AsoK.L_PLAYING;
             }
-            AsoLoad.Fail(bag, AsoK.FAIL_STALL);
-            Assert.AreEqual(AsoK.L_STOPPED, bagI[AsoK.I_LOCAL]);
-            Assert.AreEqual(AsoK.FAIL_STALL, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
-            AssertReport(bag, MEDIA, AsoK.REP_FAILED, AsoK.FAIL_STALL);
+            for (int stall = 1; stall <= 3; stall++)
+            {
+                Clear(bag);
+                AsoLoad.Fail(bag, AsoK.FAIL_STALL);
+                Assert.AreEqual(AsoK.L_RETRY_WAIT, bagI[AsoK.I_LOCAL]);
+                Assert.AreEqual(AsoK.FAIL_STALL, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
+                Assert.AreEqual(AsoK.REP_FAILED, bagI[AsoK.I_REPORT_STATE]);
+                Assert.AreEqual(stall == 1 ? 1 : 0, Raised(bag, AsoK.RAISE_ERROR), "the error is told once");
+                AsoLoad.OnRetryTimer(bag);
+                Grant(bag);
+                Ready(bag, 0.0, 600.0);
+                Assert.AreEqual(AsoK.REP_READY, bagI[AsoK.I_REPORT_STATE], "it plays again");
+                bagI[AsoK.I_LOCAL] = AsoK.L_PLAYING;
+            }
             Assert.IsFalse(AsoRetry.IsKnownDead(bag, AsoUrl.Hash(MAIN)));
         }
 
@@ -1099,7 +1096,7 @@ namespace Asoyon.Tests
             Grant(bag);
             Ready(bag, 0.0, 600.0);
             bagI[AsoK.I_LOCAL] = AsoK.L_PLAYING;
-            bagI[AsoK.I_ATTEMPT] = 1;             // HEALTHY_RESET of 5.7
+            bagI[AsoK.I_ATTEMPT] = 1;             // Stands in for the HEALTHY_RESET rule.
 
             AsoLoad.Fail(bag, AsoK.FAIL_STALL);
             AsoLoad.OnRetryTimer(bag);
@@ -1245,7 +1242,7 @@ namespace Asoyon.Tests
             int[] bagI = I(bag);
             Assert.AreEqual(600.0, D(bag)[AsoK.D_LOCAL_DURATION]);
 
-            // The next media, as ApplyCore leaves it at the load gate.
+            // The state ApplyCore leaves at the load gate for the next media.
             ((VRCUrl[])bag[AsoK.BAG_U])[AsoK.U_MAIN] = new VRCUrl("https://example.com/live.m3u8");
             bagI[AsoK.I_MEDIA_ID] = MEDIA + 1;
             AsoLoad.InvalidateLoad(bag);
@@ -1261,7 +1258,7 @@ namespace Asoyon.Tests
         [TestCase(AsoK.F_LIVE_HINT, 0.0, 0, Description = "live by hint")]
         [TestCase(0, -1.0, 0, Description = "live by shared duration")]
         [TestCase(0, 0.0, 1, Description = "live by this client's observation")]
-        public void Fail_A10_LiveMedia_TenLoadsOnOneBackendThenStreamOffline(int flags, double duration, int localLive)
+        public void Fail_A10_LiveMedia_ReportsOfflineAfterTenLoadsOnOneBackendAndGoesOn(int flags, double duration, int localLive)
         {
             object[] bag = Waiting("https://example.com/stream", ALT, flags);
             int[] bagI = I(bag);
@@ -1269,22 +1266,21 @@ namespace Asoyon.Tests
             bagI[AsoK.I_LOCAL_LIVE] = localLive;
             int backend = bagI[AsoK.I_PICKED_BACKEND];
             int picked = bagI[AsoK.I_PICKED_URL_SLOT];
-            int loads = 0;
-            while (bagI[AsoK.I_LOCAL] != AsoK.L_STOPPED)
+            for (int loads = 1; loads <= AsoRetry.LIVE_ATTEMPTS + 4; loads++)
             {
-                Assert.Less(loads, 20);
                 Grant(bag);
-                loads++;
                 Assert.AreEqual(backend, bagI[AsoK.I_ACTIVE_BACKEND], "load " + loads);
                 Assert.AreEqual(loads % 2 == 0 ? 1 - picked : picked, bagI[AsoK.I_RETRY_URL_SLOT], "the alternate on even attempts, load " + loads);
                 Clear(bag);
                 AsoLoad.Fail(bag, AsoK.FAIL_STREAM_END);
+                bool over = loads >= AsoRetry.LIVE_ATTEMPTS;
+                Assert.AreEqual(AsoK.L_RETRY_WAIT, bagI[AsoK.I_LOCAL], "load " + loads);
+                Assert.AreEqual(over ? AsoK.FAIL_STREAM_OFFLINE : AsoK.FAIL_STREAM_END, bagI[AsoK.I_LOCAL_FAIL_CLASS], "load " + loads);
+                Assert.AreEqual(over ? AsoK.REP_FAILED : AsoK.REP_TRYING, bagI[AsoK.I_REPORT_STATE], "load " + loads);
+                Assert.AreEqual(loads == AsoRetry.LIVE_ATTEMPTS ? 1 : 0, Raised(bag, AsoK.RAISE_ERROR), "load " + loads);
                 AsoLoad.OnRetryTimer(bag);
                 Clear(bag);
             }
-            Assert.AreEqual(AsoRetry.LIVE_ATTEMPTS, loads);
-            Assert.AreEqual(AsoK.FAIL_STREAM_OFFLINE, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
-            AssertReport(bag, MEDIA, AsoK.REP_FAILED, AsoK.FAIL_STREAM_OFFLINE);
             Assert.IsFalse(AsoRetry.IsKnownDead(bag, AsoUrl.Hash("https://example.com/stream")), "a stream can come back");
         }
 
@@ -1321,7 +1317,7 @@ namespace Asoyon.Tests
             int[] bagI = I(bag);
             DieInvalid(bag);
 
-            // The playlist comes back to the entry under a new mediaId: ApplyCore re-arms and reaches the load gate.
+            // The playlist returns to the entry under a new mediaId, and ApplyCore re-arms the retry budget.
             bagI[AsoK.I_MEDIA_ID] = MEDIA + 9;
             bagI[AsoK.I_APPLIED_MEDIA_ID] = MEDIA + 9;
             bagI[AsoK.I_ATTEMPT] = 1;
@@ -1338,8 +1334,6 @@ namespace Asoyon.Tests
             AsoLoad.BeginLoad(bag);
             Assert.AreEqual(AsoK.L_WAIT_SLOT, bagI[AsoK.I_LOCAL], "and the URL is forgotten in the cache");
         }
-
-        // ---- T_RETRY, Reload, T_SPEED ----
 
         [TestCase(AsoK.L_NONE)]
         [TestCase(AsoK.L_WAIT_SLOT)]
@@ -1515,7 +1509,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.U_MAIN, bagI[AsoK.I_RETRY_URL_SLOT], "the viewer's reload picks again");
         }
 
-        // An invalid link stops for good once the other backend has refused it too.
+        // An invalid link stops for good only after the other backend has refused it too.
         private static void DieInvalid(object[] bag)
         {
             AsoLoad.Fail(bag, AsoK.FAIL_INVALID);
@@ -1572,14 +1566,12 @@ namespace Asoyon.Tests
             }
         }
 
-        // ---- 10.4 variants of a playlist entry ----
-
         private const string PHONE = "https://example.com/phone.mp4";
         private const string SMALL = "https://example.com/small.mp4";
         private const string FAST = "https://example.com/fast.mp4";
         private const string ON_UNITY = "https://example.com/unity.mp4";
 
-        // Track 1 of list 1 plays; its variants: Android, 720p, low latency, the Unity player. Track 0 has one that must never count.
+        // Track 1 of list 1 plays, with variants for Android, 720p, low latency and the Unity player. The variant of track 0 must never be picked.
         private static object[] Listed(string alt)
         {
             object[] bag = Applied(MAIN, alt, 0);
@@ -1604,7 +1596,7 @@ namespace Asoyon.Tests
             return AsoLoad.Url(bag, I(bag)[AsoK.I_PICKED_URL_SLOT]).Get();
         }
 
-        // SMALL has a resolution tier and matches a viewer without a limit, too.
+        // SMALL has a resolution tier and also matches a viewer without a limit.
         [TestCase(AsoK.I_LOCAL_BACKEND, AsoK.BACKEND_AVPRO, SMALL)]
         [TestCase(AsoK.I_PLATFORM, AsoK.PLATFORM_ANDROID, SMALL)]
         [TestCase(AsoK.I_VARIANT_RES, 480, MAIN, Description = "the tier is above the viewer's limit")]
@@ -1660,7 +1652,7 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // The plan of a file tries the other backend by itself: when that one plays, the switch has failed.
+        // The retry plan of a file tries the other backend; when that one plays, the switch has failed.
         [TestCase(true)]
         [TestCase(false)]
         public void ASwitchWhoseFileOnlyPlaysOnTheOldBackendIsReportedAndTakenBack(bool byViewer)
@@ -1679,7 +1671,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.BACKEND_UNITY, I(bag)[AsoK.I_RETRY_BACKEND], "a later failure starts the plan at the backend that played");
         }
 
-        // Nothing else brings the old backend back for these: they stop at once.
+        // These failures stop at once, so no retry returns to the old backend.
         [TestCase(true, AsoK.FAIL_UNSUPPORTED)]
         [TestCase(true, AsoK.FAIL_BLOCKED)]
         [TestCase(false, AsoK.FAIL_UNSUPPORTED)]
@@ -1765,8 +1757,6 @@ namespace Asoyon.Tests
             return -1;
         }
 
-        // ---- 5.8 reports ----
-
         [Test]
         public void SetReport_I24_AnUnchangedReportSendsNothing()
         {
@@ -1820,7 +1810,7 @@ namespace Asoyon.Tests
         {
             object[] bag = Loading();
             int[] bagI = I(bag);
-            // A core with the next media has arrived in the synced fields but is not applied yet.
+            // The synced fields hold the next media, but it is not applied yet.
             bagI[AsoK.I_MEDIA_ID] = MEDIA + 1;
             bagI[AsoK.I_DISC_SEQ] = DISC + 1;
             AsoLoad.SetReport(bag, AsoK.REP_READY, 600000);
@@ -2013,8 +2003,6 @@ namespace Asoyon.Tests
                 AssertReport(bag, MEDIA, AsoK.REP_READY, 600000);
             }
         }
-
-        // ---- 5.10 duration and live observation ----
 
         [TestCase(AsoK.L_PLAYING, AsoK.BACKEND_AVPRO, double.NaN, 0.0, 0.0, true, Description = "AVPro without a duration")]
         [TestCase(AsoK.L_HOLD, AsoK.BACKEND_AVPRO, double.PositiveInfinity, 0.0, 0.0, true)]
@@ -2222,11 +2210,9 @@ namespace Asoyon.Tests
             AsoLoad.LiveCheck(bag);
             Assert.IsTrue(AsoLoad.LocalLive(bag));
             Assert.AreEqual(600.0, D(bag)[AsoK.D_LOCAL_DURATION]);
-            // ApplyDiscontinuity owns the report of this step: it is -1 once AsoSync is in place and unchanged before.
+            // ApplyDiscontinuity owns the report of this step: -1 when it sent one, unchanged when it did not.
             Assert.That(bagI[AsoK.I_REPORT_VALUE], Is.EqualTo(600000).Or.EqualTo(-1));
         }
-
-        // ---- the load flow against the scheduler ----
 
         private static object[] NewSched()
         {
@@ -2235,7 +2221,7 @@ namespace Asoyon.Tests
             return sched;
         }
 
-        // One AsoLoad call and what the shell does with its commands for the scheduler.
+        // Runs one AsoLoad call and passes its commands to the scheduler, as the shell does.
         private static void Call(object[] bag, object[] sched, System.Action call)
         {
             Clear(bag);
@@ -2260,7 +2246,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // Pumps at the time the scheduler names and delivers the grant; returns false when nothing is waiting.
+        // Returns false when nothing is waiting.
         private static bool PumpAndGrant(object[] bag, object[] sched)
         {
             double at = ((double[])sched[AsoSchedCore.S_D])[AsoSchedCore.SD_NEXT_PUMP_AT];
@@ -2277,7 +2263,7 @@ namespace Asoyon.Tests
             return true;
         }
 
-        // The delay of the retry that waits: the command when there is one, else the longest Backoff of 6.6 for that attempt.
+        // Delay of the waiting retry: from its timer command, or else the longest backoff for that attempt.
         private static double RetryDelay(object[] bag)
         {
             int timer = Find(bag, AsoK.CMD_TIMER, AsoK.T_RETRY, ANY, ANY, 0);

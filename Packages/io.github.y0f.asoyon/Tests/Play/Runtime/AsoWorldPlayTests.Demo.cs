@@ -17,7 +17,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // The demo scene of the package, played as it is delivered.
+    // The demo scene as shipped in the package.
     public partial class AsoWorldPlayTests
     {
         private const string DemoRoot = "asoyon";
@@ -29,7 +29,7 @@ namespace Asoyon.Tests
             AsoConfig config = Object.FindObjectOfType<AsoConfig>();
             config.timing.settleFallback = 0.5;
             config.persistenceScope = Guid.NewGuid().ToString("N").Substring(0, 8);
-            // The films are on YouTube, which goes to AVPro.
+            // The demo videos are on YouTube, which goes to AVPro.
             foreach (int kind in new[] { AsoK.BACKEND_UNITY, AsoK.BACKEND_AVPRO })
             {
                 AsoBackendSim sim = StandInFor(config, kind);
@@ -52,7 +52,7 @@ namespace Asoyon.Tests
             Running a = new Running(DemoRoot);
             yield return Until(() => a.Plays && a.Title == "Big Buck Bunny", 20, "the first film");
             Scene scene = SceneManager.GetActiveScene();
-            yield return Until(() => AsoSceneProcessor.InScene<TMP_Text>(scene).Count(line => line.isActiveAndEnabled && line.text.StartsWith("Big Buck Bunny, a film")) >= 2, 10, "subtitles on both screens");
+            yield return Until(() => AsoSceneProcessor.InScene<TMP_Text>(scene).Count(line => line.isActiveAndEnabled && line.text.StartsWith("These lines come from a subtitle file")) >= 2, 10, "subtitles on both screens");
             yield return AsoShellRig.Wait(0.5);
             CustomRenderTexture output = (CustomRenderTexture)a.Get<AsoOutput>("outputTexture");
             Assert.IsTrue(output.useMipMap);

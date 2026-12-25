@@ -3,7 +3,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // A script of a world that uses the public API of the player: the test names the member and gives the arguments.
+    // Calls the public API of the player as a world script does; the test sets the member name and the arguments.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoPlayerCaller : UdonSharpBehaviour
     {

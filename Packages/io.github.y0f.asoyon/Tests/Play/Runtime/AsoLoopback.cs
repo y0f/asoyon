@@ -15,18 +15,17 @@ using VRC.Udon.Common.Interfaces;
 
 namespace Asoyon.Tests
 {
-    // Two players in one scene as two clients of one instance. ClientSim runs every client part of the SDK for one player and carries
-    // nothing; this stands between the two rigs: events go to the clients they are meant for, synced variables go to the twin object, and
-    // each client has its own idea of who owns the player. A frame passes between sending and arriving.
+    // Two players in one scene as two clients of one instance. ClientSim runs the SDK for one player and transports nothing, so this
+    // delivers events and synced variables between the two rigs and keeps the owner per client. Delivery takes a frame.
     public sealed class AsoLoopback : IDisposable
     {
         public static AsoLoopback Open;
 
         public readonly AsoShellRig A;
         public readonly AsoShellRig B;
-        // Synced states that get lost on the way, counted down.
+        // The number of synced states still to drop.
         public int LoseStates;
-        // The queue travels apart from the core and may win.
+        // Delivers the queue before the core, since VRChat gives no order between two objects.
         public bool CoreLast;
         public int LongestText;
         public readonly List<string> Events = new List<string>();
@@ -68,7 +67,7 @@ namespace Asoyon.Tests
         public VRCPlayerApi PlayerA { get { return players[0]; } }
         public VRCPlayerApi PlayerB { get { return players[1]; } }
 
-        // The second client joins. Its shell asks for the local player in its first event.
+        // The shell of the second client reads the local player in its first event, so current is B until its bag exists.
         public IEnumerator Join()
         {
             ClientSimMain.SpawnRemotePlayer("B");
@@ -96,7 +95,7 @@ namespace Asoyon.Tests
             Networking._SetOwner = setOwner;
         }
 
-        // VRChat asks both clients whether the object may change hands, and only then does it.
+        // The caller owns the object at once; the other client learns it with the next delivery.
         public void SetOwner(VRCPlayerApi player, GameObject target)
         {
             int from = ClientOf(target);
@@ -162,7 +161,7 @@ namespace Asoyon.Tests
             foreach (UdonBehaviour source in sources)
             {
                 int from = ClientOf(source.gameObject);
-                // Only the owner's state goes out.
+                // VRChat only sends the state of the owner.
                 if (owners[from] != players[from]) continue;
                 source.RunEvent("_onPreSerialization");
                 foreach (KeyValuePair<UdonBehaviour, Type> twin in rigs[1 - from].Synced())

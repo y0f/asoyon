@@ -51,7 +51,7 @@ namespace Asoyon.Tests.Sim
         public double ClockJitter = 0.005;
         public double DriftMax = 0.0001;
         public double ServerStart = 1000.0;
-        // How often code runs well behind the start of its frame, and how far.
+        // The chance that code runs well behind the start of its frame, and the most it is behind in seconds.
         public double HitchChance = 0.05;
         public double HitchMax = 0.2;
         public double SettleMin = 0.2;

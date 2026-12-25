@@ -7,11 +7,11 @@ using VRC.Udon.Common.Interfaces;
 
 namespace Asoyon
 {
-    // Every network event of the package. A receiver checks the argument types exactly and an error halts the sender, so each event has
-    // one sender whose parameters have the types of the handler, and nothing else calls SendCustomNetworkEvent.
+    // Every network event of the package. A receiver checks the argument types exactly and a mismatch halts the sender, so each
+    // event has one sender with the handler's parameter types, and nothing else calls SendCustomNetworkEvent.
     public partial class AsoPlayer
     {
-        private const double ROLL_CALL_INTERVAL = 10.0;
+        public const double ROLL_CALL_INTERVAL = 10.0;
 
         private double _rollCallAt = double.NegativeInfinity;
 
@@ -389,7 +389,7 @@ namespace Asoyon
             _SendRollReply(nonce, packedA, packedB, packedC, text == null ? "" : text);
         }
 
-        // Who sent the event is what VRChat says, never what the payload says.
+        // The sender comes from VRChat, never from the payload.
         private bool _FromCaller(int kind, int reqId)
         {
             VRCPlayerApi caller = NetworkCalling.CallingPlayer;
@@ -403,7 +403,7 @@ namespace Asoyon
             return true;
         }
 
-        // A resend waits while the first copy has not left this client yet.
+        // A resend waits while the first copy is still in this client's send queue.
         private void _SendPending(int slot, bool onlyIfNotQueued)
         {
             int[] pendI = (int[])_bag[AsoK.BAG_PEND_I];
@@ -463,7 +463,7 @@ namespace Asoyon
             return stored == null ? "" : (string)stored;
         }
 
-        // The authority cuts it to the same length, but an event that is too large for the network would not get there.
+        // The authority cuts to the same length, but an oversized event would never reach it.
         private string _LanguageOf(string code)
         {
             if (code == null) return "";

@@ -31,6 +31,7 @@ namespace Asoyon.Editor
                 if (screen.aspect <= 0f) AsoGui.Help("Measured: " + AsoScreenShape.Aspect(screen).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " to 1.");
             }
             AsoGui.Field(serializedObject, "showSubtitles", "Subtitles", "Show subtitles on this screen");
+            AsoGui.Field(serializedObject, "readableInMirrors", "Readable in mirrors", "Turns the picture and the subtitles around in a mirror, so text can be read. In Output Texture mode, and on a sphere, only the subtitles");
             AsoGui.Field(serializedObject, "realtimeGI", "Light the room", "Realtime GI: the screen lights surfaces around it. The scene needs realtime global illumination, and it costs performance");
 
             Renderer renderer = screen.GetComponent<Renderer>();
@@ -83,7 +84,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Keeps the packaged material in step with the settings, so the scene view shows what the build shows.
+        // Keeps the packaged material in step with the settings, so the scene view matches the build.
         public static void Dress(AsoScreen screen)
         {
             Renderer renderer = screen.GetComponent<Renderer>();
@@ -93,7 +94,7 @@ namespace Asoyon.Editor
             if (wanted != current) Assign(screen, wanted);
         }
 
-        private static void Assign(AsoScreen screen, Material material)
+        public static void Assign(AsoScreen screen, Material material)
         {
             Renderer renderer = screen.GetComponent<Renderer>();
             Undo.RecordObject(renderer, "Change screen material");
@@ -106,21 +107,25 @@ namespace Asoyon.Editor
         private static void Overlay(AsoScreen screen)
         {
             if (screen.transform.Find(AsoBakeText.OverlayName) != null) return;
-            GameObject part = AssetDatabase.LoadAssetAtPath<GameObject>(OverlayPart);
-            if (part == null) return;
-            AsoGui.Note("This screen has no text for subtitles yet.", MessageType.Info, "Add it", () => AddOverlay(screen, part));
+            AsoGui.Note("This screen has no text for subtitles yet.", MessageType.Info, "Add it", () => AddOverlay(screen));
         }
 
-        public static GameObject AddOverlay(AsoScreen screen, GameObject part)
+        // A dome or an object without a mesh has no place for the text.
+        public static bool LacksOverlay(AsoScreen screen)
         {
-            GameObject overlay = (GameObject)PrefabUtility.InstantiatePrefab(part, screen.transform);
+            return screen.kind == AsoScreenKind.Flat && screen.transform.Find(AsoBakeText.OverlayName) == null && AsoScreenShape.FaceOf(screen).Size.y > 0f;
+        }
+
+        public static GameObject AddOverlay(AsoScreen screen)
+        {
+            GameObject overlay = (GameObject)PrefabUtility.InstantiatePrefab(AsoAssets.Load<GameObject>(OverlayPart), screen.transform);
             overlay.name = AsoBakeText.OverlayName;
             Undo.RegisterCreatedObjectUndo(overlay, "Add subtitles");
             FitOverlay(screen, overlay.transform);
             return overlay;
         }
 
-        // The part is made for the packaged screen of 3.2 x 1.8 m. Here it keeps its proportions on a screen of any size and scale.
+        // The overlay is made for the packaged 3.2 x 1.8 m screen. Keeps its proportions on any screen size and scale.
         public static void FitOverlay(AsoScreen screen, Transform overlay)
         {
             AsoScreenShape.Face face = AsoScreenShape.FaceOf(screen);
@@ -133,7 +138,7 @@ namespace Asoyon.Editor
             overlay.localScale = new Vector3(Across(own.x, face.Rotation * Vector3.right, scale), Across(own.y, face.Rotation * Vector3.up, scale), Across(own.z, face.Rotation * Vector3.forward, scale));
         }
 
-        // A length along a direction of the parent, without the scale of the parent in that direction.
+        // Converts a length along a direction to the parent's local scale.
         private static float Across(float length, Vector3 direction, Vector3 scale)
         {
             return Divide(length, Vector3.Scale(direction, scale).magnitude);

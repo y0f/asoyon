@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Runs for a build and for play mode, before UdonSharp copies its proxies into their UdonBehaviours.
+    // Must run before UdonSharp copies its proxies into their UdonBehaviours.
     public class AsoSceneProcessor : IProcessSceneWithReport
     {
         public int callbackOrder => -1000;
@@ -65,7 +65,7 @@ namespace Asoyon.Editor
         {
             AsoSceneLinks links = new AsoSceneLinks(scene, players);
             AsoLoadScheduler scheduler = InScene<AsoLoadScheduler>(scene).FirstOrDefault();
-            // The validator reports it before a build; nothing does before Play.
+            // The validator reports this before a build, but does not run before play mode.
             if (scheduler == null) Debug.LogError("[asoyon] ASO0005: the scene has no load scheduler, so no video will load. Select the player and press 'Create it'.", players[0].Config);
             AsoTextureClaims claims = new AsoTextureClaims();
             foreach (AsoPlayerParts parts in players)

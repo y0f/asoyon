@@ -63,7 +63,7 @@ namespace Asoyon.Core
             return AsoK.RES_OK;
         }
 
-        // Releases the entry that qPlayingId names, also when the core plays it, which Remove refuses.
+        // Unlike Remove, this also releases the entry the core is playing.
         public static int RemoveMarked(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -72,6 +72,17 @@ namespace Asoyon.Core
             if (at < 0) return AsoK.RES_STALE;
             RemoveAt(bag, AsoK.BAG_Q_ID, at);
             return AsoK.RES_OK;
+        }
+
+        // A left entry goes into the history and its id never returns, so the entry waits under a new one.
+        public static void RequeueMarked(object[] bag)
+        {
+            int[] bagI = (int[])bag[AsoK.BAG_I];
+            int id = bagI[AsoK.I_QPLAYING_ID];
+            bagI[AsoK.I_QPLAYING_ID] = 0;
+            if (Move(bag, id, 0) != AsoK.RES_OK) return;
+            int[] ids = (int[])bag[AsoK.BAG_Q_ID];
+            ids[ids.Length - 1] = NewEntryId(bag);
         }
 
         public static int Move(object[] bag, int id, int beforeId)
@@ -164,7 +175,7 @@ namespace Asoyon.Core
             int queued = IndexOf(bag, id);
             if (queued >= 0)
             {
-                // Only the queue still knows which subtitle came with the entry: the core's list also holds tracks viewers added.
+                // Only the queue knows which subtitle came with the entry: the core's list also holds tracks viewers added.
                 flags = ((byte[])bag[AsoK.BAG_Q_FLAGS])[queued];
                 sub = ((VRCUrl[])bag[AsoK.BAG_Q_SUB])[queued];
                 subLang = ((string[])bag[AsoK.BAG_Q_SUBLANG])[queued];
@@ -176,7 +187,7 @@ namespace Asoyon.Core
                 flags |= ((coreFlags & AsoK.F_BACKEND_HINT_MASK) >> AsoK.F_BACKEND_HINT_SHIFT << AsoK.EF_BACKEND_SHIFT) & AsoK.EF_BACKEND_MASK;
                 if ((id & AsoK.ENTRY_PLAYLIST_BIT) != 0) flags |= AsoK.EF_PLAYLIST;
 
-                // A replay from the history: the entry left the queue long ago, and its older record still holds what came with it.
+                // On a replay from the history the queue no longer has the entry; its older history record does.
                 int earlier = HistoryIndex(bag, id, Text(bagU[AsoK.U_MAIN]));
                 if (earlier >= 0)
                 {
@@ -186,7 +197,7 @@ namespace Asoyon.Core
                 }
             }
             if (failed) flags |= AsoK.EF_FAILED;
-            // Media of "Play now" has none, and only an id can play it again.
+            // Media of "Play now" has no id, and only an id can play it again.
             if (id == 0) id = NewEntryId(bag);
 
             Insert(bag, AsoK.BAG_H_ID, 0, id, bagU[AsoK.U_MAIN], bagU[AsoK.U_ALT], Clip(bagS[AsoK.S_TITLE], AsoK.TITLE_MAX),
@@ -211,7 +222,7 @@ namespace Asoyon.Core
             Pick(bag, AsoK.BAG_H_ID, order, keep);
         }
 
-        // The reconcile step as a decision: the queue edits and the one effect that Reconcile then carries out.
+        // Decides the queue edits and the one effect that Reconcile carries out.
         public static int ReconcilePlan(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -265,8 +276,8 @@ namespace Asoyon.Core
                 || (bagI[AsoK.I_QREV_SEEN] != bagI[AsoK.I_QREV] && bagI[AsoK.I_REV_SEEN] != bagI[AsoK.I_REV]);
         }
 
-        // An entry is put into the history when it is left, and its id never returns to the queue: a queue that still lists it as waiting
-        // is older than the history, by however many writes this client missed. Core and queue may still agree then: both were missed.
+        // A left entry goes into the history and its id never returns to the queue, so a queue that still lists it is outdated.
+        // Core and queue may agree then, when this client missed both writes.
         private static void DropPlayed(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -315,7 +326,7 @@ namespace Asoyon.Core
             }
             else if (effect == AsoK.RECON_ADVANCE)
             {
-                AsoAuthority.Advance(bag, bagI[AsoK.I_MEDIA_ID], AsoK.REASON_END, 1);
+                AsoAuthority.Advance(bag, bagI[AsoK.I_MEDIA_ID], AsoK.REASON_SKIP, 1);
             }
         }
 
@@ -337,26 +348,6 @@ namespace Asoyon.Core
         {
             if (text == null) return 0;
             return 2 * text.Length;
-        }
-
-        public static int EventBytes(string text)
-        {
-            if (text == null) return 0;
-            char[] chars = text.ToCharArray();
-            int bytes = 0;
-            for (int i = 0; i < chars.Length; i++)
-            {
-                int c = chars[i];
-                if (c < 0x80) bytes += 1;
-                else if (c < 0x800) bytes += 2;
-                else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < chars.Length && chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF)
-                {
-                    bytes += 4;
-                    i++;
-                }
-                else bytes += 3;
-            }
-            return bytes;
         }
 
         public static int EntryBytes(VRCUrl main, VRCUrl alt, string title, VRCUrl sub, string subLang)
@@ -394,7 +385,7 @@ namespace Asoyon.Core
 
         private static int Known(VRCUrl main, string mainText)
         {
-            // A repeated id with another URL is another player's entry: the requester must not take the listed one for its own.
+            // A repeated id with another URL is another player's entry: the requester must not take it for its own.
             return Text(main) == mainText ? AsoK.RES_DUPLICATE : AsoK.RES_INVALID;
         }
 
@@ -466,7 +457,7 @@ namespace Asoyon.Core
             Pick(bag, store, order, count);
         }
 
-        // A synced array is as long as its content, so every change builds the eight arrays of the store anew.
+        // A synced array is as long as its content, so every change builds all eight arrays anew.
         private static void Pick(object[] bag, int store, int[] order, int count)
         {
             int[] ids = (int[])bag[store + AsoK.E_ID];

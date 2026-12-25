@@ -5,21 +5,21 @@ using VRC.SDKBase;
 
 namespace Asoyon.Editor
 {
-    // A playlist an importer read, before the creator accepts it. Nothing in the scene has changed yet.
+    // A playlist that was read but not yet accepted by the creator. The scene has not changed.
     public sealed class AsoImportedPlaylist
     {
         public string Name = "";
-        // Where it came from, in words for the list the creator picks from.
+        // Shown to the creator.
         public string Source = "";
         public readonly List<AsoPlaylistEntry> Entries = new List<AsoPlaylistEntry>();
-        // What could not be taken over.
+        // What could not be imported, as sentences for the creator.
         public readonly List<string> Notes = new List<string>();
-        // Subtitle files to read once the playlist is accepted.
+        // Subtitle files to read after the playlist is accepted.
         public readonly Dictionary<AsoPlaylistSubtitle, string> SubtitleFiles = new Dictionary<AsoPlaylistSubtitle, string>();
 
         private int empty;
 
-        // Null when there is no link at all: players keep empty rows, and they would only stop the playlist.
+        // Returns null when there is no link: an empty row would stop the playlist.
         public AsoPlaylistEntry Add(string title, string url, string urlMobile = "", AsoBackendChoice backend = AsoBackendChoice.Auto, bool live = false)
         {
             url = (url ?? "").Trim();
@@ -37,7 +37,7 @@ namespace Asoyon.Editor
                 url = new VRCUrl(url),
                 urlMobile = new VRCUrl(urlMobile),
                 backend = backend,
-                live = live || AsoUrl.IsLiveScheme(url),
+                live = live || AsoUrl.IsLiveScheme(url) || AsoUrl.IsKnownLive(url),
             };
             Entries.Add(entry);
             return entry;

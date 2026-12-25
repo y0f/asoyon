@@ -4,6 +4,8 @@
 
 Drop any object with a mesh on **Add a screen** on the tab **Screens** of the player, or add the component **Aso Screen** to it. A screen may lie anywhere in the scene. With more than one player, set **Player** on the screen or make it a child of the player.
 
+On the tab **Screens**, an object with a default material of Unity gets the asoyon screen material and the mode **Direct**. A material of your own stays, in the mode **Output Texture**.
+
 | Setting | Meaning |
 |---|---|
 | Mode | **Direct** draws the video itself: the sharpest picture, with 3D and 360. It needs the material `asoyon Screen`. **Output Texture** puts the shared video texture into any material |
@@ -11,6 +13,7 @@ Drop any object with a mesh on **Add a screen** on the tab **Screens** of the pl
 | Fit | **Contain** shows bars, **Cover** cuts the edges, **Stretch** distorts. **Default** uses the setting of the player |
 | Width divided by height | 0 measures the object. Set it when the picture looks squeezed, for example on a curved screen |
 | Subtitles | Show subtitles on this screen |
+| Readable in mirrors | Turns the picture and the subtitles around in a mirror, so that text can be read. In the mode Output Texture and on a sphere only the subtitles turn |
 | Light the room | Realtime GI. The scene has to use realtime global illumination, and it costs performance |
 
 If your material reads the picture from a property other than `_MainTex`, set **Texture name** under **Advanced**.
@@ -23,7 +26,8 @@ Lights, mirrors, other shaders and screens in the mode Output Texture read one t
 
 - **Shape** and **Follow the video size** decide its size. By default it has 1080 lines.
 - **Mipmaps** can stay on **Auto**.
-- **Share with avatars** sets `_Udon_VideoTex` and `_Udon_VideoTex_ST`, which many avatars and shaders read. Only one player in a scene may do this.
+- The texture is redrawn every frame only while something reads it: an object in the scene, a script or the fullscreen view. Turn on **Always update** if something that you add at runtime shows a still picture.
+- **Share with avatars** sets `_Udon_VideoTex` and `_Udon_VideoTex_ST`, which many avatars and shaders read. Only one player in a scene may do this. Avatars on Quest and phones cannot read it, so there it is on only when a shader in the scene reads it. **Also on Quest and phones** turns it on for shaders that you add at runtime.
 
 To use your own pictures for standby, loading and errors, open **Pictures for waiting and errors**.
 
@@ -42,9 +46,10 @@ Drop an Audio Source on **Add a speaker** on the tab **Audio**, or add the compo
 - **Used by** chooses the backends. VRChat has two, and each needs at least one speaker.
 - **Channel** is what the speaker plays with AVPro: **Stereo Mix** for everything, **Left**, **Right**, or a number for surround sound. The Unity backend always sends its full sound.
 - **Role** marks speakers for [AudioLink](integrations.md).
+- **Level** makes a speaker quieter than the others. The volume of the Audio Source itself is not used.
 
 Distance and volume curves are set on the Audio Source and the VRC Spatial Audio Source. Viewers set their own volume, and can switch from sound in the room to the same sound everywhere with **Spatial audio**.
 
 ## Background music
 
-Add the audio sources of your world music to **Music** on the tab **Audio**. They fade out while a video plays and return afterwards.
+Add the audio sources of your world music to **Music** on the tab **Audio**. They fade out while a viewer can hear a video and return afterwards. They keep playing for a viewer who muted the video or stands out of reach of the speakers.

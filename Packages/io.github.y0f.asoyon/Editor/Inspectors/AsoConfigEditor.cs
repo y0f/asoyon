@@ -13,7 +13,7 @@ namespace Asoyon.Editor
     {
         private const string TabKey = "Asoyon.ConfigTab";
         private const int TabColumns = 3;
-        // Shown above the tabs: without it nothing plays.
+        // Shown above the tabs, because nothing plays without a scheduler.
         private const string Scheduler = "ASO0005";
 
         private static readonly string[] TabNames = Enum.GetNames(typeof(AsoConfigTab));
@@ -32,6 +32,8 @@ namespace Asoyon.Editor
             "English", "Japanese", "Korean", "Chinese (Simplified)", "Chinese (Traditional)", "Spanish", "French", "German", "Italian", "Portuguese",
             "Portuguese (Brazil)", "Russian", "Polish", "Dutch", "Ukrainian", "Turkish", "Thai", "Indonesian", "Vietnamese",
         };
+
+        private const string BuiltInAssets = "Resources/unity_builtin_extra";
 
         private static string version;
 
@@ -75,7 +77,7 @@ namespace Asoyon.Editor
             serializedObject.ApplyModifiedProperties();
         }
 
-        // The rules walk the scene, so they run once a second and not on every repaint.
+        // The rules walk the whole scene, so run them once a second instead of every repaint.
         private void Refresh()
         {
             if (Event.current.type != EventType.Layout || EditorApplication.timeSinceStartup < nextCheck) return;
@@ -139,8 +141,10 @@ namespace Asoyon.Editor
                 AsoGui.Url(serializedObject, "defaultUrlMobile", "Link for Quest and phones", "Optional. Used on Android and iOS in place of the first link");
             }
             if (autoplay == AsoAutoplay.Playlist) PlaylistChoice();
-            Field("defaultRepeat", "Repeat", "None stops at the end, One repeats the video, All starts the list again");
+            Field("defaultRepeat", "Repeat", "None stops at the end, One repeats the video, All starts the list, the queue or a single video again");
             Field("defaultShuffle", "Shuffle", "Play playlists in random order");
+
+            Field("viewerWait", "Wait for slower viewers (seconds)", "Once a video is ready, it waits up to this long for people who are still loading it. 0 starts it at once");
 
             AsoGui.Section("Queue");
             Field("queueCap", "Videos in the queue", "The most videos that can wait");
@@ -176,10 +180,12 @@ namespace Asoyon.Editor
             }
             SerializedProperty chosen = serializedObject.FindProperty("autoplayPlaylist");
             int current = Array.IndexOf(lists, chosen.objectReferenceValue as AsoPlaylist);
-            GUIContent[] names = lists.Select(list => new GUIContent(AsoBakeContent.NameOf(list))).ToArray();
+            GUIContent[] names = lists.Select(list => new GUIContent(AsoBakeContent.NameOf(list) + (AsoBakeContent.SwitchedOff(list) ? " (switched off)" : ""))).ToArray();
             int picked = EditorGUILayout.Popup(new GUIContent("Playlist", "The playlist that starts"), current, names);
             if (picked != current && picked >= 0) chosen.objectReferenceValue = lists[picked];
-            if (chosen.objectReferenceValue == null) AsoGui.Note("Pick the playlist that should start.", MessageType.Warning);
+            AsoPlaylist start = chosen.objectReferenceValue as AsoPlaylist;
+            if (start == null) AsoGui.Note("Pick the playlist that should start.", MessageType.Warning);
+            else if (AsoBakeContent.SwitchedOff(start)) AsoGui.Note("This playlist is switched off, so nothing starts.", MessageType.Warning, "Switch it on", () => AsoValidatorFixes.Activate(start.transform));
         }
 
         public static AsoPlaylist AddPlaylist(AsoConfig config)
@@ -199,7 +205,7 @@ namespace Asoyon.Editor
         {
             AsoGui.Section("Playlists", "Each playlist is an object under Content. Select one to edit its videos.");
             AsoPlaylist[] lists = AsoBakeContent.Playlists(Config);
-            foreach (AsoPlaylist list in lists) AsoGui.ObjectRow(list, AsoBakeContent.NameOf(list) + ", " + Count(list.entries == null ? 0 : list.entries.Length, "video"));
+            foreach (AsoPlaylist list in lists) AsoGui.ObjectRow(list, AsoBakeContent.NameOf(list) + ", " + Count(list.entries == null ? 0 : list.entries.Length, "video") + (AsoBakeContent.SwitchedOff(list) ? ", " + AsoBakeContent.OffLabel : ""));
             if (lists.Length == 0) AsoGui.Help("No playlists yet. Visitors can still enter their own links.");
             if (GUILayout.Button("Add playlist", GUILayout.Width(120)))
             {
@@ -209,6 +215,9 @@ namespace Asoyon.Editor
 
             AsoGui.Section("Titles");
             Field("automaticTitles", "Look up titles", "Shows the name of a video that someone enters by link. It works for people who allow untrusted URLs in VRChat");
+
+            AsoGui.Section("Links");
+            Field("showLink", "Show the video link", "Viewers on desktop can copy the link of what plays from the settings. Turn it off to keep the links of your playlists out of sight");
         }
 
         private void Screens()
@@ -228,8 +237,10 @@ namespace Asoyon.Editor
             if (Config.outputAspect == AsoOutputAspect.Custom) Field("outputAspectCustom", "Width divided by height", "1.78 is 16:9, 2.33 is 21:9");
             Field("outputMipmaps", "Mipmaps", "Needed by LTCGI and Light Volumes. Auto turns them on when one of them uses the texture");
             Field("matchVideoResolution", "Follow the video size", "Give the texture the size of each video. Off keeps it at 1080 lines");
+            Field("outputAlwaysLive", "Always update", "Off draws the texture only while the scene, a script or fullscreen reads it. Turn it on when something added at runtime shows a still picture");
             Textures();
             Field("publishGlobals", "Share with avatars", "Sets _Udon_VideoTex, which many avatars and shaders read. Only one player in a scene should do this");
+            if (Config.publishGlobals) Field("publishGlobalsMobile", "Also on Quest and phones", "Avatars cannot read it there, and it costs performance. It is on by itself when a shader in the scene reads _Udon_VideoTex");
 
             if (AsoGui.Foldout("Asoyon.StateTextures", "Pictures for waiting and errors"))
             {
@@ -261,10 +272,14 @@ namespace Asoyon.Editor
             if (screen == null) screen = Undo.AddComponent<AsoScreen>(renderer.gameObject);
             else Undo.RecordObject(screen, "Add screen");
             screen.config = config;
-            Material material = renderer.sharedMaterial;
-            bool own = material == null || material.shader.name.StartsWith("asoyon/Screen", StringComparison.Ordinal);
+            Material material = renderer.sharedMaterials.ElementAtOrDefault(screen.materialIndex);
+            // A new Unity object comes with a lit default material, which nobody chose for a video.
+            bool untouched = material != null && AssetDatabase.GetAssetPath(material) == BuiltInAssets;
+            bool own = material == null || untouched || material.shader.name.StartsWith("asoyon/Screen", StringComparison.Ordinal);
             screen.mode = own ? AsoScreenMode.Direct : AsoScreenMode.OutputTexture;
-            AsoScreenEditor.Dress(screen);
+            if (untouched) AsoScreenEditor.Assign(screen, AsoScreenShape.MaterialFor(screen, null));
+            else AsoScreenEditor.Dress(screen);
+            if (screen.showSubtitles && AsoScreenEditor.LacksOverlay(screen)) AsoScreenEditor.AddOverlay(screen);
             EditorUtility.SetDirty(screen);
             return screen;
         }
@@ -312,7 +327,7 @@ namespace Asoyon.Editor
             Field("masterCounts", "Instance master", "The person who has been in the instance longest");
             Field("instanceOwnerCounts", "Instance owner", "The person who opened the instance. Public and group instances have none");
             Field("allowlistNames", "Allowlist", "VRChat display names, exactly as shown in game. They always have full control");
-            Field("grantTier", "Who can give control", "People at this level can hand control to others in the instance");
+            Field("grantTier", "Who can give control", "People at this level can hand control to others in the instance. Below the level that can unlock, that control ends when the player is locked");
             Field("rollCallTier", "Who can check viewers", "People at this level can ask every viewer whether the video plays for them");
             Field("transferRule", "Host change", "Open recovers fastest when the host leaves. Strict only accepts the next host in line");
 
@@ -423,23 +438,27 @@ namespace Asoyon.Editor
 
         private void Appearance()
         {
-            AsoGui.Section("Colours of the controls", "Pick three. The other tones follow from them.");
+            AsoGui.Section("Colours of the controls", "Start from one of these or pick three. The other tones follow from them.");
+            EditorGUILayout.BeginHorizontal();
+            Preset("Grayish black", AsoPalette.Black);
+            Preset("Light", AsoPalette.Light);
+            Preset("Pink", AsoPalette.Pink);
+            Preset("Green", AsoPalette.Green);
+            EditorGUILayout.EndHorizontal();
             Field("theme.accent", "Accent", "Play button, progress and whatever is on");
             Field("theme.background", "Background", "The panel. A light colour gives a light theme");
             Field("theme.text", "Text", "Text and icons");
             Field("theme.cornerStyle", "Corners", "How round panels and buttons are");
 
-            AsoTheme theme = Config.theme;
-            Color[] palette = AsoPalette.Derive(theme.accent, theme.background, theme.text);
-            AsoThemePreview.Draw(palette, AsoPalette.IsDark(theme.background), theme.cornerStyle);
-            if (GUILayout.Button("Back to the default", GUILayout.Width(150)))
-            {
-                AsoTheme original = new AsoTheme();
-                serializedObject.FindProperty("theme.accent").colorValue = original.accent;
-                serializedObject.FindProperty("theme.background").colorValue = original.background;
-                serializedObject.FindProperty("theme.text").colorValue = original.text;
-                serializedObject.FindProperty("theme.cornerStyle").intValue = (int)original.cornerStyle;
-            }
+            AsoThemePreview.Draw(AsoPalette.Derive(Config.theme), Config.theme.cornerStyle);
+        }
+
+        private void Preset(string name, AsoTheme preset)
+        {
+            if (!GUILayout.Button(name)) return;
+            serializedObject.FindProperty("theme.accent").colorValue = preset.accent;
+            serializedObject.FindProperty("theme.background").colorValue = preset.background;
+            serializedObject.FindProperty("theme.text").colorValue = preset.text;
         }
 
         private void Advanced()

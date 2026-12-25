@@ -53,7 +53,7 @@ namespace Asoyon.Tests
             VRCUnityVideoPlayer.StartResolveURLCoroutine = null;
             Assert.AreEqual("https://example.com/page 720 True", seen, "the SDK passes the URL, the resolution and the player");
 
-            // The Unity video player reports the missing file, now or after the test.
+            // The Unity video player logs the missing file at any time, even after the test.
             LogAssert.ignoreFailingMessages = true;
             AsoEditorUrlResolver.Install();
             Player().LoadURL(new VRCUrl(Clip));

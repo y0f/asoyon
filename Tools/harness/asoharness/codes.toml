@@ -1,13 +1,13 @@
-# Every code of the log format with its level, its keys in the order they are written and who writes the line.
+# Every code of the log format with its level, its keys in the written order and who writes the line.
 # AsoDiagnosticsTests keeps the list equal to the codes in AsoK; tests/test_codes.py checks real logs against it.
 # "optional" keys may be missing. Times are milliseconds. `media` is the mediaId, `obj` CORE, QUEUE, HISTORY or several with "+".
 
-# The kernel's own trouble; n is how many were lost.
+# n: how many were lost.
 "KERNEL.INBOX_FULL" = { level = "W", keys = ["n"], by = "the client it happens on" }
 "KERNEL.CMD_FULL" = { level = "E", keys = ["n"], by = "the client it happens on" }
 "KERNEL.BAD_CORE" = { level = "E", keys = ["n"], by = "the client it happens on" }
 
-# cause: DRIFT or WRAP. err: position minus target. A seek that a user asked for is no SYNC.SEEK.
+# cause: DRIFT or WRAP. err: position minus target. A seek by a user is not logged as SYNC.SEEK.
 "SYNC.SEEK" = { level = "I", keys = ["err", "lead", "cause"], by = "every client for itself" }
 "SYNC.GAVE_UP" = { level = "W", keys = ["tol"], by = "every client for itself" }
 
@@ -25,8 +25,8 @@
 "AUTH.PASSIVE" = { level = "W", keys = ["reason"], by = "the client whose role changes" }
 "AUTH.TAKEOVER" = { level = "W", keys = ["from"], by = "the client that takes the ownership" }
 
-# One REQ.SEND for each request, one REQ.RESEND for each repeat, and in the end one REQ.RESULT (OK, STALE, NOT_OWNER, TIMEOUT)
-# or REQ.REFUSE (every other reason). A request refused before it was sent has id=0 and no tries.
+# Each request ends with one REQ.RESULT (OK, STALE, NOT_OWNER, TIMEOUT) or one REQ.REFUSE (every other reason).
+# A request refused before it was sent has id=0 and no tries.
 "REQ.SEND" = { level = "I", keys = ["id", "kind"], by = "the client that asks" }
 "REQ.RESEND" = { level = "W", keys = ["id", "kind", "tries"], by = "the client that asks" }
 "REQ.RESULT" = { level = "IW", keys = ["id", "kind", "res", "tries"], by = "the client that asks" }

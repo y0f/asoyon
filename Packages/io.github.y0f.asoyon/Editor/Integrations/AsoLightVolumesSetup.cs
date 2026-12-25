@@ -31,15 +31,15 @@ namespace Asoyon.Editor
         public override string Type => Manager;
         public override string Purpose => "The screen colours the light around it.";
 
-        // Version 3 still contains the types of version 2, but only to convert old scenes. A copy outside the package manager has no
-        // version; there the light component itself shows which one it is, because version 3 moved the settings onto it.
+        // Version 3 still has the version 2 types to convert old scenes. A copy outside the package manager has no version number;
+        // there the light component tells them apart, because version 3 moved the settings onto it.
         public int Major
         {
             get
             {
                 System.Type manager = AsoForeign.Find(Manager);
                 if (manager == null) return 0;
-                // Another version comes with another type. Asking the package manager is slow.
+                // Cached per type, because asking the package manager is slow. Another version loads another type.
                 if (versioned != manager)
                 {
                     PackageInfo info = PackageInfo.FindForAssembly(manager.Assembly);
@@ -60,7 +60,7 @@ namespace Asoyon.Editor
         private string DynamicField => Major >= 3 ? "IsDynamic" : "Dynamic";
         private string SwitchType => Major >= 3 ? Manager : Setup2;
 
-        public override List<string> Open(AsoConfig config)
+        public override List<string> Missing(AsoConfig config)
         {
             List<string> open = new List<string>();
             Component[] following = Following(config);
@@ -130,7 +130,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The creator's choice: a baked volume that follows the video is black when nothing plays.
+        // Not part of Setup: a baked volume that follows the video is black when nothing plays.
         public void ColourEverything(Component average)
         {
             Component[] volumes = AsoForeign.InScene(average.gameObject.scene, Volume).ToArray();
@@ -178,7 +178,7 @@ namespace Asoyon.Editor
             return present != null ? present : Light(screen);
         }
 
-        // A child that lies on the picture and faces the viewer. The scale of the object is the size of the light.
+        // A child on the picture, facing the viewer. The object's scale is the size of the light.
         private Component Light(AsoScreen screen)
         {
             GameObject made = new GameObject(LightName);
@@ -208,8 +208,8 @@ namespace Asoyon.Editor
             return Mathf.Abs(by) > 0.0001f ? value / Mathf.Abs(by) : value;
         }
 
-        // The settings a creator sees in version 3 are Cookie and Projection. The component derives CustomTexture and ProjectionMode from
-        // them, and it rebuilds its textures when the two pairs differ, so those are left to it.
+        // Version 3 derives CustomTexture and ProjectionMode from Cookie and Projection and rebuilds its textures when they differ,
+        // so only Cookie and Projection are set.
         private void Wire(AsoConfig config, Component light)
         {
             AsoForeign.Set(light, "Cookie", OwnOutput(config));
@@ -230,19 +230,19 @@ namespace Asoyon.Editor
             return AsoForeign.Get(light, "Color").colorValue.maxColorComponent <= 0f;
         }
 
-        // Early versions 2 called it Shape.
+        // Early 2.x versions call it Shape.
         private static string ProjectionField(Component light)
         {
             return AsoForeign.Has(light, "Projection") ? "Projection" : AsoForeign.Has(light, "Shape") ? "Shape" : null;
         }
 
-        // Version 2 copies the settings of a light to its Udon behaviour when it is told to; version 3 notices the change.
+        // Version 2 copies light settings to its Udon behaviour only on request; version 3 detects changes.
         private void Refresh(Component light)
         {
             if (Major < 3) AsoForeign.Call(light, "SyncUdonScript");
         }
 
-        // What the global settings still lack.
+        // The missing manager settings, as sentences for the creator.
         private IEnumerable<string> Switches(AsoConfig config)
         {
             Component manager = AsoForeign.InScene(SceneOf(config), SwitchType).FirstOrDefault();
@@ -266,7 +266,7 @@ namespace Asoyon.Editor
                 manager = AsoForeign.Add(made, SwitchType);
             }
             AsoForeign.Set(manager, "AutoUpdateTextures", true);
-            // Lights that are carried around need their positions refreshed as well.
+            // Moving lights also need their positions refreshed.
             if (Carried(config)) AsoForeign.Set(manager, "AutoUpdateVolumes", true);
             Refresh(manager);
         }
@@ -303,7 +303,7 @@ namespace Asoyon.Editor
             return Following(config).Length > 0 || Averages(config).Any(average => AsoForeign.Is(average, "TargetRenderTexture", AsoPlayerTextures.Output(config)));
         }
 
-        // Lights that show the video and would keep its first picture.
+        // Lights that show the video but would keep its first frame.
         public Component[] Frozen(AsoConfig config)
         {
             Component[] following = Following(config);
@@ -329,7 +329,7 @@ namespace Asoyon.Editor
             return screen.GetComponentsInChildren(type, true).FirstOrDefault(light => light.transform.parent == screen.transform && AsoForeign.Is(light, LightTypeField, AreaLight));
         }
 
-        // A TV GI that reads another player's texture is that player's.
+        // A TV GI that reads another player's texture belongs to that player.
         private static Component[] Averages(AsoConfig config)
         {
             return AsoForeign.InScene(SceneOf(config), Average).Where(average =>

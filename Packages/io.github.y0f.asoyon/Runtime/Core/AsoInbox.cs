@@ -47,7 +47,7 @@ namespace Asoyon.Core
             return ((int[])bag[AsoK.BAG_I])[AsoK.I_INBOX_COUNT];
         }
 
-        // Null arrays discard that part of the event.
+        // A null array discards that part of the event.
         public static int Take(object[] bag, int[] argI, double[] argD, object[] argO)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -78,7 +78,7 @@ namespace Asoyon.Core
             return ev;
         }
 
-        // The event Take would return, 0 when nothing waits.
+        // 0 when nothing waits.
         public static int PeekEvent(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -107,7 +107,7 @@ namespace Asoyon.Core
             return ((object[])bag[AsoK.BAG_INBOX_O])[bi[AsoK.I_INBOX_HEAD] * AsoK.ARG_O + index];
         }
 
-        // The events nothing sends a second time keep INBOX_RESERVE records for themselves.
+        // Events that nothing sends a second time may use the INBOX_RESERVE records.
         private static bool Reserved(int ev)
         {
             return ev == AsoK.EV_INIT || ev == AsoK.EV_ENABLE || ev == AsoK.EV_TIMER || ev == AsoK.EV_SLOT_GRANTED

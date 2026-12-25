@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Asoyon.Tests
 {
-    // VRCLightVolumes.LightVolumeSetup 2: the switches are here, not on the manager.
+    // VRCLightVolumes.LightVolumeSetup 2, which has the switches that version 3 has on the manager.
     public class AsoLightVolumeSetupStandIn : MonoBehaviour
     {
         public bool AutoUpdateVolumes;

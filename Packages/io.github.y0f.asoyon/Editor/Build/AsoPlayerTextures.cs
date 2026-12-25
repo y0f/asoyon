@@ -11,15 +11,15 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Size, mipmaps and ownership of the render textures are properties of assets, so they are set while editing.
-    // The assets of the package are never written: a player that needs another setting gets copies.
+    // Texture size and mipmaps are asset properties, so they are set in edit mode.
+    // Package assets are never written: a player that needs other settings gets copies.
     public static class AsoPlayerTextures
     {
         public const string DataFolder = "Assets/AsoyonData";
         public const int Height = 1080;
         public const int MaxSide = 4096;
 
-        // The player of this texture, the texture and the copy that took its place. What referred to the first one has to follow.
+        // Arguments: the player, its old texture and the copy that replaced it. References to the old one must follow.
         public static event Action<AsoConfig, Texture, Texture> Replaced;
 
         public static CustomRenderTexture Output(AsoConfig config)
@@ -74,11 +74,11 @@ namespace Asoyon.Editor
             return output.width == size.x && output.height == size.y && output.useMipMap == WantedMipmaps(config);
         }
 
-        // Brings the output texture in line with the settings of the player, on copies if it still uses the package's.
+        // Applies the player's settings to the output texture, on copies if the texture is packaged or shared.
         public static void Apply(AsoConfig config)
         {
             if (Matches(config)) return;
-            // Read before the copy: the lighting packages still refer to the old texture afterwards.
+            // Read before MakeOwn: the lighting packages may still refer to the old texture afterwards.
             Vector2Int size = WantedSize(config);
             bool mipmaps = WantedMipmaps(config);
             if (IsPackaged(Output(config)) || Shared(config)) MakeOwn(config);
@@ -93,11 +93,11 @@ namespace Asoyon.Editor
             AssetDatabase.SaveAssetIfDirty(output);
         }
 
-        // Copies of the three textures and of the materials that draw into them: two textures with one material show one video.
+        // Also copies the materials that draw into the textures: two textures with one material show the same video.
         public static void MakeOwn(AsoConfig config)
         {
             string folder = SceneFolder(config.gameObject.scene);
-            // A shared texture stays with the other player, and so does what reads it.
+            // A shared texture stays with the other player, and so do the references to it.
             bool alone = !Shared(config);
             Texture[] before = { Output(config), Global(config), Raw(config) };
             Undo.RecordObject(config, "Give the player its own textures");
@@ -115,7 +115,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The scripts, pictures and materials of the creator: nothing draws into the old texture any more.
+        // Points the scene's scripts and the creator's materials to the new texture; nothing draws into the old one.
         private static void Follow(Scene scene, Texture from, Texture to)
         {
             AsoValidatorFixes.Repoint(scene, from, to);
@@ -134,7 +134,12 @@ namespace Asoyon.Editor
 
         public static string SceneFolder(Scene scene)
         {
-            string name = string.IsNullOrEmpty(scene.name) ? "Untitled" : scene.name;
+            return EnsureFolder(string.IsNullOrEmpty(scene.name) ? "Untitled" : scene.name);
+        }
+
+        // Returns the folder with this name in DataFolder and makes it if needed.
+        public static string EnsureFolder(string name)
+        {
             string folder = DataFolder + "/" + name;
             if (!AssetDatabase.IsValidFolder(DataFolder)) AssetDatabase.CreateFolder("Assets", "AsoyonData");
             if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(DataFolder, name);
@@ -180,8 +185,7 @@ namespace Asoyon.Editor
             return AsoLtcgiSetup.Emitter(screen) != null;
         }
 
-        // LTCGI and Light Volumes blur the picture by reading its small mip levels. Any field of theirs that holds the texture counts,
-        // so the test does not depend on their version.
+        // LTCGI and Light Volumes need mipmaps to blur the picture. Checks every field, to not depend on their version.
         private static bool SampledByLighting(AsoConfig config)
         {
             CustomRenderTexture output = Output(config);

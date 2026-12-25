@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Every change the playlist window makes. Each is one step for Undo.
+    // Each change is one undo step.
     public static class AsoPlaylistEdit
     {
         public static void Change(AsoPlaylist list, string name, Action change)
@@ -21,7 +21,7 @@ namespace Asoyon.Editor
             PrefabUtility.RecordPrefabInstancePropertyModifications(list);
         }
 
-        // at < 0 means at the end.
+        // at < 0 appends.
         public static List<AsoPlaylistRow> Insert(AsoPlaylist list, int at, IList<AsoPlaylistEntry> entries, string name = "Add videos")
         {
             int count = Count(list);
@@ -44,7 +44,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // at counts the videos of target as they are before the move, so a drop below the last selected row is no move.
+        // at is an index in target before the move, so a drop directly below the selected rows changes nothing.
         public static List<AsoPlaylistRow> Move(IList<AsoPlaylistRow> rows, AsoPlaylist target, int at)
         {
             if (at < 0 || at > Count(target)) at = Count(target);
@@ -64,7 +64,7 @@ namespace Asoyon.Editor
             return added;
         }
 
-        // Links are objects: a copy that shared one would change together with the original.
+        // VRCUrl is a class: a shared instance would change in both entries.
         public static AsoPlaylistEntry Copy(AsoPlaylistEntry entry)
         {
             return new AsoPlaylistEntry
@@ -109,7 +109,7 @@ namespace Asoyon.Editor
             return list.entries != null ? list.entries.Length : 0;
         }
 
-        // A script can leave rows empty. Unity saves each as an empty video, and so they are shown.
+        // A script can leave null rows. Unity saves them as empty entries, so they are shown as such.
         public static void FillEmpty(AsoPlaylist list)
         {
             for (int i = 0; i < Count(list); i++)
@@ -123,7 +123,7 @@ namespace Asoyon.Editor
             return Enumerable.Range(0, Count(list)).Select(i => new AsoPlaylistRow(list, i));
         }
 
-        // The videos that an earlier video of the same playlist already plays. The same video in two playlists is no mistake.
+        // Videos whose link occurs earlier in the same playlist. The same video in two playlists is allowed.
         public static List<AsoPlaylistRow> Repeats(IEnumerable<AsoPlaylist> lists)
         {
             List<AsoPlaylistRow> repeats = new List<AsoPlaylistRow>();
@@ -140,13 +140,13 @@ namespace Asoyon.Editor
             Change(list, "Reverse playlist", () => Array.Reverse(list.entries));
         }
 
-        // Untitled videos stay in their order at the end.
+        // Videos without a title go last and keep their order.
         public static void SortByTitle(AsoPlaylist list)
         {
             Change(list, "Sort playlist", () => list.entries = list.entries.OrderBy(entry => string.IsNullOrWhiteSpace(entry.title)).ThenBy(entry => entry.title, StringComparer.CurrentCultureIgnoreCase).ToArray());
         }
 
-        // Fills empty titles only; what the creator typed stays.
+        // Fills only empty titles.
         public static int SetTitles(IEnumerable<AsoPlaylist> lists, IDictionary<string, string> titles)
         {
             int count = 0;
@@ -160,7 +160,7 @@ namespace Asoyon.Editor
             return count;
         }
 
-        // Fills empty mobile links, or adds a version to each video that does not have it yet.
+        // Fills empty mobile links, or adds a version to each video that does not have it.
         public static int MakeLinks(IEnumerable<AsoPlaylistRow> rows, string template, bool asVersion)
         {
             int count = 0;
@@ -199,13 +199,13 @@ namespace Asoyon.Editor
             {
                 list.playlistName = name;
                 string wanted = name.Replace('/', '-');
-                // Its own first name must not count as one that is taken.
+                // Skipped when the name already fits, because the unique name check would count this object itself.
                 if (list.name != wanted) list.name = GameObjectUtility.GetUniqueNameForSibling(list.transform.parent, wanted);
             }
             return list;
         }
 
-        // The objects of a prefab keep their order in its instances. They can be removed.
+        // Unity does not allow reordering prefab objects in an instance, but they can be removed.
         public static bool IsFixed(AsoPlaylist list)
         {
             return PrefabUtility.IsPartOfPrefabInstance(list) && !PrefabUtility.IsAddedGameObjectOverride(list.gameObject);
@@ -216,7 +216,7 @@ namespace Asoyon.Editor
             Undo.DestroyObjectImmediate(list.gameObject);
         }
 
-        // Puts list before another one, or last when before is null.
+        // Moves list before another one, or last when before is null.
         public static void MovePlaylist(AsoPlaylist list, AsoPlaylist before)
         {
             Transform parent = list.transform.parent;
@@ -227,7 +227,7 @@ namespace Asoyon.Editor
             list.transform.SetSiblingIndex(to);
         }
 
-        // Takes over playlists the creator accepted. Without a target each becomes a playlist of its own.
+        // Without a target, each playlist becomes a new one.
         public static List<AsoPlaylistRow> Import(AsoConfig config, AsoPlaylist target, IList<AsoImportedPlaylist> playlists)
         {
             List<AsoPlaylistRow> added = new List<AsoPlaylistRow>();
@@ -235,7 +235,7 @@ namespace Asoyon.Editor
             {
                 foreach (KeyValuePair<AsoPlaylistSubtitle, string> pair in imported.SubtitleFiles) ReadSubtitles(pair.Key, pair.Value);
                 AsoPlaylist list = target != null ? target : AddPlaylist(config, imported.Name);
-                // Accepted twice, the same result must not give two rows one object.
+                // Copied, so accepting the same result twice does not share entries.
                 added.AddRange(Insert(list, -1, imported.Entries.Select(Copy).ToList(), "Import playlists"));
             }
             return added;
@@ -248,7 +248,7 @@ namespace Asoyon.Editor
                 AsoSubtitleImport.Import(track, path);
                 return;
             }
-            // The UTF-8 copy of a file whose encoding the playlist file cannot name.
+            // A UTF-8 copy is a TextAsset already; other subtitle files have to be imported.
             track.file = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
             if (track.file == null) AsoSubtitleImport.Import(track, path);
         }

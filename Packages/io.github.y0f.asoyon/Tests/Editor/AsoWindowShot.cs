@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Asoyon.Tests
 {
-    // Draws an open window at once, so that an error in it fails the test. With ASO_SHOTS set to a folder it also saves a picture.
+    // Draws an open window immediately, so that an error in it fails the test. If ASO_SHOTS names a folder, it also saves a picture there.
     public static class AsoWindowShot
     {
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;

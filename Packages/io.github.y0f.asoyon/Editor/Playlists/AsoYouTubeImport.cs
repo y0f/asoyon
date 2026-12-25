@@ -6,23 +6,23 @@ using System.Threading.Tasks;
 
 namespace Asoyon.Editor
 {
-    // The videos of a YouTube playlist. A full yt-dlp that the creator picked is asked first. The one of the VRChat client cannot list
-    // a playlist, so without a full one the public page of the playlist is read.
+    // Uses a full yt-dlp if the creator picked one. The one of the VRChat client cannot list a playlist, so otherwise the public
+    // playlist page is read.
     public static class AsoYouTubeImport
     {
         public const string SITE = "https://www.youtube.com";
 
         private const double TIMEOUT = 120.0;
-        // YouTube playlists hold up to 5,000 videos, 100 to a page.
+        // YouTube playlists hold up to 5,000 videos, 100 per page.
         private const int MAX_PAGES = 60;
         private const string NoList = "This is not a link to a YouTube playlist. Open the playlist on YouTube and copy the address; it has list= in it.";
 
-        // The path of the binary is "" when there is none. progress gets the number of videos so far, on any thread.
+        // binary is "" when there is none. progress gets the number of videos so far and can run on any thread.
         public static async Task<AsoImportResult> Read(string link, string binary, string site, Action<int> progress, CancellationToken token)
         {
             string id = AsoPlaylistLinks.YouTubeList(link);
             if (id.Length == 0) return AsoImportResult.Failed(NoList);
-            // Mixes start with RD. "Watch later" and "Liked videos" belong to an account.
+            // Mix ids start with RD.
             if (id.StartsWith("RD", StringComparison.Ordinal)) return AsoImportResult.Failed("This is a mix, which YouTube makes anew for every viewer. Save its videos to a playlist of your own and use the link of that playlist.");
 
             if (binary.Length > 0 && binary != AsoYtDlp.ClientPath)
@@ -71,7 +71,7 @@ namespace Asoyon.Editor
             AsoImportedPlaylist list = new AsoImportedPlaylist { Name = AsoJson.Text(AsoJson.Get(root, "title")).Trim() };
             int gone = 0;
             foreach (object video in AsoJson.Get(root, "entries") as List<object> ?? new List<object>()) Add(list, AsoJson.Text(AsoJson.Get(video, "id")), AsoJson.Text(AsoJson.Get(video, "title")), ref gone);
-            return Result(list, gone);
+            return Result(list, gone, 0);
         }
 
         private static async Task<AsoImportResult> ReadPages(string id, string site, Action<int> progress, CancellationToken token)
@@ -86,8 +86,8 @@ namespace Asoyon.Editor
             if (page.Alert.Length > 0 && page.Videos.Count == 0) return AsoImportResult.Failed(Refused(page.Alert));
 
             AsoImportedPlaylist list = new AsoImportedPlaylist { Name = page.Title };
-            int gone = 0;
-            string more = Take(list, page, ref gone);
+            int gone = 0, unknown = 0;
+            string more = Take(list, page, ref gone, ref unknown);
             string version = page.ClientVersion;
             for (int count = 1; more.Length > 0; count++)
             {
@@ -98,9 +98,9 @@ namespace Asoyon.Editor
                     list.Notes.Add("YouTube gave only the first " + list.Entries.Count + " videos. Try again later, or pick a full yt-dlp in Tools > asoyon > Settings to read the rest.");
                     break;
                 }
-                more = Take(list, page, ref gone);
+                more = Take(list, page, ref gone, ref unknown);
             }
-            return Result(list, gone);
+            return Result(list, gone, unknown);
         }
 
         private static async Task<AsoYouTubePage> Next(string site, string version, string more, CancellationToken token)
@@ -110,10 +110,10 @@ namespace Asoyon.Editor
             return answer.Ok ? await Task.Run(() => AsoYouTubePage.FromJson(answer.Text), token).ConfigureAwait(false) : null;
         }
 
-        private static string Take(AsoImportedPlaylist list, AsoYouTubePage page, ref int gone)
+        private static string Take(AsoImportedPlaylist list, AsoYouTubePage page, ref int gone, ref int unknown)
         {
             foreach (KeyValuePair<string, string> video in page.Videos) Add(list, video.Key, video.Value, ref gone);
-            if (page.Unknown > 0) list.Notes.Add(page.Unknown + " items are of a kind asoyon does not know and were left out. Add their links by hand.");
+            unknown += page.Unknown;
             return page.More;
         }
 
@@ -123,11 +123,13 @@ namespace Asoyon.Editor
             else list.Add(title, SITE + "/watch?v=" + id);
         }
 
-        private static AsoImportResult Result(AsoImportedPlaylist list, int gone)
+        private static AsoImportResult Result(AsoImportedPlaylist list, int gone, int unknown)
         {
             if (list.Name.Length == 0) list.Name = "YouTube playlist";
             list.Source = "YouTube";
             if (gone > 0) list.Notes.Add((gone == 1 ? "1 video was" : gone + " videos were") + " left out: private or deleted.");
+            if (unknown == 1) list.Notes.Add("1 item is of a kind asoyon does not know and was left out. Add its link by hand.");
+            if (unknown > 1) list.Notes.Add(unknown + " items are of a kind asoyon does not know and were left out. Add their links by hand.");
             if (list.Entries.Count == 0) return AsoImportResult.Failed("This playlist has no videos that everyone can watch.");
             AsoImportResult result = new AsoImportResult();
             result.Playlists.Add(list);

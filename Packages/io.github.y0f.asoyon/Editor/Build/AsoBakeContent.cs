@@ -7,22 +7,42 @@ using VRC.SDKBase;
 
 namespace Asoyon.Editor
 {
-    // The playlists of a player as the flat arrays.
+    // Writes the playlists of a player into the flat arrays of AsoContent.
     public static class AsoBakeContent
     {
-        // The heights of the resolution tiers of AsoRemap, tier 1 first.
+        // Heights of the AsoRemap resolution tiers, tier 1 first.
         public static readonly int[] Tiers = { 144, 240, 360, 480, 720, 1080, 1440, 2160, 4320 };
 
+        public const string OffLabel = "switched off, not in the world";
+
+        // Every playlist the creator made, for the editor.
         public static AsoPlaylist[] Playlists(AsoConfig config)
         {
             Transform content = config.transform.Find("Content");
             return content != null ? content.GetComponentsInChildren<AsoPlaylist>(true) : new AsoPlaylist[0];
         }
 
+        public static AsoPlaylist[] InWorld(AsoConfig config)
+        {
+            return Playlists(config).Where(list => !SwitchedOff(list)).ToArray();
+        }
+
+        // Looks no higher than Content, so a player that is switched off keeps its playlists.
+        public static bool SwitchedOff(AsoPlaylist list)
+        {
+            AsoContent content = list.GetComponentInParent<AsoContent>(true);
+            if (content == null) return false;
+            for (Transform at = list.transform; at != content.transform; at = at.parent)
+            {
+                if (!at.gameObject.activeSelf) return true;
+            }
+            return false;
+        }
+
         public static void Bake(AsoPlayerParts parts)
         {
             AsoContent content = parts.Content;
-            AsoPlaylist[] lists = Playlists(parts.Config);
+            AsoPlaylist[] lists = InWorld(parts.Config);
             AsoPlaylistEntry[] tracks = lists.SelectMany(Entries).ToArray();
             AsoPlaylistVariant[] variants = tracks.SelectMany(Variants).ToArray();
             AsoPlaylistSubtitle[] subtitles = tracks.SelectMany(Subtitles).ToArray();
@@ -48,7 +68,7 @@ namespace Asoyon.Editor
             return string.IsNullOrWhiteSpace(list.playlistName) ? list.name : list.playlistName.Trim();
         }
 
-        // The rule means "for viewers whose maximum is at least this", so a height between two tiers takes the higher one.
+        // A rule matches viewers whose maximum is at least this, so a height between two tiers takes the higher one.
         public static int Tier(int height)
         {
             if (height <= 0) return 0;
@@ -90,7 +110,7 @@ namespace Asoyon.Editor
             return track.variants ?? new AsoPlaylistVariant[0];
         }
 
-        // A row that names neither a file nor a link offers the viewer nothing.
+        // Skips rows with neither a file nor a link.
         private static AsoPlaylistSubtitle[] Subtitles(AsoPlaylistEntry track)
         {
             if (track.subtitles == null) return new AsoPlaylistSubtitle[0];

@@ -9,7 +9,7 @@ using Asoyon.Core;
 
 namespace Asoyon.Editor
 {
-    // Links as people paste them, and which of them mean the same video.
+    // Parses pasted links and compares which of them are the same video.
     public static class AsoPlaylistLinks
     {
         private static readonly Regex Link = new Regex(@"(?:(?:https?|rtspt?|rtspu|rtmps?)://|(?<![\w.@/-])(?:www\.|m\.)?(?:youtube\.com|youtu\.be|vimeo\.com|twitch\.tv|soundcloud\.com|nicovideo\.jp)/)(?:(?![,;](?:https?|rtspt?|rtspu|rtmps?)://)[^\s<>""|])+", RegexOptions.IgnoreCase);
@@ -19,7 +19,7 @@ namespace Asoyon.Editor
         private static readonly Regex VideoId = new Regex(@"^[A-Za-z0-9_-]{11}$");
         private static readonly Regex ListId = new Regex(@"^[A-Za-z0-9_-]{10,}$");
 
-        // One video per line: a link, with its title before or after it, and an optional second link for mobile. ignored takes the lines without a link.
+        // One video per line: a link with a title before or after it, and an optional second link for mobile. ignored gets lines without a link.
         public static AsoImportedPlaylist Parse(string text, List<string> ignored)
         {
             AsoImportedPlaylist list = new AsoImportedPlaylist();
@@ -42,7 +42,7 @@ namespace Asoyon.Editor
                 {
                     Match last = links[links.Length - 1];
                     int after = links[0].Index + links[0].Length;
-                    // Between two links, as in a table with the title in the middle.
+                    // Text between two links is the title, as in a table with the title in the middle.
                     title = links.Length == 2 ? Words(line.Substring(after, last.Index - after), false) : "";
                     if (title.Length == 0) title = Words(line.Substring(last.Index + last.Length), false);
                 }
@@ -52,7 +52,7 @@ namespace Asoyon.Editor
                     playlists++;
                     continue;
                 }
-                // Several links on a line without words between them are a pair only when there are two.
+                // Two links are a PC and mobile pair; more are separate videos.
                 if (links.Length <= 2) list.Add(title, url, links.Length == 2 ? Clean(links[1].Value) : "");
                 else foreach (Match link in links) list.Add("", Clean(link.Value));
             }
@@ -60,7 +60,7 @@ namespace Asoyon.Editor
             return list;
         }
 
-        // Without what stands between a title and its link. Quotes go when they hold the whole title, and one without a partner belongs to the link.
+        // Strips separators and quotes around the whole title. An unpaired quote belongs to the link.
         private static string Words(string text, bool before)
         {
             text = text.Trim(Separators);
@@ -70,7 +70,7 @@ namespace Asoyon.Editor
 
         private static string Clean(string link)
         {
-            // A bracket that closes one inside the link belongs to it, as in Ferry_(2020).
+            // Keeps a closing bracket that has its opening one inside the link, as in Ferry_(2020).
             while (link.Length > 0 && (".,;'".IndexOf(link[link.Length - 1]) >= 0 || Loose(link, '(', ')') || Loose(link, '[', ']'))) link = link.Substring(0, link.Length - 1);
             return link.Contains("://") ? link : "https://" + link;
         }
@@ -80,7 +80,7 @@ namespace Asoyon.Editor
             return link[link.Length - 1] == close && link.Count(letter => letter == close) > link.Count(letter => letter == open);
         }
 
-        // A table saved by a spreadsheet, as lines with a tab between the cells. Such a program uses a semicolon where the comma is in numbers.
+        // Turns CSV into lines with tab-separated cells. Spreadsheets use semicolons in locales with a decimal comma.
         public static string FromCsv(string text)
         {
             int commas = 0, semicolons = 0;
@@ -100,7 +100,7 @@ namespace Asoyon.Editor
                 char letter = text[i];
                 if (letter == '"')
                 {
-                    // Two quotes inside a cell are one that belongs to the text.
+                    // Two quotes inside a cell are one escaped quote.
                     if (quoted && i + 1 < text.Length && text[i + 1] == '"') lines.Append(text[i++]);
                     else quoted = !quoted;
                 }
@@ -110,7 +110,7 @@ namespace Asoyon.Editor
             return lines.ToString();
         }
 
-        // The part of a link that says which video it is, so that youtu.be/x and youtube.com/watch?v=x are the same. A different start is a different video.
+        // Identifies the video, so youtu.be/x and youtube.com/watch?v=x are equal. Another start time is another video.
         public static string Key(string url)
         {
             url = (url ?? "").Trim();
@@ -122,7 +122,7 @@ namespace Asoyon.Editor
             return address.Scheme + "://" + address.Authority + (slash < 0 ? "/" : path.Substring(slash));
         }
 
-        // The id of the video a YouTube link plays, or "".
+        // The video id of a YouTube link, or "".
         public static string YouTubeVideo(string url)
         {
             if (!IsYouTube(url, out Uri address)) return "";
@@ -133,7 +133,7 @@ namespace Asoyon.Editor
             return VideoId.IsMatch(id) ? id : "";
         }
 
-        // The id of the playlist a YouTube link names, or "". An id on its own is taken as well.
+        // The playlist id of a YouTube link, or "". Also accepts a bare playlist id.
         public static string YouTubeList(string text)
         {
             text = (text ?? "").Trim();

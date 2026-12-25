@@ -2,8 +2,8 @@ using System.Text;
 
 namespace Asoyon.Tests
 {
-    // A synthetic watch page with the shape measured on 2026-12-23: 1,418,027 bytes,
-    // the <title> element at byte offset 827,418. It is ASCII, so bytes and characters are the same count.
+    // Synthetic page with the size and <title> offset measured on a real YouTube watch page.
+    // It is ASCII, so bytes and characters are the same count.
     public static class AsoTitlePageFixture
     {
         public const int Length = 1418027;

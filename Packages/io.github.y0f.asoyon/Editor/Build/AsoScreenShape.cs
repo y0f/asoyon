@@ -7,8 +7,10 @@ namespace Asoyon.Editor
 {
     public static class AsoScreenShape
     {
-        // In the space of the screen object with its scale applied. Rotation turns a quad to the picture: forward leads away from
-        // the viewer, up is the top edge. Front is the middle of the side the viewer sees.
+        private const string MirrorFlip = "_AsoMirrorFlip";
+
+        // In the space of the screen object with its scale applied. Rotation: forward points away from the viewer, up to the top edge.
+        // Front is the centre of the side the viewer sees.
         public readonly struct Face
         {
             public readonly Quaternion Rotation;
@@ -23,7 +25,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Width over height, or 0 when the shape has none (a sphere, no mesh) and the material keeps its own value.
+        // Width divided by height, or 0 when the shape has none (sphere, no mesh) and the material keeps its own value.
         public static float Aspect(AsoScreen screen)
         {
             if (screen.aspect > 0f) return screen.aspect;
@@ -32,8 +34,8 @@ namespace Asoyon.Editor
             return size.y > 0.0001f ? size.x / size.y : 0f;
         }
 
-        // The side of the mesh that shows the picture, as the texture coordinates lay it out. A mesh whose sides look every way,
-        // like a cube, counts as a quad on the front of its bounds; its thinnest axis is then its depth.
+        // The picture side of the mesh, derived from its UVs. A mesh that faces all ways, like a cube, counts as a quad
+        // on the front of its bounds.
         public static Face FaceOf(AsoScreen screen)
         {
             Vector3 scale = Absolute(screen.transform.lossyScale);
@@ -86,7 +88,16 @@ namespace Asoyon.Editor
             return new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
         }
 
-        // The packaged material that fits the kind and the GI switch. A creator's own material is never replaced.
+        // A copy, because the screens of a scene share their materials.
+        public static Material WithoutMirrorFlip(Material material)
+        {
+            if (material == null || !material.HasProperty(MirrorFlip)) return material;
+            Material copy = new Material(material);
+            copy.SetFloat(MirrorFlip, 0f);
+            return copy;
+        }
+
+        // Picks the packaged material for the kind and GI setting. A creator's own material is never replaced.
         public static Material MaterialFor(AsoScreen screen, Material current)
         {
             string path = current == null ? AsoAssets.Screen : AssetDatabase.GetAssetPath(current);

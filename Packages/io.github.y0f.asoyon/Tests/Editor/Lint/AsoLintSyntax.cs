@@ -13,7 +13,7 @@ namespace Asoyon.Tests
             return node.DescendantNodes().OfType<T>();
         }
 
-        // The name a call is made by: Foo(), x.Foo() and x?.Foo() all give "Foo".
+        // Foo(), x.Foo() and x?.Foo() all give "Foo".
         public static string InvokedName(InvocationExpressionSyntax call)
         {
             return RightName(call.Expression);
@@ -32,7 +32,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // The type or object a member is reached through: "Networking" for Networking.GetOwner and VRC.SDKBase.Networking.GetOwner.
+        // "Networking" for both Networking.GetOwner and VRC.SDKBase.Networking.GetOwner.
         public static string ReceiverName(InvocationExpressionSyntax call)
         {
             MemberAccessExpressionSyntax access = call.Expression as MemberAccessExpressionSyntax;
@@ -45,7 +45,7 @@ namespace Asoyon.Tests
             return expression;
         }
 
-        // The method, accessor or constructor a node belongs to.
+        // The method, accessor or constructor that contains the node.
         public static SyntaxNode Member(SyntaxNode node)
         {
             for (SyntaxNode n = node.Parent; n != null; n = n.Parent)

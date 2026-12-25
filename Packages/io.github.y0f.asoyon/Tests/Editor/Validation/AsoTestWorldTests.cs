@@ -21,7 +21,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // The saved scene of the manual checklist. With ASO_SHOTS set to a folder, pictures of it are written there.
+    // The saved scene of the manual checklist. If ASO_SHOTS names a folder, pictures of it are saved there.
     public class AsoTestWorldTests
     {
         private const string ScenePath = "Assets/AsoyonDev/TestWorld/AsoyonTestWorld.unity";
@@ -42,7 +42,7 @@ namespace Asoyon.Tests
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         }
 
-        // The class is in the assembly of the project, which a test assembly cannot refer to.
+        // The class is in the project's own assembly, which a test assembly cannot reference.
         private UdonSharpBehaviour[] Stations()
         {
             return AsoSceneProcessor.InScene<UdonSharpBehaviour>(scene).Where(behaviour => behaviour.GetType().Name == "AsoTestStation").OrderBy(station => Get<int>(station, "number")).ToArray();
@@ -75,7 +75,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, players.Count(player => player.publishGlobals));
         }
 
-        // A film of any shape has to fit on it undistorted.
+        // A video of any shape must fit on it undistorted.
         [Test]
         public void OneScreenShowsWhatAvatarsSee()
         {
@@ -93,7 +93,7 @@ namespace Asoyon.Tests
             return bounds;
         }
 
-        // It opens at the start, because the player of the test world has it on.
+        // The panel is open at start, because the player of the test world has it switched on.
         private GameObject DebugPanel()
         {
             AsoConfig main = AsoSceneProcessor.InScene<AsoConfig>(scene).Single(player => player.debugPanel);

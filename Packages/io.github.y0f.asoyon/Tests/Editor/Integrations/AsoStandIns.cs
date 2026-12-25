@@ -4,7 +4,7 @@ using Asoyon.Editor;
 
 namespace Asoyon.Tests
 {
-    // All four packages as stand-ins, also in a project that has the real ones.
+    // Replaces all four packages with stand-ins, also in a project that has the real ones.
     public sealed class AsoStandIns : IDisposable
     {
         private readonly Func<string, Type> before = AsoForeign.Find;

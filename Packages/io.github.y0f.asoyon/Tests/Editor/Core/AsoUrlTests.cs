@@ -72,7 +72,7 @@ namespace Asoyon.Tests
             {
                 Assert.IsTrue(AsoUrl.IsLiveScheme(scheme + "://host/stream"), scheme);
                 Assert.IsTrue(AsoUrl.IsLiveScheme(scheme.ToUpperInvariant() + "://host/stream"), scheme);
-                Assert.AreEqual(AVPro, AsoUrl.PickBackend(scheme + "://host/stream", 0, Unity, Unity, PC, Unity, true, false), scheme);
+                Assert.AreEqual(AVPro, AsoUrl.PickBackend(scheme + "://host/stream", 0, Unity, Unity, Unity, true, false), scheme);
             }
         }
 
@@ -90,6 +90,30 @@ namespace Asoyon.Tests
         public void OtherSchemesAreNotLive(string text)
         {
             Assert.IsFalse(AsoUrl.IsLiveScheme(text));
+        }
+
+        [TestCase("https://www.twitch.tv/someone", true)]
+        [TestCase("https://twitch.tv/Someone/", true)]
+        [TestCase("https://m.twitch.tv/someone?tt_content=x", true)]
+        [TestCase("https://stream.vrcdn.live/live/someone.live.ts", true)]
+        [TestCase("HTTPS://STREAM.VRCDN.LIVE/live/someone", true)]
+        [TestCase("https://www.twitch.tv/videos/123", false)]
+        [TestCase("https://www.twitch.tv/someone/clip/Name", false)]
+        [TestCase("https://www.twitch.tv/someone/videos", false)]
+        [TestCase("https://clips.twitch.tv/Name", false)]
+        [TestCase("https://www.twitch.tv", false)]
+        [TestCase("https://www.twitch.tv/", false)]
+        [TestCase("https://www.twitch.tv/?x=/someone", false)]
+        [TestCase("https://nottwitch.tv/someone", false)]
+        [TestCase("https://a.com/twitch.tv/someone", false)]
+        [TestCase("https://www.youtube.com/live/abc", false)]
+        [TestCase("https://vrcdn.live/", false)]
+        [TestCase("twitch.tv/someone", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void AKnownStreamIsLiveAndARecordingIsNot(string text, bool expected)
+        {
+            Assert.AreEqual(expected, AsoUrl.IsKnownLive(text));
         }
 
         [TestCase("https://a.com/v.mp4", ".mp4", true)]
@@ -169,7 +193,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(expected, AsoUrl.StartSeconds(text));
         }
 
-        // text, entryFlags, syncedHint, viewerOverride, defaultBackend, preferUnityForFiles, inEditor
         [TestCase("rtsp://cam/stream", AsoK.EF_LIVE | HintAVPro, AVPro, AVPro, AVPro, false, true, Unity, TestName = "PickBackend rule 1: the editor always gets Unity")]
         [TestCase("https://a.com/live.m3u8", 0, Auto, Auto, Auto, false, true, Unity, TestName = "PickBackend rule 1 beats the stream extension")]
         [TestCase("rtmp://a/live", HintUnity, Unity, Unity, Unity, true, false, AVPro, TestName = "PickBackend rule 2: a live scheme beats override, hints and default")]
@@ -206,11 +229,7 @@ namespace Asoyon.Tests
         [TestCase(null, 0, Auto, Auto, Unity, true, false, Unity, TestName = "PickBackend: null text")]
         public void PickBackend(string text, int entryFlags, int syncedHint, int viewerOverride, int defaultBackend, bool preferUnityForFiles, bool inEditor, int expected)
         {
-            int[] platforms = { PC, Android, IOS };
-            foreach (int platform in platforms)
-            {
-                Assert.AreEqual(expected, AsoUrl.PickBackend(text, entryFlags, syncedHint, viewerOverride, platform, defaultBackend, preferUnityForFiles, inEditor));
-            }
+            Assert.AreEqual(expected, AsoUrl.PickBackend(text, entryFlags, syncedHint, viewerOverride, defaultBackend, preferUnityForFiles, inEditor));
         }
 
         [TestCase("http://a.com/v.mp4", PC, true, false, false, AsoK.FAIL_NONE)]

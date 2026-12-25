@@ -296,7 +296,7 @@ def evaluate(scenario, timeline, now=None, final=False):
         end = next((e for e in events if scenario.end.search(e.text)), None)
         if end is not None:
             events = [e for e in events if _is_before(e, end)]
-            # Another client may not have flushed its lines up to the marker yet.
+            # Another client may not have flushed its lines before the marker yet.
             final = final or (now is not None and now > end.rel)
 
     results, aliases = {}, {}

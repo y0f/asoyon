@@ -3,7 +3,7 @@ namespace Asoyon.Core
 {
     public static class AsoRemap
     {
-        // Layout of a variantRule element. A zero field puts no condition on the client.
+        // Layout of a variantRule element. A zero field sets no condition.
         public const int VR_PLATFORM_MASK = 0x7;        // bit n: PLATFORM_* n
         public const int VR_BACKEND_SHIFT = 3;
         public const int VR_BACKEND_MASK = 0x18;        // BACKEND_UNITY or BACKEND_AVPRO

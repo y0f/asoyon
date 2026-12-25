@@ -2,8 +2,7 @@
 #if !COMPILER_UDONSHARP
 namespace Asoyon.Core
 {
-    // One switch id per mechanism the simulator can turn off. A test puts an id into bag slot SLOT and the mechanism is off
-    // for that client. Nothing here, and no call of Off, is compiled into an Udon program.
+    // Simulator only: an id in bag slot SLOT turns that mechanism off for the client. No call of Off may be compiled into Udon.
     internal static class AsoMut
     {
         internal const int SLOT = 384;

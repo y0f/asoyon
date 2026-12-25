@@ -13,10 +13,12 @@ The controls name the reason:
 | This device cannot play http links. Use https. | Quest and phones need a link with `https://` |
 | This device cannot play this kind of link | The device has no backend for it. The Unity backend does not play streams |
 | This link does not work. Check it or try another. | Open the link in a browser. Videos that are private, limited by age or blocked in a country often fail |
-| Stream offline. Press Reload when it is back. | The stream did not answer after several attempts |
+| Stream offline, checking again in ... s | Wait. The stream did not answer after several attempts, and the player keeps checking about once a minute. It plays as soon as the stream is back |
+| Slow connection, trying again in ... s | Wait, or choose a lower resolution. The video stopped several times |
+| This did not play for anyone. A host can start it again. | Ask someone who may play videos to press **Reload** |
 | The server did not answer. Press Reload. | Press **Reload**. If it stays, the site is slow or blocks VRChat |
 
-**Reload** loads the video again for you. **Reload for all** under **Host** in the settings does it for everyone.
+**Reload** loads the video again for you. **Reload for all** under **Host** in the settings does it for everyone. When the video failed for everyone, **Reload** also starts it again for everyone.
 
 ## It plays for some people only
 
@@ -44,11 +46,11 @@ Each backend needs a speaker. Check the tab **Audio**, and that the Audio Source
 
 ## Speed has no effect on some videos
 
-VRChat has no official way to set the speed. For AVPro, asoyon needs a small file in `Assets/AvProVideo`, which it installs by itself. If it is missing, the check shows [ASO0015](codes.md#aso0015). Live streams always play at normal speed.
+VRChat has no official way to set the speed. For AVPro, asoyon needs a small file in `Assets/AvProVideo`, which it installs by itself. If it is missing, the check shows [ASO0015](codes.md#aso0015). Live streams always play at normal speed. AVPro has to load a video again for a new speed, so everyone waits a moment and then goes on at the same place.
 
 ## The controls are in English
 
-A language that is still a draft is not chosen by itself. Pick it under **Language** in the settings.
+A language that is still a draft is not chosen by itself. If there is a draft in the language of your VRChat, the controls show a button with its name until you choose a language. You can also pick it under **Language** in the settings.
 
 ## No title for a link
 

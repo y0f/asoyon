@@ -96,7 +96,6 @@ namespace Asoyon.Tests
             r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
         }
 
-        // kind, int value, float value -> slot, stored
         [TestCase(AsoK.USER_BACKEND, AsoK.BACKEND_AVPRO, 0.0, AsoK.I_LOCAL_BACKEND, AsoK.BACKEND_AVPRO)]
         [TestCase(AsoK.USER_URL_CHOICE, AsoK.URL_ALT, 0.0, AsoK.I_URL_CHOICE, AsoK.URL_ALT)]
         public void AViewerChoiceIsStoredAndReloadsWhatIsLoaded(int kind, int intValue, double floatValue, int slot, int stored)
@@ -145,7 +144,6 @@ namespace Asoyon.Tests
             r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
         }
 
-        // local before -> localPaused after leaving shared playback
         [TestCase(AsoK.L_PLAYING, 0)]
         [TestCase(AsoK.L_HOLD, 1)]
         [TestCase(AsoK.L_ENDED, 0)]
@@ -219,7 +217,6 @@ namespace Asoyon.Tests
             r.Expect(AsoK.CMD_BACKEND_PLAY);
         }
 
-        // follows, local -> the private pause is accepted
         [TestCase(true, AsoK.L_PLAYING, false)]
         [TestCase(false, AsoK.L_ENDED, false)]
         [TestCase(false, AsoK.L_LOADING, false)]
@@ -258,7 +255,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(expected, r.Local);
         }
 
-        // follows, local, value -> accepted
         [TestCase(true, AsoK.L_PLAYING, 20.0, false)]
         [TestCase(false, AsoK.L_WAIT_SLOT, 20.0, false)]
         [TestCase(false, AsoK.L_PLAYING, double.NaN, false)]
@@ -272,7 +268,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(local, r.Local);
         }
 
-        // localDuration, shared raw, local, paused, repeat one, phase -> the private report is an end vote
         [TestCase(90.0, 100.0, AsoK.L_PLAYING, false, false, AsoK.PHASE_PLAYING, true)]
         [TestCase(90.0, 89.8, AsoK.L_PLAYING, false, false, AsoK.PHASE_PLAYING, true)]
         [TestCase(90.0, 50.0, AsoK.L_ENDED, false, false, AsoK.PHASE_PLAYING, false)]

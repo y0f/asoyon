@@ -51,8 +51,7 @@ Shader "asoyon/Screen360"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            // The direction is the object-space position: true for a sphere around its pivot and for the skybox mesh.
-            // A batched mesh is in world space, hence DisableBatching.
+            // The object-space position is the direction, for a sphere around its pivot and the skybox mesh. Batching would put it in world space.
             v2f vert(appdata v)
             {
                 v2f o;
@@ -84,7 +83,7 @@ Shader "asoyon/Screen360"
                 float2 dy = float2(abs(ddy(uv.x)) < abs(ddy(shifted)) ? ddy(uv.x) : ddy(shifted), ddy(uv.y));
                 float3 video = AsoVideoGrad(uv, rect, dx, dy) * AsoInside(uv);
 
-                // A state texture is a flat panel 70 degrees wide in front of the viewer.
+                // The state texture is a flat panel, 70 degrees wide.
                 float stateAspect = _AsoStateTex_TexelSize.z * _AsoStateTex_TexelSize.y;
                 float2 p = d.xy / max(d.z, 0.0001) / 1.4;
                 float2 s = float2(p.x + 0.5, p.y * stateAspect + 0.5);

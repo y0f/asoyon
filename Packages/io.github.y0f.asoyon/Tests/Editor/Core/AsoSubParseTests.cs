@@ -47,8 +47,8 @@ namespace Asoyon.Tests
             return AsoSubParse.Count(state);
         }
 
-        // The joined lines of every cue, in output order, read from the text range the parser holds while one line is parsed per Step.
-        // It does not go through AsoText.SanitizeCue, so it checks the range itself.
+        // Joined lines of every cue in output order, taken from the parser's text range while it parses one line per Step.
+        // It bypasses AsoText.SanitizeCue, so it checks the range itself.
         private string[] Raws(string text)
         {
             int[] s = new int[starts.Length];
@@ -67,7 +67,7 @@ namespace Asoyon.Tests
                 done = AsoSubParse.Step(st, text, 1, s, e, x);
                 if (AsoSubParse.Count(st) == count) continue;
                 Assert.AreEqual(count + 1, AsoSubParse.Count(st), "one line gives at most one cue");
-                // A timing line clears the range of the cue it ends; every other line leaves it in place.
+                // A timing line clears the range of the cue it ends; every other line keeps it.
                 if (st[AsoSubParse.S_FROM] >= 0)
                 {
                     from = st[AsoSubParse.S_FROM];
@@ -82,7 +82,6 @@ namespace Asoyon.Tests
             return found.ToArray();
         }
 
-        // The cue text is whatever AsoText.SanitizeCue makes of the joined lines; C6 owns and tests that function.
         private static string Clean(string raw)
         {
             return AsoText.SanitizeCue(raw);

@@ -10,22 +10,22 @@ namespace Asoyon.Editor
     {
         private static readonly Regex Version = new Regex("\"INNERTUBE_(?:CONTEXT_)?CLIENT_VERSION\":\"([0-9.]+)\"");
 
-        // Id and title.
+        // Video id and title.
         public readonly List<KeyValuePair<string, string>> Videos = new List<KeyValuePair<string, string>>();
         public string Title = "";
         public string ClientVersion = "2.20261222.00.00";
-        // Names the next part, or "".
+        // The continuation token of the next part, or "".
         public string More = "";
-        // Items that are none of the kinds known here.
+        // The number of items of an unknown kind.
         public int Unknown;
-        // What YouTube says in place of the videos.
+        // The message YouTube shows instead of the videos.
         public string Alert = "";
 
         // Null when the page holds no data.
         public static AsoYouTubePage FromHtml(string html)
         {
             int at = html.IndexOf("ytInitialData", StringComparison.Ordinal);
-            // The name is also mentioned by scripts that only read it.
+            // Other scripts mention the name without assigning it.
             while (at >= 0 && !Regex.IsMatch(html.Substring(at, Math.Min(24, html.Length - at)), "^ytInitialData\"?\\]?\\s*=\\s*\\{")) at = html.IndexOf("ytInitialData", at + 1, StringComparison.Ordinal);
             if (at < 0) return null;
             AsoYouTubePage page = Read(html, html.IndexOf('{', at));
@@ -55,7 +55,7 @@ namespace Asoyon.Editor
                 Title = AsoJson.Text(AsoJson.Path(root, "metadata", "playlistMetadataRenderer", "title")).Trim(),
                 Alert = Words(AsoJson.Get(Find(AsoJson.Get(root, "alerts"), "text"), "text")),
             };
-            // A page also suggests videos of others. The playlist is the first list that holds videos, and what follows it is named inside that list.
+            // The page also suggests other videos. The playlist is the first list with videos and holds its own continuation item.
             List<object> list = FirstList(root);
             foreach (object item in list ?? new List<object>()) page.Take(item);
             return page;
@@ -98,7 +98,6 @@ namespace Asoyon.Editor
             return null;
         }
 
-        // The first object below value that has the key.
         private static object Find(object value, string key)
         {
             IEnumerable<object> children = value as List<object>;

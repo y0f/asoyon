@@ -7,7 +7,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // A bag laid out by Appendix C.2, built by hand so the C2 tests do not depend on AsoKernel.Init.
+    // A bag built by hand, so these tests do not depend on AsoKernel.Init.
     public static class C2Bag
     {
         public const int Me = 5;
@@ -112,17 +112,18 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // The permission tables with the lock tier resolved into the cells, as the scene processor bakes it.
+        // The lock tier is resolved into the cells, as the scene processor bakes it.
         public static int[] Tiers(int lockTier, int grantTier, bool lockedAllowsEnqueue)
         {
             int[] tiers = new int[2 * AsoK.ACT_COUNT];
+            int controlTier = grantTier >= lockTier ? System.Math.Min(lockTier, AsoK.TIER_GRANTED) : lockTier;
             for (int action = 0; action < AsoK.ACT_COUNT; action++)
             {
-                bool privileged = action == AsoK.ACT_QUEUE_REMOVE || action == AsoK.ACT_QUEUE_MOVE || action == AsoK.ACT_QUEUE_CLEAR
-                                  || action == AsoK.ACT_SUBTITLE || action == AsoK.ACT_TITLE || action == AsoK.ACT_LOCK
+                bool queueEdit = action == AsoK.ACT_QUEUE_REMOVE || action == AsoK.ACT_QUEUE_MOVE || action == AsoK.ACT_QUEUE_CLEAR;
+                bool privileged = action == AsoK.ACT_SUBTITLE || action == AsoK.ACT_TITLE || action == AsoK.ACT_LOCK
                                   || action == AsoK.ACT_RELOAD_ALL || action == AsoK.ACT_ROLL_CALL;
-                tiers[action] = privileged ? lockTier : AsoK.TIER_EVERYONE;
-                tiers[AsoK.ACT_COUNT + action] = lockTier;
+                tiers[action] = privileged ? lockTier : queueEdit ? controlTier : AsoK.TIER_EVERYONE;
+                tiers[AsoK.ACT_COUNT + action] = privileged ? lockTier : controlTier;
             }
             tiers[AsoK.ACT_GRANT] = grantTier;
             tiers[AsoK.ACT_COUNT + AsoK.ACT_GRANT] = grantTier;
@@ -131,7 +132,7 @@ namespace Asoyon.Tests
             return tiers;
         }
 
-        // The AsoContent arrays, in the order the kernel reads them. Each argument is one list of track URLs.
+        // The AsoContent arrays in the order the kernel reads them. Each argument is one list of track URLs.
         public static void Playlists(object[] bag, params string[][] lists)
         {
             List<VRCUrl> main = new List<VRCUrl>();
@@ -224,7 +225,7 @@ namespace Asoyon.Tests
             SetRs(bag, playerId, AsoK.RS_TALLY_DISC, discSeq);
         }
 
-        // An acting, confirmed authority whose tallies are long past TALLY_REBUILD.
+        // An acting, confirmed authority whose tallies are older than TALLY_REBUILD.
         public static void Authority(object[] bag)
         {
             int[] bi = I(bag);
@@ -240,7 +241,6 @@ namespace Asoyon.Tests
             D(bag)[AsoK.D_BECAME_AT] = D(bag)[AsoK.D_NOW_LOCAL] - 100.0;
         }
 
-        // Media that has been playing for `elapsed` seconds from position 0.
         public static void Playing(object[] bag, int mediaId, double duration, double elapsed)
         {
             int[] bi = I(bag);
@@ -282,7 +282,7 @@ namespace Asoyon.Tests
 
         public static int UserEntryId(int playerId, int seq) { return ((playerId & 0x3FFF) << 16) | seq; }
 
-        // Commands of one code, each as (i0, i1, i2).
+        // Each command as (i0, i1, i2).
         public static List<int[]> Commands(object[] bag, int code)
         {
             List<int[]> found = new List<int[]>();
@@ -303,7 +303,7 @@ namespace Asoyon.Tests
 
         public static void ClearCommands(object[] bag) { I(bag)[AsoK.I_CMD_COUNT] = 0; }
 
-        // The acknowledgements sent to one player, as result codes.
+        // Result codes of the acknowledgements sent to one player.
         public static List<int> Acks(object[] bag, int playerId)
         {
             List<int> results = new List<int>();
@@ -314,7 +314,7 @@ namespace Asoyon.Tests
             return results;
         }
 
-        // The first thing a dependency does differently from what the C2 tests are built on, or null.
+        // The first dependency that does not behave as these tests assume, or null.
         public static string Mismatch()
         {
             object[] bag = New();

@@ -13,14 +13,14 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // The processor in its real place: Unity runs it on Play, before UdonSharp fills the programs.
+    // Runs the scene processor as Unity does on Play, before UdonSharp fills the programs.
     // A domain reload clears every local of the test at EnterPlayMode and ExitPlayMode.
     public class AsoBakePlayTests
     {
         private const float Timeout = 20f;
         private const string OwnStoreKey = "Asoyon.AsoBakePlayTests.ownStore";
 
-        // ClientSim keeps the saves of the project here. The test takes the folder away again if it was not there before.
+        // ClientSim keeps the saves of the project here. The test deletes the folder only if it did not exist before.
         private static string StoreFolder => Path.Combine(Path.GetDirectoryName(Application.dataPath), "ClientSimStorage");
 
         [UnityTearDown]

@@ -8,7 +8,7 @@ namespace Asoyon.Core
         public const int CUE_MAX = 200;
         public const int CUE_LINES = 3;
 
-        // Udon runs a char loop slowly, so input far beyond what can survive the cap is cut before the loop.
+        // Udon runs a char loop slowly, so input far beyond the cap is cut before the loop.
         const int TITLE_SCAN = 320;
         const int CUE_SCAN = 1024;
         const string DIGITS = "0123456789";
@@ -43,7 +43,7 @@ namespace Asoyon.Core
             return Ms(ParseInt(chars, from, to), 0);
         }
 
-        // Numbers in the log read the same on every client locale.
+        // Invariant culture: numbers in the log must not depend on the client locale.
         public static string Int(int v)
         {
             return v.ToString(CultureInfo.InvariantCulture);
@@ -94,7 +94,7 @@ namespace Asoyon.Core
                 if (c == '<') dst[n++] = ZWSP;
                 if (c != 0x200C && c != 0x200D) ink = true;
             }
-            // Joiners stay for the scripts and emoji that need them, but a title of joiners alone is blank.
+            // Some scripts and emoji need joiners, but a title of joiners alone is blank.
             return ink ? new string(dst, 0, WholeLength(dst, n)) : "";
         }
 
@@ -131,8 +131,8 @@ namespace Asoyon.Core
                 else if (IsHidden(c)) skipTo = i + 1;
                 else if (c == '\\' && n > 0 && i >= dead && !space && !newline)
                 {
-                    // A block is found where its '{' and '\' meet in the output, so that what was dropped
-                    // between them (a hidden character, a tag, another block) cannot keep it alive.
+                    // A block is found where its '{' and '\' meet in the output, so that a hidden character, a tag
+                    // or another block dropped between them cannot keep it alive.
                     int last = dst[n - 1];
                     if (last == '{') skipTo = BlockEnd(src, i + 1);
                     if (skipTo < -1) dead = -skipTo;
@@ -288,8 +288,8 @@ namespace Asoyon.Core
             return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
 
-        // Controls and every blank that has a width (Unicode spaces, line and paragraph separators,
-        // the blank braille pattern) read as one space. The early returns keep common text cheap in Udon.
+        // Controls and every blank with a width (Unicode spaces, line and paragraph separators,
+        // the blank braille pattern) count as a space. The early returns keep common text cheap in Udon.
         static bool IsSpace(int c)
         {
             if (c < 0x7F) return c <= ' ';

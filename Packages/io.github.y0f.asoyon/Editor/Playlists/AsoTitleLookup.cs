@@ -7,7 +7,7 @@ using Asoyon.Core;
 
 namespace Asoyon.Editor
 {
-    // The title of a link. The short answer that some sites give to programs (oEmbed) comes first, because their pages are a megabyte or more.
+    // Finds the title of a link. oEmbed comes first, because full pages can be a megabyte or more.
     public sealed class AsoTitleLookup
     {
         public const int AT_ONCE = 6;
@@ -21,7 +21,7 @@ namespace Asoyon.Editor
         private readonly AsoTitleDefs defs;
         private readonly string binary;
 
-        // binary is a full yt-dlp, or "": the one of the VRChat client does not tell a title.
+        // binary is a full yt-dlp or "". The one of the VRChat client cannot return a title.
         public AsoTitleLookup(AsoTitleDefs defs, string binary)
         {
             this.defs = defs;
@@ -58,7 +58,7 @@ namespace Asoyon.Editor
             return page.Ok ? AsoLinkAnswer.Unknown(NoTitle) : AsoLinkAnswer.Broken("The site answered with error " + page.Status + ". Check the link.");
         }
 
-        // "" for a site without such a service.
+        // "" for a site without oEmbed.
         public static string OembedAddress(string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out Uri address)) return "";
@@ -82,7 +82,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The same definitions as in the world, so a baked title reads like a looked-up one. A site without one names its title itself.
+        // Uses the definitions of the runtime lookup, so baked titles match. Other sites fall back to og:title and <title>.
         public string FromPage(string url, string page)
         {
             string host = AsoHost.Host(url);

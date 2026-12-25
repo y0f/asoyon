@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // The one look of every asoyon inspector, built from Unity's own styles so that it follows the light and the dark skin.
+    // Shared controls of the asoyon inspectors. Built from Unity's styles to follow the light and dark skin.
     public static class AsoGui
     {
         private static GUIStyle help;
@@ -15,7 +15,7 @@ namespace Asoyon.Editor
         private static GUIStyle foldout;
         private static bool dark;
 
-        // Made again when the creator changes the skin of the editor, since a style keeps the colours it was made with.
+        // Rebuilt when the editor skin changes, because a style keeps the colours it was made with.
         private static void Styles()
         {
             if (help != null && dark == EditorGUIUtility.isProSkin) return;
@@ -39,8 +39,8 @@ namespace Asoyon.Editor
             }
         }
 
-        // Unity gives labels less than half of a narrow inspector, which cuts plain words short.
-        // A part of a window passes its own width, because the current view is then the whole window.
+        // Unity's default label width cuts off words in a narrow inspector.
+        // Part of a window must pass labelWidth, because currentViewWidth is the whole window.
         public static void Title(string name, string text, float labelWidth = 0f)
         {
             EditorGUIUtility.labelWidth = labelWidth > 0f ? labelWidth : Mathf.Max(EditorGUIUtility.currentViewWidth * 0.48f - 10f, 120f);
@@ -66,7 +66,7 @@ namespace Asoyon.Editor
             EditorGUILayout.PropertyField(data.FindProperty(path), new GUIContent(label, tooltip), true);
         }
 
-        // VRCUrl is a class with one string; Unity would draw it as a foldout.
+        // Unity would draw a VRCUrl, a class with one string, as a foldout.
         public static void Url(SerializedObject data, string path, string label, string tooltip)
         {
             Url(EditorGUILayout.GetControlRect(), data.FindProperty(path), new GUIContent(label, tooltip));
@@ -105,7 +105,7 @@ namespace Asoyon.Editor
                 if (button != null && GUILayout.Button(button, GUILayout.Width(Mathf.Max(GUI.skin.button.CalcSize(new GUIContent(button)).x + 8f, 80f)), GUILayout.Height(24)))
                 {
                     action();
-                    // The layout of this event no longer matches the scene.
+                    // The layout of this event does not match the changed scene.
                     GUIUtility.ExitGUI();
                 }
             }
@@ -121,7 +121,6 @@ namespace Asoyon.Editor
             return now;
         }
 
-        // A row of a list of scene objects: name, what it is set to, and a button that selects it.
         public static void ObjectRow(Component item, string detail)
         {
             using (new EditorGUILayout.HorizontalScope())

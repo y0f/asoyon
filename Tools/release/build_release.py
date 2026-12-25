@@ -25,9 +25,9 @@ PACKAGE_DIR = REPO_ROOT / "Packages" / PACKAGE_NAME
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$")
 GUID = re.compile(r"guid: ([0-9a-f]{32})")
 
-# Removed from a release, with the .meta next to each.
+# Removed from a release together with their .meta files.
 REMOVED = ("Tests", "Editor/Dev")
-# Kept in the root of the repository and copied into the package, with the GUID each has in every release.
+# Copied from the root of the repository. The GUIDs must stay the same in every release.
 FROM_ROOT = {"LICENSE.md": ("LICENSE", "462cc6e1a325d2f48808ce862ca1dcac")}
 # Files that refer to other assets by GUID.
 REFERRING = {".prefab", ".asset", ".unity", ".mat", ".controller", ".overrideController", ".anim", ".playable", ".shadervariants"}

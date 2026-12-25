@@ -12,7 +12,7 @@ namespace Asoyon.Editor
         {
             serializedObject.Update();
             AsoSpeaker speaker = (AsoSpeaker)target;
-            AsoGui.Title("Speaker", "Plays the sound of the video from this object. Volume and distance are set on the Audio Source and by the viewer.");
+            AsoGui.Title("Speaker", "Plays the sound of the video from this object. The viewer sets the volume, the Audio Source sets the distance.");
             AsoScreenEditor.Link(serializedObject, speaker, speaker.config);
             if (speaker.GetComponent<AudioSource>() == null) AsoGui.Note("This object has no Audio Source.", MessageType.Error, "Add it", () => Undo.AddComponent<AudioSource>(speaker.gameObject));
 
@@ -21,6 +21,8 @@ namespace Asoyon.Editor
             if (speaker.backends == 0) AsoGui.Note("Pick a backend, or this speaker stays silent.", MessageType.Warning);
             if ((speaker.backends & AsoSpeakerBackends.AVPro) != 0) AsoGui.Field(serializedObject, "channel", "Channel", "What the speaker plays with AVPro. Stereo Mix is everything; the numbers are for surround sound");
             if ((speaker.backends & AsoSpeakerBackends.Unity) != 0) AsoGui.Help("The Unity backend always sends its full sound.");
+
+            if (speaker.audioLinkRole != AsoAudioLinkRole.Tap) AsoGui.Field(serializedObject, "level", "Level", "How loud this speaker is next to the others. The volume of the Audio Source is not used");
 
             AsoGui.Section("AudioLink");
             AsoGui.Field(serializedObject, "audioLinkRole", "Role", "Main and Right feed lights and shaders. Tap is an extra, nearly silent source that keeps lights moving when a viewer mutes");

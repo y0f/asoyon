@@ -4,20 +4,20 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Writes down every typed event, and can answer each of them with a request from inside the callback.
+    // Records every typed event and can answer each with a request from inside the callback.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoListenerSpy : AsoListener
     {
         private const int CAPACITY = 1024;
 
-        // Shared by several spies, so the order between them shows.
+        // Several spies can share one journal, which shows the order between them.
         public AsoListenerSpy journal;
         public string prefix = "";
         public string[] entries = new string[CAPACITY];
         public int count;
-        // How many more callbacks ask for something in return.
+        // How many more callbacks send a request.
         public int nestLeft;
-        // Only the events that begin with this ask, when it is set.
+        // When set, only events that begin with this send a request.
         public string nestOn = "";
         public int nested;
         public int nestedRefused;

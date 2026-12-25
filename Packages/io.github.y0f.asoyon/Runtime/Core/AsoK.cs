@@ -369,10 +369,11 @@ namespace Asoyon.Core
         public const int CD_SYNC_PLEASE_MIN = 57;
         public const int CD_SYNC_CHECK_DELAY = 58;
         public const int CD_QUEUE_SER_MIN = 59;
-        public const int CD_SPEED_MIN = 60;
-        public const int CD_SPEED_MAX = 61;
-        public const int CD_NEAR_RADIUS = 62;
-        public const int CD_COUNT = 63;
+        public const int CD_VIEWER_WAIT = 60;
+        public const int CD_SPEED_MIN = 61;
+        public const int CD_SPEED_MAX = 62;
+        public const int CD_NEAR_RADIUS = 63;
+        public const int CD_COUNT = 64;
 
         public const double DEF_TICK_ACTIVE = 0.5;
         public const double DEF_TICK_IDLE = 2.0;
@@ -438,5 +439,6 @@ namespace Asoyon.Core
         public const double DEF_SYNC_PLEASE_MIN = 2.0;
         public const double DEF_SYNC_CHECK_DELAY = 2.0;
         public const double DEF_QUEUE_SER_MIN = 1.0;
+        public const double DEF_VIEWER_WAIT = 5.0;
     }
 }

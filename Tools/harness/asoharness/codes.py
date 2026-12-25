@@ -4,7 +4,7 @@
 import tomllib
 from pathlib import Path
 
-# Written by the scenario panel of the test world. codes.toml holds the codes of the player, and a test compares it with AsoK.
+# Written by the boards of the test world. They are not in codes.toml, because a test compares that file with AsoK.
 MARKERS = {code: {"level": "I", "keys": ["n"], "by": "the client on which the button was pressed"} for code in ("TEST.BEGIN", "TEST.END")}
 CODES = tomllib.loads(Path(__file__).with_name("codes.toml").read_text(encoding="utf-8"))
 

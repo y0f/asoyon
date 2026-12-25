@@ -3,7 +3,6 @@ namespace Asoyon.Core
 {
     public static class AsoGate
     {
-        // INTERVAL: the wait for a load slot that the retry plan counts four times.
         private const int GROUP_MS = 1000;
         private const double DURATION_EPS = 0.001;
         private const int AGREED_UNKNOWN = -1;
@@ -29,7 +28,7 @@ namespace Asoyon.Core
                 ((double[])bag[AsoK.BAG_ROSTER_D])[row * AsoK.RD_STRIDE + AsoK.RD_ENDED_AT] = ((double[])bag[AsoK.BAG_D])[AsoK.D_NOW_LOCAL];
                 rs[at + AsoK.RS_ENDED_DISC] = discSeq;
             }
-            // A report that equals the entry it would replace is not a tally change: repeats restart no timer.
+            // A repeated report is not a tally change and restarts no timer.
             if (rs[at + AsoK.RS_TALLY_STATE] == state && rs[at + AsoK.RS_TALLY_VALUE] == value && rs[at + AsoK.RS_TALLY_DISC] == discSeq) return;
             rs[at + AsoK.RS_TALLY_STATE] = state;
             rs[at + AsoK.RS_TALLY_VALUE] = value;
@@ -95,12 +94,33 @@ namespace Asoyon.Core
             }
         }
 
+        // Before a new start the others report again. This client's own entry changes in the same step if it loads again.
+        public static void ForgetReady(object[] bag)
+        {
+            int[] bi = (int[])bag[AsoK.BAG_I];
+            double[] bd = (double[])bag[AsoK.BAG_D];
+            int[] rs = (int[])bag[AsoK.BAG_ROSTER_I];
+            int count = bi[AsoK.I_ROSTER_COUNT];
+            for (int row = 0; row < count; row++)
+            {
+                int at = row * AsoK.RS_STRIDE;
+                int state = rs[at + AsoK.RS_TALLY_STATE];
+                if (rs[at + AsoK.RS_ID] == bi[AsoK.I_LOCAL_ID] || (state != AsoK.REP_READY && state != AsoK.REP_ENDED)) continue;
+                rs[at + AsoK.RS_TALLY_STATE] = AsoK.REP_NONE;
+                rs[at + AsoK.RS_TALLY_VALUE] = 0;
+            }
+            bd[AsoK.D_LOAD_START_LOCAL] = bd[AsoK.D_NOW_LOCAL];
+            bd[AsoK.D_LAST_REPORT_CHANGE] = bd[AsoK.D_NOW_LOCAL];
+            bd[AsoK.D_FIRST_READY_LOCAL] = AsoK.NO_TIME;
+            bd[AsoK.D_EMPTY_SINCE] = AsoK.NO_TIME;
+        }
+
         public static void TrackReady(object[] bag)
         {
             TrackReady(bag, true);
         }
 
-        // Duties scans the roster once for all of its rules: each rule has a variant that reads the I_G_* slots of that scan.
+        // rescan: false reads the I_G_* slots of the last Scan, so Duties scans the roster only once.
         private static void TrackReady(object[] bag, bool rescan)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -114,7 +134,6 @@ namespace Asoyon.Core
                 bd[AsoK.D_EMPTY_SINCE] = AsoK.NO_TIME;
                 if (bd[AsoK.D_FIRST_READY_LOCAL] == AsoK.NO_TIME) bd[AsoK.D_FIRST_READY_LOCAL] = bd[AsoK.D_NOW_LOCAL];
             }
-            // The last client that could play the media stopped being able to (V01).
             else if (bd[AsoK.D_EMPTY_SINCE] == AsoK.NO_TIME) bd[AsoK.D_EMPTY_SINCE] = bd[AsoK.D_NOW_LOCAL];
         }
 
@@ -129,7 +148,7 @@ namespace Asoyon.Core
             out5[4] = bi[AsoK.I_G_ENDED];
         }
 
-        // One pass over the roster. Results go to the I_G_* slots, because a Core method returns one value.
+        // Results go to the I_G_* slots, because a Core method returns one value.
         private static void Scan(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -141,7 +160,7 @@ namespace Asoyon.Core
             int disc = bi[AsoK.I_DISC_SEQ];
             double now = bd[AsoK.D_NOW_LOCAL];
             double stickyFor = ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_END_STICKY];
-            // Sticky votes: media without a live hint whose duration is live or unknown, where clients reconnect after their end.
+            // Sticky votes: without a live hint, clients reconnect after the end of media whose duration is live or unknown.
             bool sticky = (bi[AsoK.I_FLAGS] & AsoK.F_LIVE_HINT) == 0 && (bd[AsoK.D_DURATION] == -1.0 || bd[AsoK.D_DURATION] == 0.0);
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.STICKY_VOTES)) sticky = false;
@@ -198,8 +217,7 @@ namespace Asoyon.Core
             bi[AsoK.I_G_AGREED_N] = AGREED_UNKNOWN;
         }
 
-        // The largest group of positive values within one second of each other, with at least two players; ties pick the larger value.
-        // The group is named by its largest value. Call after Scan; the result stands until the next one.
+        // Largest group of values within GROUP_MS, at least two players, named by its largest value; ties pick the larger. Call after Scan.
         private static void Agree(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -208,7 +226,6 @@ namespace Asoyon.Core
             bi[AsoK.I_G_AGREED_N] = 0;
             int positive = bi[AsoK.I_G_POSITIVE];
             if (positive < 2) return;
-            // The usual case: everybody has the same file.
             if (bi[AsoK.I_G_LONGEST_MS] - bi[AsoK.I_G_SHORTEST_MS] <= GROUP_MS)
             {
                 bi[AsoK.I_G_AGREED_MS] = bi[AsoK.I_G_LONGEST_MS];
@@ -235,7 +252,7 @@ namespace Asoyon.Core
             bi[AsoK.I_G_AGREED_N] = best;
         }
 
-        // The positive durations of R in rising order. Array.Sort is not exposed to Udon.
+        // In rising order. Array.Sort is not exposed to Udon.
         private static int[] SortedPositive(object[] bag, int positive)
         {
             int[] rs = (int[])bag[AsoK.BAG_ROSTER_I];
@@ -276,14 +293,28 @@ namespace Asoyon.Core
 
         private static bool StartEvidence(object[] bag, bool rescan)
         {
+            if (rescan) Scan(bag);
+            return SomeoneReady(bag) && !WaitsForViewers(bag);
+        }
+
+        // Call after Scan and TrackReady.
+        private static bool WaitsForViewers(object[] bag)
+        {
+            double[] bd = (double[])bag[AsoK.BAG_D];
+            return ((int[])bag[AsoK.BAG_I])[AsoK.I_G_TRYING] > 0
+                && bd[AsoK.D_NOW_LOCAL] - bd[AsoK.D_FIRST_READY_LOCAL] < ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_VIEWER_WAIT];
+        }
+
+        // Call after Scan.
+        private static bool SomeoneReady(object[] bag)
+        {
             int[] bi = (int[])bag[AsoK.BAG_I];
             double[] bd = (double[])bag[AsoK.BAG_D];
-            if (rescan) Scan(bag);
             int ready = bi[AsoK.I_G_READY];
             if (ready < 1) return false;
             if (bi[AsoK.I_G_OWN_IN] != 0) return true;
             if (ready >= 2 || ready >= bi[AsoK.I_G_ACTIVE]) return true;
-            // A single viewer's report cannot pull the start in while no honest client can have loaded.
+            // A single viewer's report must not pull the start in before an honest client can have loaded.
             return bd[AsoK.D_NOW_LOCAL] - bd[AsoK.D_LOAD_START_LOCAL] >= ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_MIN_RESOLVE];
         }
 
@@ -312,7 +343,7 @@ namespace Asoyon.Core
             int ready = bi[AsoK.I_G_READY];
             int live = bi[AsoK.I_G_LIVE];
             double now = bd[AsoK.D_NOW_LOCAL];
-            // The inherited value stands while the tallies are rebuilt (V02).
+            // The inherited value stands while the tallies are rebuilt.
             if (Rebuilding(bag) && (bi[AsoK.I_DURATION_SRC] != AsoK.SRC_NONE || active > 1)) return;
             Agree(bag);
             bool ownIn = bi[AsoK.I_G_OWN_IN] != 0;
@@ -339,7 +370,7 @@ namespace Asoyon.Core
             {
                 value = own;
                 src = AsoK.SRC_OWN;
-                // Others have a longer file: never cut them. A shorter agreed value needs a strict majority.
+                // Never cut clients with a longer file. A shorter agreed value needs a strict majority.
                 if (hasAgreed && agreed > own + 2.0)
                 {
                     value = agreed;
@@ -374,7 +405,7 @@ namespace Asoyon.Core
 
             if (src == AsoK.SRC_NONE)
             {
-                // Nobody observes a stream any more. Otherwise the current value stands; it is never reset to unknown.
+                // Nobody observes a stream any more. Any other value stands: a known duration never becomes unknown.
                 if (bd[AsoK.D_DURATION] == -1.0 && ready > 0 && live == 0) SetDuration(bag, 0.0, AsoK.SRC_NONE);
                 return;
             }
@@ -387,7 +418,7 @@ namespace Asoyon.Core
             SetDuration(bag, value, src);
         }
 
-        // Since when the authority's own duration has had its present value. Call after Scan.
+        // Call after Scan.
         private static void TrackOwn(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -405,7 +436,7 @@ namespace Asoyon.Core
             double change = value - bd[AsoK.D_DURATION];
             bool same = change < DURATION_EPS && change > -DURATION_EPS;
             if (same && src == bi[AsoK.I_DURATION_SRC]) return;
-            // Repeat-one folds by the duration: fold the anchor under the old length before it changes (V11).
+            // Repeat-one folds by the duration: fold the anchor under the old length first.
             bool repeatOne = (bi[AsoK.I_FLAGS] & AsoK.F_REPEAT_MASK) >> AsoK.F_REPEAT_SHIFT == AsoK.REPEAT_ONE;
             if (!same && repeatOne && bd[AsoK.D_AB_END] <= bd[AsoK.D_AB_START] && bd[AsoK.D_DURATION] > 0.0
 #if !COMPILER_UDONSHARP
@@ -418,8 +449,7 @@ namespace Asoyon.Core
             if (!same) ClampRange(bag);
         }
 
-        // A range set while the duration was unknown may reach beyond the end that is now known, where no client can play: B comes back
-        // to the end, and a range that is then too short is cleared.
+        // A range set while the duration was unknown may reach beyond the end: B moves to the end, and a range that is then too short is cleared.
         private static void ClampRange(object[] bag)
         {
             double[] bd = (double[])bag[AsoK.BAG_D];
@@ -480,7 +510,7 @@ namespace Asoyon.Core
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.VOTE_MINIMUM)) need = 1;
 #endif
-            // Never true without a vote (V12).
+            // Never true without a vote.
             return ended >= 1 && ended >= need && (ready >= 2 || bi[AsoK.I_G_TRYING] == 0);
         }
 
@@ -502,22 +532,36 @@ namespace Asoyon.Core
             int active = bi[AsoK.I_G_ACTIVE];
             int ready = bi[AsoK.I_G_READY];
             int failed = bi[AsoK.I_G_FAILED];
-            // (a) nobody can play it, (b) the rest never answered, (c) the cap on one period without a ready client.
+            // Skip when everyone failed, when the rest never answered, or when no client was ready for SkipCap seconds.
             bool skip = active > 0 && failed == active;
             if (!skip && ready == 0 && failed > 0 && bi[AsoK.I_G_TRYING] == 0)
             {
                 skip = now - bd[AsoK.D_LAST_REPORT_CHANGE] > ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_FAIL_QUIET];
             }
             if (!skip && ready == 0 && bd[AsoK.D_EMPTY_SINCE] != AsoK.NO_TIME) skip = now - bd[AsoK.D_EMPTY_SINCE] > SkipCap(bag);
-            if (!skip) return false;
+            if (!skip || (CanComeBack(bag) && !AsoAuthority.HasNext(bag))) return false;
             AsoAuthority.Advance(bag, bi[AsoK.I_MEDIA_ID], AsoK.REASON_FAIL, 1);
             return true;
+        }
+
+        // Clients keep trying a stream and media that only stalled, so ending it helps nobody unless something else is waiting.
+        private static bool CanComeBack(object[] bag)
+        {
+            int failClass = AsoAuthority.CommonFailClass(bag);
+            if (failClass == AsoK.FAIL_STALL) return true;
+            return (failClass == AsoK.FAIL_NONE || failClass == AsoK.FAIL_STREAM_OFFLINE) && (Live(bag) || AsoLoad.MainMaybeLive(bag));
+        }
+
+        private static bool Live(object[] bag)
+        {
+            return (((int[])bag[AsoK.BAG_I])[AsoK.I_FLAGS] & AsoK.F_LIVE_HINT) != 0 || ((double[])bag[AsoK.BAG_D])[AsoK.D_DURATION] == -1.0;
         }
 
         public static double SkipCap(object[] bag)
         {
             double[] cd = (double[])bag[AsoK.BAG_CFG_D];
-            double plan = AsoRetry.PlanSeconds(cd[AsoK.CD_LOAD_TIMEOUT], AsoSchedCore.INTERVAL);
+            double timeout = cd[AsoK.CD_LOAD_TIMEOUT];
+            double plan = Live(bag) ? AsoRetry.LivePlanSeconds(timeout, AsoSchedCore.INTERVAL) : AsoRetry.PlanSeconds(timeout, AsoSchedCore.INTERVAL);
             return cd[AsoK.CD_FAIL_SKIP_CAP] > plan ? cd[AsoK.CD_FAIL_SKIP_CAP] : plan;
         }
 
@@ -527,7 +571,7 @@ namespace Asoyon.Core
             double[] bd = (double[])bag[AsoK.BAG_D];
             double[] cd = (double[])bag[AsoK.BAG_CFG_D];
             if (bi[AsoK.I_ROLE] != AsoK.R_AUTHORITY) return;
-            // First: an old anchor is rewritten whatever else holds, also for paused, looping and live media.
+            // First, because an old anchor is rewritten for paused, looping and live media too.
             if (bi[AsoK.I_MEDIA_ID] != 0 && AsoTime.Delta(bd[AsoK.D_NOW_SERVER], bd[AsoK.D_ANCHOR_SERVER]) > cd[AsoK.CD_REANCHOR_AFTER]
 #if !COMPILER_UDONSHARP
                 && !AsoMut.Off(bag, AsoMut.REANCHOR)
@@ -536,7 +580,7 @@ namespace Asoyon.Core
             {
                 AsoAuthority.Reanchor(bag);
             }
-            // Nothing below runs until another client has addressed this one as owner (V18).
+            // Nothing below runs until another client has addressed this one as owner.
             if (bi[AsoK.I_CONFIRMED] == 0)
             {
                 AsoRole.ConfirmCheck(bag);
@@ -548,7 +592,7 @@ namespace Asoyon.Core
             double before = bd[AsoK.D_DURATION];
             bool looped = AsoSync.Looping(bag);
             ResolveDuration(bag, false);
-            // The range went with the new duration: the tallies were made inside the loop, so no end rule reads them in this step.
+            // The new duration cleared the range: these tallies were made inside the loop, so no end rule may read them.
             if (looped && !AsoSync.Looping(bag)) return;
             // The sticky end votes of the scan depend on the duration.
             if (bd[AsoK.D_DURATION] != before) Scan(bag);
@@ -569,15 +613,15 @@ namespace Asoyon.Core
                 else if (StartEvidence(bag, false))
                 {
                     AsoAuthority.PullInStart(bag);
-                    // Its discontinuity forgot the sticky end votes.
+                    // PullInStart's discontinuity cleared the sticky end votes.
                     Scan(bag);
                 }
-                // Nothing starts during a pause, and media that stays unplayable would have its start moved for as long as it lasts.
+                // Not in a pause: unplayable media would have its start moved for as long as the pause lasts.
                 else if (!paused && !rebuilding && AsoSync.Elapsed(bag) > -0.5) AsoAuthority.ExtendStart(bag);
                 if (bi[AsoK.I_PHASE] == AsoK.PHASE_LOADING) return;
             }
             if (paused) return;
-            // Loops do not end, whether or not the duration is known (V10).
+            // Loops do not end, whether or not the duration is known.
             if (AsoSync.Looping(bag)
 #if !COMPILER_UDONSHARP
                 && !AsoMut.Off(bag, AsoMut.LOOP_GUARD)
@@ -587,7 +631,7 @@ namespace Asoyon.Core
             double duration = bd[AsoK.D_DURATION];
             if (duration == -1.0)
             {
-                // Media taken for live turned out to have an end. Live by hint never ends, and live never ends by clock.
+                // Media taken for live can turn out to have an end. Media with a live hint never ends, and live media never ends by clock.
                 if (((bi[AsoK.I_FLAGS] & AsoK.F_LIVE_HINT) == 0
 #if !COMPILER_UDONSHARP
                     || AsoMut.Off(bag, AsoMut.LIVE_HINT_GUARD)

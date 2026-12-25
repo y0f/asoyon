@@ -7,15 +7,13 @@ using UnityEngine.SceneManagement;
 
 namespace Asoyon.Editor
 {
-    // One of the packages asoyon can connect to, as the setup window shows it.
     public abstract class AsoIntegration
     {
         public abstract string Name { get; }
 
-        // The type whose presence means that the package is installed.
+        // A type that exists only when the package is installed.
         public abstract string Type { get; }
 
-        // What the creator gets from it.
         public abstract string Purpose { get; }
 
         public bool Installed => AsoForeign.Find(Type) != null;
@@ -23,7 +21,7 @@ namespace Asoyon.Editor
         private AsoConfig failedFor;
         private string problem;
 
-        // Why the last setup of this player did not work.
+        // The error of the last setup, or null.
         public string Problem(AsoConfig config)
         {
             return failedFor == config ? problem : null;
@@ -35,10 +33,10 @@ namespace Asoyon.Editor
             problem = message;
         }
 
-        // What the setup would change, in words a creator understands. Empty: this player is connected.
-        public abstract List<string> Open(AsoConfig config);
+        // What Setup would change, as sentences for the creator. Empty when the player is connected.
+        public abstract List<string> Missing(AsoConfig config);
 
-        // What the setup cannot do, or what is worth knowing.
+        // What Setup cannot fix, as sentences for the creator.
         public virtual List<string> Notes(AsoConfig config)
         {
             return new List<string>();
@@ -46,14 +44,14 @@ namespace Asoyon.Editor
 
         public abstract void Setup(AsoConfig config);
 
-        // Whether something of this package in the scene already belongs to the player.
+        // True when something of this package in the scene already belongs to the player.
         public abstract bool Uses(AsoConfig config);
 
         public virtual void DrawOptions(AsoConfig config)
         {
         }
 
-        // The player's textures became other assets.
+        // Called when the player's textures are replaced by other assets.
         public virtual void Follow(AsoConfig config, Texture from, Texture to)
         {
         }
@@ -79,20 +77,20 @@ namespace Asoyon.Editor
             return size.x * size.y;
         }
 
-        // The one that lights the room. A screen that is switched off comes last.
+        // Inactive screens come last.
         protected static AsoScreen Largest(IEnumerable<AsoScreen> screens)
         {
             return screens.OrderBy(screen => screen.gameObject.activeInHierarchy ? 0 : 1).ThenByDescending(Area).FirstOrDefault();
         }
 
-        // The texture to hand out. Of two players that share one, the other would go on drawing into it.
+        // Gives the player its own textures first if it shares them: the other player would draw into the same texture.
         protected static CustomRenderTexture OwnOutput(AsoConfig config)
         {
             if (AsoPlayerTextures.Shared(config)) AsoPlayerTextures.MakeOwn(config);
             return AsoPlayerTextures.Output(config);
         }
 
-        // What is carried around has to be marked as moving, for LTCGI and for Light Volumes.
+        // LTCGI and Light Volumes need objects that can be picked up marked as moving.
         protected static bool Moves(AsoScreen screen)
         {
             return screen.GetComponentInParent<Rigidbody>(true) != null || screen.GetComponentInParent<VRC.SDKBase.VRC_Pickup>(true) != null;

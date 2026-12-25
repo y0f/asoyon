@@ -11,7 +11,7 @@ namespace Asoyon
 {
     public partial class AsoPlayer
     {
-        // What waits for the pump to call user code, besides the CMD_RAISE of the kernel.
+        // Callbacks that wait for the pump, besides the kernel's CMD_RAISE.
         private const int LR_VOLUME = 1;
         private const int LR_TEXTURE = 2;
         private const int LR_SUBTITLE = 4;
@@ -19,7 +19,7 @@ namespace Asoyon
         private const int LR_LOCAL = 16;
 
         private const double MEDIA_PUSH_INTERVAL = 1.0;
-        // BAG_RX_ARR holds the arrays of the bag slots from here on, in the same order.
+        // BAG_RX_ARR holds the arrays of the bag slots from this one on, in the same order.
         private const int RX_ARRAY_BASE = AsoK.BAG_SUB_URL;
 
         // The scheduler writes this program variable before it sends _AsoLoadSlotGranted.
@@ -169,7 +169,7 @@ namespace Asoyon
             return mask;
         }
 
-        // What the creator set on the backend counts until the viewer chooses.
+        // The backend's baked settings apply until the viewer chooses.
         private void _BakedVariant()
         {
             if (backends == null) return;
@@ -194,7 +194,7 @@ namespace Asoyon
             Array.Clear(_argO, 0, AsoK.ARG_O);
         }
 
-        // Serialisation of a null array or URL throws inside VRChat, and a joiner may be asked to serialise before it wrote anything.
+        // VRChat throws when it serialises a null array or URL, and a joiner may be asked to serialise before writing anything.
         private void _FillSynced()
         {
             if (urlMain == null) urlMain = VRCUrl.Empty;
@@ -271,7 +271,7 @@ namespace Asoyon
             if (_active._SpeedNeedsReload()) _sampleFlags |= AsoK.SAMPLE_SPEED_FIXED;
         }
 
-        // The read API asks between two steps: the clocks and the position of the last one may be a tick old.
+        // For reads between two steps, when the clocks and position of the last step may be a tick old.
         private void _Refresh()
         {
             _bagD[AsoK.D_NOW_SERVER] = Networking.GetServerTimeInSeconds();
@@ -328,7 +328,7 @@ namespace Asoyon
                 case AsoK.CMD_BACKEND_STOP: if (Utilities.IsValid(_active)) _active._Stop(); break;
                 case AsoK.CMD_BACKEND_SEEK:
                     if (Utilities.IsValid(_active)) _active._Seek(AsoNum.ToFloatSat(d));
-                    // A still picture is drawn once per call: the frame the seek lands on needs another.
+                    // While paused each call draws one picture, so the frame after the seek needs another call.
                     if (!_animating && Utilities.IsValid(output)) output._SetAnimating(false);
                     _mediaDirty = true;
                     break;
@@ -348,15 +348,15 @@ namespace Asoyon
                     if (Utilities.IsValid(subtitles)) subtitles._OnMediaChanged();
                     break;
                 case AsoK.CMD_RAISE:
-                    // _RaiseUntold tells both from what the state says.
+                    // _RaiseUntold raises these two from the state.
                     if (i0 != AsoK.RAISE_AUTHORITY_CHANGED && i0 != AsoK.RAISE_QUEUE_CHANGED) _Raise(i0, i1, i2, d);
                     break;
                 case AsoK.CMD_REQUEST_RESULT: _RaiseResult(i0, i1); break;
             }
         }
 
-        // Nobody says that an object went out when there is nobody to send it to, and an edit of the queue would wait until it times out.
-        // ClientSim never says so for an object of a scene. UNVERIFIED: VRChat for a player who is alone; if it does, this is told twice.
+        // Without a receiver there may be no OnPostSerialization, and a queue edit would wait until it times out. ClientSim never
+        // raises it for a scene object. Not verified in VRChat for a player who is alone; if it does, the kernel is told twice.
         private void _SerializedToNobody(int which)
         {
 #if UNITY_EDITOR
@@ -398,7 +398,7 @@ namespace Asoyon
             VRCUrl[] urls = (VRCUrl[])_bag[AsoK.BAG_U];
             urlMain = urls[AsoK.U_MAIN];
             urlAlt = urls[AsoK.U_ALT];
-            // VRChat reads the fields later than this: a copy cannot run ahead of the numbers above.
+            // VRChat reads the synced fields later, so they need copies that do not change with the state.
             subUrls = (VRCUrl[])((VRCUrl[])_bag[AsoK.BAG_SUB_URL]).Clone();
             subLangs = (string[])((string[])_bag[AsoK.BAG_SUB_LANG]).Clone();
             subAddedBy = (int[])((int[])_bag[AsoK.BAG_SUB_BY]).Clone();
@@ -441,7 +441,7 @@ namespace Asoyon
             VRCUrl[] urls = (VRCUrl[])_bag[AsoK.BAG_RX_U];
             urls[AsoK.U_MAIN] = urlMain;
             urls[AsoK.U_ALT] = urlAlt;
-            // The bag takes these arrays over; the synced fields must not be the same objects.
+            // The bag keeps these arrays, so they must be copies of the synced fields.
             object[] arrays = (object[])_bag[AsoK.BAG_RX_ARR];
             arrays[AsoK.BAG_SUB_URL - RX_ARRAY_BASE] = subUrls.Clone();
             arrays[AsoK.BAG_SUB_LANG - RX_ARRAY_BASE] = subLangs.Clone();
@@ -586,17 +586,17 @@ namespace Asoyon
             _Pump();
         }
 
-        // Events that were sent with a delay, the tick among them, still arrive. What stops is the picture and the sound.
+        // Delayed events, including the tick, still arrive while disabled. Only picture and sound stop.
         private void OnDisable()
         {
             _EnsureInit();
             _isOff = true;
-            // A video component that is off loads nothing, and a slot it does not use costs the client five seconds.
+            // A disabled video component loads nothing, and an unused slot costs the client five seconds.
             if (_waitKey != 0 && Utilities.IsValid(scheduler)) scheduler._Cancel(this, _waitKey);
             _TellAudible();
             if (_inPump) _mediaDirty = true;
             else _PushMedia();
-            // An owner that is off tells the others in this step that somebody else has to take over.
+            // A disabled owner tells the others in this step that someone else has to take over.
             _PostRoster(-1);
             _Pump();
         }
@@ -765,7 +765,7 @@ namespace Asoyon
             }
             if (next != _active)
             {
-                // Its last events still have to count as those of the active backend.
+                // Deactivated before the switch, so that its last events still count as those of the active backend.
                 if (Utilities.IsValid(_active)) _active._SetActive(false);
                 _active = next;
                 _hasFrame = false;
@@ -782,7 +782,7 @@ namespace Asoyon
                 if (Utilities.IsValid(scheduler)) scheduler._ReportResult(this, _bagI[AsoK.I_ACTIVE_BACKEND], AsoK.SLOT_DECLINED);
                 return;
             }
-            // Until the viewer chose, the defaults the creator set on the backend apply.
+            // Until the viewer chooses, the backend keeps its baked settings.
             if (_variantChosen) _active._SetVariant(_bagI[AsoK.I_VARIANT_RES], _bagI[AsoK.I_VARIANT_LOWLAT] != 0);
             _active._Load(AsoLoad.Url(_bag, slot), serial);
         }
@@ -791,7 +791,7 @@ namespace Asoyon
         {
             if (!Utilities.IsValid(_active)) return;
             _active._SetSpeed(value);
-            // Unity's component plays the samples of its AudioSource at the source's own rate.
+            // Unity's VideoPlayer does not change the pitch of its AudioSource with the speed.
             if (Utilities.IsValid(audioOut)) audioOut._SetPitch(_active.kind == AsoK.BACKEND_UNITY ? value : 1f);
         }
 
@@ -863,7 +863,7 @@ namespace Asoyon
             AsoKernel.Post(_bag, ev, _argI, _argD, _argO);
         }
 
-        // On the authority only. The verdict becomes the next event, so nothing comes between a guard's answer and the edit.
+        // Authority only. The verdict goes to the front of the queue, so no event comes between the guard's answer and the edit.
         private void _RunGuards(int slot)
         {
             int at = slot * AsoK.ST_STRIDE;
@@ -945,7 +945,7 @@ namespace Asoyon
                 if (!_HooksAllow(AsoPerm.ActionOf(kind, own), caller, main, alt, value, id)) verdict = AsoK.RES_HOOK;
             }
 
-            // User code ran until here, and a request it made used the same argument arrays.
+            // Guards run user code, whose requests use the same argument arrays.
             _ClearArgs();
             _argI[0] = slot;
             _argI[1] = verdict;
@@ -997,7 +997,7 @@ namespace Asoyon
                     if (i2 != 0 && Utilities.IsValid(prefs)) prefs._SetInt(AsoPrefs.KEY_BACKEND, _bagI[AsoK.I_LOCAL_BACKEND]);
                     break;
                 case AsoK.RAISE_VIDEO_MODE_CHANGED:
-                    // The mode argument carries the full-frame flag as 8; the event names it separately (p.StereoFull).
+                    // The mode argument carries the full-frame flag as 8; listeners read that from p.StereoFull.
                     i1 &= AsoK.F_STEREO_MASK >> AsoK.F_STEREO_SHIFT;
                     break;
                 case AsoK.RAISE_LIVE_CHANGED:
@@ -1009,7 +1009,7 @@ namespace Asoyon
             float f = AsoNum.ToFloatSat(d);
             VRCPlayerApi authority = kind == AsoK.RAISE_AUTHORITY_CHANGED ? _AuthorityPlayer() : null;
             string text = kind == AsoK.RAISE_TITLE_CHANGED ? ((string[])_bag[AsoK.BAG_S])[AsoK.S_TITLE] : null;
-            // A listener added or removed by a callback replaces the array: this dispatch goes on with the one it began.
+            // A callback that adds or removes a listener replaces the array; this dispatch keeps the old one.
             AsoListener[] list = listeners;
             for (int i = 0; i < list.Length; i++)
             {
@@ -1045,8 +1045,8 @@ namespace Asoyon
             }
         }
 
-        // The kernel raises these for what it receives and for a change of role, when the state may still name the old authority, and not for
-        // what the authority writes itself. The state tells all of it. The entry that plays is left out of the queue, and the core names it.
+        // Raised from the state, because the kernel raises these too early on a change of role and not at all for the authority's own
+        // writes. The playing entry is left out of the queue, so a change of it counts as a queue change.
         private void _RaiseUntold()
         {
             int playing = _bagI[AsoK.I_QPLAYING_ID] == _bagI[AsoK.I_ENTRY_ID] ? _bagI[AsoK.I_ENTRY_ID] : 0;
@@ -1059,7 +1059,7 @@ namespace Asoyon
             if (authority) _Raise(AsoK.RAISE_AUTHORITY_CHANGED, 0, 0, 0.0);
             if (queue) _Raise(AsoK.RAISE_QUEUE_CHANGED, 0, 0, 0.0);
 
-            // A grant changes who may do what, as the lock does.
+            // A grant changes permissions just as the lock does.
             int[] grants = (int[])_bag[AsoK.BAG_GRANTS];
             bool granted = !_SameIds(grants, _toldGrants);
             _toldGrants = grants;
@@ -1086,7 +1086,7 @@ namespace Asoyon
             }
         }
 
-        // One notice per call: what the listeners ask for in return is handled between two of them.
+        // Raises one notice per call, so the pump handles what listeners request before the next one.
         private void _RaiseLocal()
         {
             AsoListener[] list = listeners;
@@ -1141,7 +1141,7 @@ namespace Asoyon
 
         private Texture _OutputTexture()
         {
-            return Utilities.IsValid(output) ? output.OutputTexture : null;
+            return Utilities.IsValid(output) ? output.outputTexture : null;
         }
 
         private VRCPlayerApi _AuthorityPlayer()
@@ -1210,7 +1210,7 @@ namespace Asoyon
         public void _OnAsoLocalTitle()
         {
             _EnsureInit();
-            // AsoTitles sends it itself and repeats that when the player is busy; here it only shows.
+            // AsoTitles sends the title itself and repeats that when the player is busy; this only updates the display.
             _localRaise |= LR_LOCAL;
             _Pump();
         }
@@ -1248,11 +1248,11 @@ namespace Asoyon
         {
             _EnsureInit();
             if (!Utilities.IsValid(prefs)) return;
-            // The setters report every change back here, where it would be stored again.
+            // The setters report changes back to this player, which would store them again.
             _applyingPrefs = true;
             if (Utilities.IsValid(audioOut))
             {
-                // First the one without a creator default: the call makes sure the others have theirs.
+                // Mute goes first: it has no creator default, and the call initialises the defaults of the others.
                 audioOut._SetMuted(prefs._GetBool(AsoPrefs.KEY_MUTE, audioOut.Muted));
                 audioOut._SetVolume(prefs._GetFloat(AsoPrefs.KEY_VOLUME, audioOut.Volume));
                 audioOut._SetSpatial(prefs._GetBool(AsoPrefs.KEY_SPATIAL, audioOut.Spatial));
@@ -1260,14 +1260,14 @@ namespace Asoyon
             if (Utilities.IsValid(output)) output._SetBrightness(prefs._GetFloat(AsoPrefs.KEY_BRIGHTNESS, 1f));
             _applyingPrefs = false;
 
-            // A backend, variant or URL choice reloads: only what differs is posted.
+            // A change of backend, variant or URL reloads, so only differences are posted.
             float offset = prefs._GetFloat(AsoPrefs.KEY_OFFSET, 0f);
             if (offset != AsoNum.ToFloatSat(_bagD[AsoK.D_USER_OFFSET])) _PostUser(AsoK.USER_OFFSET, 0, offset);
             int backend = prefs._GetInt(AsoPrefs.KEY_BACKEND, AsoK.BACKEND_AUTO);
             if (backend != _bagI[AsoK.I_LOCAL_BACKEND]) _PostUser(AsoK.USER_BACKEND, _BackendChoice(backend), 0f);
             int resolution = prefs._GetInt(AsoPrefs.KEY_RESOLUTION, 0);
             bool lowLatency = prefs._GetBool(AsoPrefs.KEY_LOW_LATENCY, false);
-            // Only a stored value answers the same whatever the fallback; "off" is then a choice against the default of the creator.
+            // False with both fallbacks means "off" is stored, and that overrides the baked setting.
             if (!lowLatency && !prefs._GetBool(AsoPrefs.KEY_LOW_LATENCY, true)) _ChooseVariant();
             if (resolution != _bagI[AsoK.I_VARIANT_RES] || lowLatency != (_bagI[AsoK.I_VARIANT_LOWLAT] != 0)) _PostVariant(resolution, lowLatency);
             int choice = prefs._GetInt(AsoPrefs.KEY_URL_CHOICE, AsoK.URL_AUTO);

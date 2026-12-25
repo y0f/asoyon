@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Asoyon.Editor;
 using NUnit.Framework;
 using UdonSharp;
 using UdonSharpEditor;
@@ -144,17 +145,15 @@ namespace Asoyon.Tests
         [Test]
         public void EverySerializedProgramOfThePackageIsTracked()
         {
-            string[] ignore = File.ReadAllLines(".gitignore");
+            string[] tracked = AsoProgramCheck.Git("ls-files -- Assets/SerializedUdonPrograms").Split('\n');
             List<string> problems = new List<string>();
             foreach (string guid in AssetDatabase.FindAssets("t:UdonSharpProgramAsset", new[] { Pkg }))
             {
-                string rule = "!/Assets/SerializedUdonPrograms/" + guid + ".asset*";
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!ignore.Contains(rule)) problems.Add(".gitignore lacks " + rule + " for " + path);
-
                 SerializedObject program = new SerializedObject(AssetDatabase.LoadAssetAtPath<UdonSharpProgramAsset>(path));
                 string serialized = AssetDatabase.GetAssetPath(program.FindProperty("serializedUdonProgramAsset").objectReferenceValue);
                 string expected = "Assets/SerializedUdonPrograms/" + guid + ".asset";
+                if (!tracked.Contains(expected) || !tracked.Contains(expected + ".meta")) problems.Add("git does not track " + expected + " for " + path);
                 if (serialized != expected) problems.Add(path + " refers to '" + serialized + "' and not to " + expected);
             }
             Assert.IsEmpty(problems, string.Join("\n", problems));

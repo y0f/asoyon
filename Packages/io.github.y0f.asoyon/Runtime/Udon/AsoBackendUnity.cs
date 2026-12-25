@@ -75,8 +75,8 @@ namespace Asoyon
             return texture;
         }
 
-        // The SDK's Unity player destroys its VideoPlayer on an error and makes a new one for the next load, at
-        // once or when the URL is resolved. The speed clip is bound again after the load and at ready.
+        // The SDK's Unity player destroys its VideoPlayer on an error and makes a new one for the next load, either
+        // at once or when the URL is resolved. So the speed clip is bound again after the load and at ready.
         public override void OnVideoReady()
         {
             Rebind();

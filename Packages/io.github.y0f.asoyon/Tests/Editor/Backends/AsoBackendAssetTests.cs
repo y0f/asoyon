@@ -13,7 +13,6 @@ using VRC.SDK3.Video.Components.AVPro;
 
 namespace Asoyon.Tests
 {
-    // The assets of the backends: the animator controllers and what they drive, the capture shader, the AVPro stub.
     public class AsoBackendAssetTests : AsoBackendRig
     {
         private const string Pkg = "Packages/io.github.y0f.asoyon";
@@ -286,7 +285,7 @@ namespace Asoyon.Tests
             backend._SetActive(true);
             backend._SetSpeed(1.5f);
             backend._SetVariant(resolution, lowLatency);
-            // What AVPro would read while the media opens.
+            // AVPro reads these values while the media opens.
             video.onLoad = () =>
             {
                 seenResolution = component.MaximumResolution;
@@ -323,7 +322,7 @@ namespace Asoyon.Tests
             backend.defaultMaxResolution = 720;
             backend.defaultLowLatency = true;
             backend._SetActive(true);
-            // Zero is the viewer's "as the world sets it".
+            // 0 keeps the resolution that the world sets.
             backend._SetVariant(0, false);
             backend._Load(Url("https://example.com/a.m3u8"), 1);
             Assert.AreEqual(720, component.MaximumResolution);

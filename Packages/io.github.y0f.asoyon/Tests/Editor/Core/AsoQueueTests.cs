@@ -1,4 +1,3 @@
-using System.Text;
 using Asoyon.Core;
 using NUnit.Framework;
 using VRC.SDKBase;
@@ -636,7 +635,7 @@ namespace Asoyon.Tests
             Assert.IsFalse(AsoQueue.Contains(bag, 8));
         }
 
-        // "Play now" media has no entry id, and a row without one cannot be played again.
+        // "Play now" media has no entry id, and a history row without one cannot be played again.
         [Test]
         public void PushHistoryGivesMediaWithoutAnEntryAnIdOfItsOwn()
         {
@@ -900,28 +899,6 @@ namespace Asoyon.Tests
         public void SyncBytesIsTwoPerCharacter(string text, int expected)
         {
             Assert.AreEqual(expected, AsoQueue.SyncBytes(text));
-        }
-
-        [Test]
-        public void EventBytesIsTheUtf8Length()
-        {
-            string[] texts =
-            {
-                "", "plain ascii", "\u007F\u0080", "\u07FF\u0800", "caf\u00E9 \u00FC", "\u65E5\u672C\u8A9E", "\uFFFF\uD7FF\uE000", "\uD83D\uDE00",
-                "a\uD83D\uDE00b\uD83C\uDFB5", "\uD83D", "\uDE00", "\uDE00\uD83D", "\uD83D\uD83D\uDE00", "x\uD83Dy", "\uDBFF\uDFFF", "\uD800\uDC00",
-            };
-            for (int i = 0; i < texts.Length; i++) Assert.AreEqual(Encoding.UTF8.GetByteCount(texts[i]), AsoQueue.EventBytes(texts[i]), "case " + i);
-            Assert.AreEqual(1, AsoQueue.EventBytes("a"));
-            Assert.AreEqual(2, AsoQueue.EventBytes("\u00E9"));
-            Assert.AreEqual(3, AsoQueue.EventBytes("\u65E5"));
-            Assert.AreEqual(4, AsoQueue.EventBytes("\uD83D\uDE00"));
-            Assert.AreEqual(2, AsoQueue.SyncBytes("\uD83D\uDE00") / 2);
-        }
-
-        [Test]
-        public void EventBytesOfNothingIsZero()
-        {
-            Assert.AreEqual(0, AsoQueue.EventBytes(null));
         }
 
         [Test]

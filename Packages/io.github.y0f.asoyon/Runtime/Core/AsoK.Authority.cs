@@ -5,6 +5,7 @@ namespace Asoyon.Core
     {
         public const int REASON_END = 0;
         public const int REASON_FAIL = 1;
+        public const int REASON_SKIP = 2;
 
         public const int P_WAIT_ACK = 0;
         public const int P_WAIT_STATE = 1;

@@ -135,7 +135,7 @@ namespace Asoyon.Tests.Sim
             }
         }
 
-        // A player without the tier asks the authority without its own client's Precheck in between, as a changed client can.
+        // Asks the authority without the client's own Precheck, as a modified client can.
         private static void Smuggle(SimWorld world, SimAction a)
         {
             SimClient from = world.Clients.Find(c => c.Awake && (c.PlayerFlags & AsoK.RF_ALLOWLISTED) == 0);

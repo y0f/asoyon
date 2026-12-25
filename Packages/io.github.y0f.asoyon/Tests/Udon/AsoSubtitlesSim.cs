@@ -3,7 +3,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // AsoSubtitles with a player that the test sets by hand. Only the reads of AsoPlayer and the two callbacks to it are replaced.
+    // AsoSubtitles with a player state set by the test. Only the reads of AsoPlayer and the two callbacks to it are replaced.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoSubtitlesSim : AsoSubtitles
     {
@@ -21,7 +21,7 @@ namespace Asoyon.Tests
 
         public string log = "";
         public int trackEvents;
-        // Set: this listener switches the subtitles off from inside the event, as a UI may.
+        // Switches the subtitles off from inside the event, as a UI may.
         public bool switchOffInEvent;
 
         protected override void ReadPlayer()

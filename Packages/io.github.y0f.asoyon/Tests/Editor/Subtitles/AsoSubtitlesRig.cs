@@ -21,7 +21,7 @@ using VRC.Udon.Common.Interfaces;
 
 namespace Asoyon.Tests
 {
-    // The compiled programs of AsoSubtitles, AsoContent, AsoStrings and AsoPrefs in play mode, with a player set by hand.
+    // Runs the compiled AsoSubtitles, AsoContent, AsoStrings and AsoPrefs programs in play mode with a player set by hand.
     // Entering play mode reloads the domain, so Build runs before it and Begin after it.
     public class AsoSubtitlesRig
     {
@@ -118,7 +118,7 @@ namespace Asoyon.Tests
             return File.ReadAllText(Path(fixture));
         }
 
-        // One playlist; every entry has the tracks given for it as "lang|label|fixture" or "lang|label|https://...".
+        // Every entry has the tracks given for it as "lang|label|fixture" or "lang|label|https://...".
         public void Playlist(params string[][] entries)
         {
             List<string> langs = new List<string>();
@@ -165,7 +165,7 @@ namespace Asoyon.Tests
             Notify();
         }
 
-        // The synced list of subtitle links, each as "lang|playerId|url".
+        // Each link as "lang|playerId|url".
         public void Links(params string[] links)
         {
             VRCUrl[] urls = new VRCUrl[links.Length];
@@ -251,7 +251,7 @@ namespace Asoyon.Tests
             while (Time.realtimeSinceStartup < until) yield return null;
         }
 
-        // The SDK runs delayed events on a disabled object, the client may not: without its program the behaviour gets none.
+        // The SDK runs delayed events on a disabled object, the client may not. Without its program the behaviour gets none.
         public IEnumerator OffAndOn()
         {
             FieldInfo program = typeof(UdonBehaviour).GetField("_program", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -263,7 +263,7 @@ namespace Asoyon.Tests
             Subtitles.gameObject.SetActive(true);
         }
 
-        // Moves the player to a time and waits until the next poll has read it.
+        // Waits until the next poll has read the new time.
         public IEnumerator At(float seconds)
         {
             Set("simPosition", seconds);

@@ -195,8 +195,8 @@ namespace Asoyon.Tests.Sim
         public void Seek(double seconds, int causeEv, int causeArg, bool onTarget = false, bool within = false)
         {
             double range = client.D(AsoK.D_AB_END) - client.D(AsoK.D_AB_START), speed = client.D(AsoK.D_SPEED);
-            // The pass of the shared clock this seek belongs to; one to the start of the range, plus the lead, within WRAP_MIN before a wrap
-            // belongs to the pass that follows.
+            // The pass of the shared clock this seek belongs to. A seek to the start of the range (plus the lead) within WRAP_MIN
+            // before a wrap belongs to the next pass.
             double early = client.Cfg(AsoK.CD_WRAP_MIN) * speed, start = client.D(AsoK.D_AB_START);
             double into = range > 0.0 ? AsoSync.RawPosition(client.Bag) + client.D(AsoK.D_USER_OFFSET) - start : 0.0;
             if (range > 0.0 && seconds - client.D(AsoK.D_SEEK_LEAD) * speed - start < 0.5 * range) into += early;
@@ -312,7 +312,7 @@ namespace Asoyon.Tests.Sim
         {
             if (gen != loadGen)
             {
-                // A superseded load may still call back, and the backend passes the serial it is armed with now.
+                // The backend passes its current serial, so a superseded load can still call back with the new one.
                 if (!LateCallbacks) return;
                 if (outcome == SimMedia.READY) Raise(AsoK.EV_BACKEND_READY, armed, media.Width, media.Height, Kind);
                 else Raise(AsoK.EV_BACKEND_ERROR, armed, outcome);

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests
 {
-    // ReconcileQueue. What is started is asserted on ReconcilePlan, and the queue edits on the bag after Reconcile.
+    // The plan is asserted on ReconcilePlan, the queue edits on the bag after Reconcile.
     public class AsoQueueReconcileTests
     {
         private const int D = 101;
@@ -61,7 +61,6 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // The table of 5.12, row by row.
         [TestCase(new[] { D, E, F }, D, E, AsoK.PHASE_PLAYING, true, NoHistory, None, TestName = "Plan_SameMoment_Nothing")]
         [TestCase(new[] { E, F }, E, E, AsoK.PHASE_PLAYING, true, NewHistory, None, TestName = "Plan_SameMomentWithTheMediaInTheHistory_Nothing")]
         [TestCase(new[] { D, E, F }, D, E, AsoK.PHASE_PLAYING, false, NoHistory, MarkCurrent, TestName = "Plan_NewCoreOldQueue_MarksTheCurrentEntry")]
@@ -133,7 +132,7 @@ namespace Asoyon.Tests
                     nowMarked = 0;
                 }
                 CollectionAssert.AreEqual(left, QueueBag.Ids(bag), label);
-                // An effect hands over to the authority, which marks the entry it starts (PickNext).
+                // An effect hands over to the authority, which marks the entry it starts.
                 int[] after = QueueBag.I(bag);
                 if ((plan & AsoK.RECON_EFFECT_MASK) == None) Assert.AreEqual(nowMarked, after[AsoK.I_QPLAYING_ID], label);
                 else Assert.That(after[AsoK.I_QPLAYING_ID], Is.EqualTo(nowMarked).Or.EqualTo(after[AsoK.I_ENTRY_ID]), label);
@@ -213,7 +212,7 @@ namespace Asoyon.Tests
         [TestCase(true)]
         public void AnOldQueueLosesTheWaitingEntriesTheHistoryLists(bool consistent)
         {
-            // Core and queue of one moment say nothing about the history: a client that missed later writes of both holds just that pair.
+            // A client that missed later writes of both core and queue holds a consistent pair, so the pair says nothing about the history.
             object[] bag = Pair(new[] { D, E, F }, 0, 0, AsoK.PHASE_PLAYING, consistent);
             LeaveInHistory(bag, 800, D);
             LeaveInHistory(bag, 801, F);
@@ -225,7 +224,7 @@ namespace Asoyon.Tests
         [Test]
         public void AWaitingEntryWhoseIdTheHistoryListsWithAnotherUrlStays()
         {
-            // A rejoined player's ids may repeat: the one that was played is another entry.
+            // The ids of a rejoined player may repeat, so the same id can name another entry.
             object[] bag = Pair(new[] { D, E }, 0, 0, AsoK.PHASE_PLAYING, true);
             LeaveInHistory(bag, 800, D);
             ((VRC.SDKBase.VRCUrl[])bag[AsoK.BAG_H_MAIN])[0] = new VRC.SDKBase.VRCUrl("https://example.com/other.mp4");

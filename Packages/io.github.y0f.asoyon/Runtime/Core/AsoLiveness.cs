@@ -16,8 +16,7 @@ namespace Asoyon.Core
 #endif
             if (bi[AsoK.I_ROLE] != AsoK.R_VIEWER || !AsoRole.HasState(bag))
             {
-                // Both are measured against an owner this client was watching; kept across a pause they would
-                // let it skip the hold or its rank's turn in the first tick that runs again.
+                // Both times belong to an owner this client was watching; kept, they would let it skip the hold or its rank's turn later.
                 bd[AsoK.D_TAKEOVER_AT] = AsoK.NO_TIME;
                 bd[AsoK.D_OWNER_MISSING_SINCE] = AsoK.NO_TIME;
                 return;

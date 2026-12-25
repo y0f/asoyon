@@ -9,7 +9,7 @@ using VRC.SDK3.Video.Components.AVPro;
 
 namespace Asoyon.Editor
 {
-    // AsoAudio does the rest while the world runs.
+    // Edit-time setup only. AsoAudio drives AudioLink at runtime.
     public sealed class AsoAudioLinkSetup : AsoIntegration
     {
         public const string TapName = "AudioLink Tap";
@@ -24,7 +24,7 @@ namespace Asoyon.Editor
             return AsoForeign.InScene(SceneOf(config), Type).FirstOrDefault();
         }
 
-        public override List<string> Open(AsoConfig config)
+        public override List<string> Missing(AsoConfig config)
         {
             List<string> open = new List<string>();
             if (SpeakersOf(config).Length == 0) return open;
@@ -36,10 +36,10 @@ namespace Asoyon.Editor
             }
             AsoAudio audio = AudioOf(config);
             if (audio == null) return open;
-            if (audio.audioLink != link || !audio.claimsAudioLink || Rivals(config).Any())
+            if (audio.audioLink != link || !audio.claimsAudioLink || Claimants(config).Any())
             {
-                AsoConfig rival = Rivals(config).FirstOrDefault();
-                open.Add(rival != null ? "AudioLink listens to '" + rival.name + "'." : "AudioLink does not listen to this player.");
+                AsoConfig claimant = Claimants(config).FirstOrDefault();
+                open.Add(claimant != null ? "AudioLink listens to '" + claimant.name + "'." : "AudioLink does not listen to this player.");
             }
             else if (Main(config) == null) open.Add("No speaker of this player is marked for AudioLink.");
             else if (!AsoForeign.Is(link, "audioSource", Main(config)) || !AsoForeign.Is(link, "optionalRightAudioSource", Right(config))) open.Add("AudioLink listens to another sound source.");
@@ -59,18 +59,18 @@ namespace Asoyon.Editor
         public override void Setup(AsoConfig config)
         {
             AsoAudio audio = AudioOf(config);
-            // AudioLink keeps the source it has when this player has none to offer.
+            // Without speakers here, AudioLink keeps the source it has.
             if (audio == null || SpeakersOf(config).Length == 0) return;
             Component link = InSceneOf(config);
             if (link == null) link = AsoForeign.AddPrefab(SceneOf(config), "AudioLink", Type);
 
-            // The automatic mode takes the time from the clip of the source, which a video does not have.
+            // The automatic mode reads the time from the AudioSource clip, which a video does not have.
             AsoForeign.Set(link, "autoSetMediaState", false);
             MarkSpeakers(config);
             Wire(audio, (UdonSharpBehaviour)link, true);
-            foreach (AsoConfig rival in Rivals(config).ToArray())
+            foreach (AsoConfig claimant in Claimants(config).ToArray())
             {
-                AsoAudio other = AudioOf(rival);
+                AsoAudio other = AudioOf(claimant);
                 Wire(other, other.audioLink, false);
             }
             AsoForeign.Set(link, "audioSource", Main(config));
@@ -107,8 +107,8 @@ namespace Asoyon.Editor
             GUIUtility.ExitGUI();
         }
 
-        // Only for AVPro. The Unity player hands each further AudioSource the next audio track of the file, not a copy of the first one,
-        // so a tap would hear nothing there.
+        // AVPro only: the Unity player gives each further AudioSource the next audio track of the file, not a copy of the first,
+        // so a tap would be silent there.
         public void KeepWhenMuted(AsoConfig config, bool on)
         {
             Undo.SetCurrentGroupName(on ? "Add AudioLink tap" : "Remove AudioLink tap");
@@ -159,7 +159,7 @@ namespace Asoyon.Editor
             return SpeakersOf(config).Where(speaker => speaker.audioLinkRole == AsoAudioLinkRole.Tap).ToArray();
         }
 
-        // Speakers a creator added have no role yet. A backend without one would leave AudioLink on the other backend's silence.
+        // Speakers added by hand have no role. A backend without a Main speaker would leave AudioLink silent on that backend.
         private static void MarkSpeakers(AsoConfig config)
         {
             foreach (AsoSpeakerBackends backend in new[] { AsoSpeakerBackends.Unity, AsoSpeakerBackends.AVPro })
@@ -185,7 +185,7 @@ namespace Asoyon.Editor
             Changed(speaker);
         }
 
-        // The starting value. Auto plays with AVPro. A player may have speakers for the other backend only.
+        // Auto starts with AVPro. The player may have speakers for only one backend.
         private static AsoSpeakerBackends First(AsoConfig config)
         {
             AsoSpeakerBackends wanted = config.defaultBackend == AsoBackendChoice.Unity ? AsoSpeakerBackends.Unity : AsoSpeakerBackends.AVPro;
@@ -223,8 +223,8 @@ namespace Asoyon.Editor
             return new AsoPlayerParts(config).Audio;
         }
 
-        // The other players that take AudioLink when the world starts. Only one can have it.
-        private static IEnumerable<AsoConfig> Rivals(AsoConfig config)
+        // The other players that claim AudioLink at world start. Only one can have it.
+        private static IEnumerable<AsoConfig> Claimants(AsoConfig config)
         {
             return AsoSceneProcessor.InScene<AsoConfig>(SceneOf(config)).Where(other => other != config && Claims(other));
         }

@@ -9,10 +9,10 @@ using VRC.SDKBase;
 
 namespace Asoyon.Editor
 {
-    // All playlists of a player as one table. Unity's tree view draws only the rows in sight, so its length does not matter.
+    // TreeView draws only visible rows, so long playlists stay fast.
     public sealed class AsoPlaylistTable : TreeView
     {
-        // An id holds the place of the playlist and of the video in it. A playlist itself has a small id.
+        // A video id is the playlist number shifted by VideoBits plus the video index. A playlist id is only its number.
         private const int VideoBits = 20;
         private const string DragKey = "Asoyon.PlaylistRows";
 
@@ -32,7 +32,7 @@ namespace Asoyon.Editor
         private sealed class Item : TreeViewItem
         {
             public AsoPlaylist List;
-            // -1 is the playlist itself.
+            // -1 for the playlist row.
             public int Index;
             public string Extras = "";
             public bool Repeat;
@@ -42,7 +42,7 @@ namespace Asoyon.Editor
         public Action SelectionMoved;
         public Action Edited;
         public Action<AsoPlaylistRow, string[]> SubtitlesDropped;
-        // The result of the last check of a link, or null.
+        // The last check result of a link, or null.
         public Func<string, AsoLinkAnswer> Answer = url => null;
 
         private AsoPlaylist[] lists = new AsoPlaylist[0];
@@ -92,14 +92,14 @@ namespace Asoyon.Editor
             get { return words.Length > 0 || filter != AsoPlaylistFilter.All; }
         }
 
-        // The videos in sight or not, without the playlists.
+        // The number of videos that pass the filter, including those in collapsed playlists.
         public int Shown { get; private set; }
 
         public void Show(AsoPlaylist[] playlists, string search, AsoPlaylistFilter only)
         {
             foreach (AsoPlaylist list in playlists)
             {
-                // A playlist that is new to the table starts open.
+                // Playlists that are new to the table start expanded.
                 if (Array.IndexOf(lists, list) < 0) SetExpanded(Array.IndexOf(playlists, list) + 1, true);
             }
             lists = playlists;
@@ -203,7 +203,7 @@ namespace Asoyon.Editor
             return text + (text.Length > 0 ? ", " : "") + (versions == 1 ? "1 version" : versions + " versions");
         }
 
-        // The first link of a video that does not work, or null.
+        // The message of the first broken link, or null.
         public string Problem(AsoPlaylistEntry entry)
         {
             if (AsoPlaylistEdit.Text(entry.url).Trim().Length == 0) return "This video has no link. Paste one, or remove the video.";
@@ -227,10 +227,10 @@ namespace Asoyon.Editor
                 Rect line = args.rowRect;
                 line.xMin += GetContentIndent(item);
                 int count = AsoPlaylistEdit.Count(item.List);
-                GUI.Label(line, item.displayName + "   " + (count == 1 ? "1 video" : count + " videos"), EditorStyles.boldLabel);
+                GUI.Label(line, item.displayName + "   " + (count == 1 ? "1 video" : count + " videos") + (AsoBakeContent.SwitchedOff(item.List) ? ", " + AsoBakeContent.OffLabel : ""), EditorStyles.boldLabel);
                 return;
             }
-            // Undo can take a video away before the table is built again.
+            // Undo can remove a video before the table is rebuilt.
             if (item.List.entries == null || item.Index >= item.List.entries.Length) return;
             AsoPlaylistEntry entry = item.List.entries[item.Index];
             for (int i = 0; i < args.GetNumVisibleColumns(); i++)
@@ -351,7 +351,7 @@ namespace Asoyon.Editor
             Event.current.Use();
         }
 
-        // Without the order in sight a drop would land somewhere else than it seems.
+        // A filtered table hides rows, so a drop would land in an unexpected place.
         protected override bool CanStartDrag(CanStartDragArgs args)
         {
             return !Filtered && (args.draggedItemIDs.All(id => id >> VideoBits > 0) || (args.draggedItemIDs.Count == 1 && !AsoPlaylistEdit.IsFixed(lists[args.draggedItemIDs[0] - 1])));

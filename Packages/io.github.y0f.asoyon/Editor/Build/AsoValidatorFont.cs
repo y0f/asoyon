@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Makes a fixed TextMeshPro font of the letters that the subtitles of a player need and its font lacks.
+    // Makes a static TextMeshPro font with the letters that the subtitles need and the player's font lacks.
     public static class AsoValidatorFont
     {
         public const string Folder = AsoPlayerTextures.DataFolder + "/Fonts";
@@ -21,7 +21,7 @@ namespace Asoyon.Editor
         private const int Point = 48;
         private const int Padding = 7;
 
-        // The line of asoyon Sans in em: a letter of another font must not move the line it stands in.
+        // Line metrics of asoyon Sans in em, so letters of a fallback font do not shift the line.
         private const float Ascent = 1.025f;
         private const float Descent = -0.275f;
         private const float LineHeight = 1.3f;
@@ -38,11 +38,10 @@ namespace Asoyon.Editor
 
         public static Result Make(TMP_Text[] texts, int[] letters, Font source)
         {
-            if (!AssetDatabase.IsValidFolder(AsoPlayerTextures.DataFolder)) AssetDatabase.CreateFolder("Assets", "AsoyonData");
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder(AsoPlayerTextures.DataFolder, "Fonts");
+            AsoPlayerTextures.EnsureFolder("Fonts");
             TMP_FontAsset[] fonts = texts.Where(text => text.font != null).Select(text => text.font).Distinct().ToArray();
 
-            // An earlier font of letters is made again with the new ones, unless this source cannot draw the old ones.
+            // Rebuild an earlier letter font with the new letters, unless this source cannot draw the old ones.
             TMP_FontAsset earlier = fonts.SelectMany(font => font.fallbackFontAssetTable ?? new List<TMP_FontAsset>()).FirstOrDefault(font => font != null && font.name.StartsWith(LettersName, StringComparison.Ordinal));
             int[] old = earlier == null ? new int[0] : earlier.characterTable.Select(character => (int)character.unicode).ToArray();
             if (Drawn(source, old).Length < old.Length) earlier = null;
@@ -65,13 +64,13 @@ namespace Asoyon.Editor
                 EditorUtility.SetDirty(own);
                 AssetDatabase.SaveAssetIfDirty(own);
                 if (own == font) continue;
-                // Not through TMP_Text.font, which would also replace the material that draws the outline.
+                // Do not set TMP_Text.font: it also replaces the material that draws the outline.
                 foreach (TMP_Text text in texts.Where(text => text.font == font)) AsoValidatorFixes.Set(text, "m_fontAsset", own);
             }
             return result;
         }
 
-        // A font of the package is never changed: an update would take the change away.
+        // Fonts of the package are copied, because a package update would undo changes.
         private static TMP_FontAsset Own(TMP_FontAsset font)
         {
             if (!AsoPlayerTextures.IsPackaged(font)) return font;
@@ -91,7 +90,7 @@ namespace Asoyon.Editor
 
         private static TMP_FontAsset Build(Font source, string letters)
         {
-            // TextMeshPro asks for a shader of its own resources, and a world project need not have imported them.
+            // TextMeshPro uses a shader from its own resources, which a world project may not have imported.
             FieldInfo field = typeof(ShaderUtilities).GetField("k_ShaderRef_MobileSDF", BindingFlags.Static | BindingFlags.NonPublic);
             object before = field.GetValue(null);
             field.SetValue(null, Shader.Find(ShaderName));
@@ -118,7 +117,7 @@ namespace Asoyon.Editor
         {
             SerializedObject data = new SerializedObject(font);
             data.FindProperty("m_AtlasPopulationMode").intValue = (int)AtlasPopulationMode.Static;
-            // The font file itself would go into the world with the reference.
+            // A reference would include the whole font file in the world.
             data.FindProperty("m_SourceFontFile").objectReferenceValue = null;
             SerializedProperty face = data.FindProperty("m_FaceInfo");
             face.FindPropertyRelative("m_AscentLine").floatValue = Ascent * Point;
@@ -140,7 +139,6 @@ namespace Asoyon.Editor
         }
     }
 
-    // Asks which font to take the letters from.
     public sealed class AsoValidatorFontWindow : EditorWindow
     {
         private AsoConfig player;

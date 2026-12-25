@@ -60,6 +60,14 @@ namespace Asoyon.Core
             return AsoK.RES_PERMISSION;
         }
 
+        // Media that failed for everyone plays for nobody, so a restart needs no more than playing the link again.
+        public static int CheckReloadAll(object[] bag, int tier)
+        {
+            int result = Check(bag, AsoK.ACT_RELOAD_ALL, tier, false);
+            if (result == AsoK.RES_OK || ((int[])bag[AsoK.BAG_I])[AsoK.I_PHASE] != AsoK.PHASE_FAILED) return result;
+            return Check(bag, AsoK.ACT_PLAY_URL, tier, false);
+        }
+
         private static int MinTier(object[] bag, int action, bool locked)
         {
             int[] tiers = (int[])bag[AsoK.BAG_CFG_TIERS];
@@ -67,7 +75,7 @@ namespace Asoyon.Core
             return DefaultTier((int[])bag[AsoK.BAG_CFG_I], action, locked);
         }
 
-        // The defaults, for a player whose tier tables were not baked.
+        // For a player whose tier tables were not baked.
         private static int DefaultTier(int[] ci, int action, bool locked)
         {
             int lockTier = ci[AsoK.CI_LOCK_TIER];
@@ -76,7 +84,7 @@ namespace Asoyon.Core
                 case AsoK.ACT_QUEUE_REMOVE_OWN: return AsoK.TIER_EVERYONE;
                 case AsoK.ACT_QUEUE_REMOVE:
                 case AsoK.ACT_QUEUE_MOVE:
-                case AsoK.ACT_QUEUE_CLEAR:
+                case AsoK.ACT_QUEUE_CLEAR: return ControlTier(ci);
                 case AsoK.ACT_SUBTITLE:
                 case AsoK.ACT_TITLE:
                 case AsoK.ACT_LOCK:
@@ -85,9 +93,16 @@ namespace Asoyon.Core
                 case AsoK.ACT_ROLL_CALL: return ci[AsoK.CI_ROLL_CALL_TIER];
                 case AsoK.ACT_ENQUEUE:
                     if (!locked || ci[AsoK.CI_LOCKED_ALLOWS_ENQUEUE] != 0) return AsoK.TIER_EVERYONE;
-                    return lockTier;
-                default: return locked ? lockTier : AsoK.TIER_EVERYONE;
+                    return ControlTier(ci);
+                default: return locked ? ControlTier(ci) : AsoK.TIER_EVERYONE;
             }
+        }
+
+        // A grant opens the lock only when whoever gives it could open the lock too.
+        private static int ControlTier(int[] ci)
+        {
+            int lockTier = ci[AsoK.CI_LOCK_TIER];
+            return lockTier > AsoK.TIER_GRANTED && ci[AsoK.CI_GRANT_TIER] >= lockTier ? AsoK.TIER_GRANTED : lockTier;
         }
     }
 }

@@ -3,7 +3,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests
 {
-    // EV_NET_REPORT and the authority duties.
     public class AsoGateDutiesTests
     {
         private const int Me = C2Bag.Me;
@@ -23,7 +22,7 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // LOADING, start pending, `remaining` seconds before the deadline, loaded `age` seconds ago.
+        // LOADING, `remaining` seconds before the start deadline, loaded `age` seconds ago.
         private static object[] Loading(double remaining, double age, params int[] ids)
         {
             object[] bag = Instance(ids);
@@ -35,7 +34,7 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // A confirmed duration of `duration` seconds, `position` seconds in, everybody ready.
+        // Every client is ready and the duration is confirmed.
         private static object[] Confirmed(double duration, double position)
         {
             object[] bag = Instance();
@@ -138,7 +137,7 @@ namespace Asoyon.Tests
             Report(bag, A, AsoK.REP_ENDED, -1, Disc);
             Assert.AreEqual(Disc, C2Bag.Rs(bag, A, AsoK.RS_ENDED_DISC));
 
-            // The client reconnects and reports ready: the vote stays.
+            // After a reconnect the client reports ready; its end vote stays.
             C2Bag.Pass(bag, AsoK.DEF_END_WAIT);
             Report(bag, A, AsoK.REP_READY, -1, Disc);
             int[] five = new int[5];
@@ -210,7 +209,6 @@ namespace Asoyon.Tests
             int[] bi = C2Bag.I(bag);
             bi[AsoK.I_CONFIRMED] = 0;
             C2Bag.D(bag)[AsoK.D_UNCONFIRMED_SINCE] = C2Bag.Local;
-            // Every rule below would fire on a confirmed authority: all failed, own ready, end votes, the deadline near.
             C2Bag.Tally(bag, Me, AsoK.REP_FAILED, AsoK.FAIL_TIMEOUT);
             C2Bag.Tally(bag, A, AsoK.REP_FAILED, AsoK.FAIL_TIMEOUT);
             C2Bag.Tally(bag, B, AsoK.REP_FAILED, AsoK.FAIL_TIMEOUT);
@@ -366,7 +364,7 @@ namespace Asoyon.Tests
             Report(bag, A, AsoK.REP_READY, -1);
             Report(bag, B, AsoK.REP_READY, -1);
 
-            // Three clients reach their end 30 s apart; each reconnects after END_WAIT and reports ready again.
+            // Three clients end 30 s apart; each reconnects after END_WAIT and reports ready again.
             Report(bag, A, AsoK.REP_ENDED, -1);
             AsoGate.Duties(bag);
             Assert.IsFalse(Advanced(bag));
@@ -441,7 +439,7 @@ namespace Asoyon.Tests
         [Test]
         public void Duties_AnUnconfirmedDurationNeverEndsByClock()
         {
-            // The authority's file is 30 s and the viewer's 600 s: duration 600, a single report, never confirmed.
+            // The authority's file lasts 30 s and the viewer's 600 s, so one report backs the duration and it is never confirmed.
             object[] bag = Instance(Me, A);
             C2Bag.Playing(bag, Media, 0.0, 31.0);
             C2Bag.Tally(bag, Me, AsoK.REP_ENDED, 30000, Disc);
@@ -521,7 +519,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.PHASE_FAILED, Phase(bag));
         }
 
-        // The authority cannot play the media. It ended, the last viewer who could play it left, and long after that a viewer joins.
+        // The authority cannot play the media, the last viewer who could has left, and a new viewer joins 600 s later.
         private static object[] EndedLongAgo()
         {
             object[] bag = Instance(Me, B);
@@ -643,7 +641,7 @@ namespace Asoyon.Tests
             object[] bag = Instance(Me);
             C2Bag.D(bag)[AsoK.D_LOAD_START_LOCAL] = C2Bag.Local;
             Report(bag, Me, AsoK.REP_READY, 0);
-            // Minute 5: a transient error. The only client reloads and reports that it is trying.
+            // The only client reloads after a transient error.
             C2Bag.Pass(bag, 300.0);
             Report(bag, Me, AsoK.REP_TRYING, 0);
             AsoGate.Duties(bag);
@@ -680,6 +678,42 @@ namespace Asoyon.Tests
             double plan = AsoRetry.PlanSeconds(60.0, 5.25);
             Assert.Greater(plan, AsoK.DEF_FAIL_SKIP_CAP);
             Assert.AreEqual(plan, AsoGate.SkipCap(bag));
+            C2Bag.I(bag)[AsoK.I_FLAGS] |= AsoK.F_LIVE_HINT;
+            Assert.AreEqual(AsoRetry.LivePlanSeconds(60.0, 5.25), AsoGate.SkipCap(bag), "a stream");
+        }
+
+        [TestCase(AsoK.F_LIVE_HINT, 0.0, AsoK.FAIL_STREAM_OFFLINE, false)]
+        [TestCase(0, -1.0, AsoK.FAIL_STREAM_OFFLINE, false)]
+        [TestCase(0, 600.0, AsoK.FAIL_STALL, false)]
+        [TestCase(AsoK.F_LIVE_HINT, 0.0, AsoK.FAIL_BLOCKED, true)]
+        [TestCase(0, 600.0, AsoK.FAIL_TIMEOUT, true)]
+        public void FailSkip_MediaThatCanComeBackFailsOnlyWhenSomethingElseWaits(int flags, double duration, int failClass, bool fails)
+        {
+            foreach (bool playlist in new[] { false, true })
+            {
+                object[] bag = Instance(Me);
+                if (playlist)
+                {
+                    C2Bag.Playlists(bag, new[] { "https://example.com/a.mp4", "https://example.com/b.mp4" });
+                    C2Bag.I(bag)[AsoK.I_LIST_INDEX] = 0;
+                    C2Bag.I(bag)[AsoK.I_TRACK_INDEX] = 0;
+                }
+                C2Bag.I(bag)[AsoK.I_FLAGS] |= flags;
+                C2Bag.D(bag)[AsoK.D_DURATION] = duration;
+                C2Bag.Tally(bag, Me, AsoK.REP_FAILED, failClass);
+                Assert.AreEqual(fails || playlist, AsoGate.FailSkip(bag), "playlist " + playlist);
+            }
+        }
+
+        [Test]
+        public void FailSkip_AManifestOfUnknownLengthCountsAsAStream()
+        {
+            object[] bag = Instance(Me);
+            ((VRC.SDKBase.VRCUrl[])bag[AsoK.BAG_U])[AsoK.U_MAIN] = C2Bag.Url("https://example.com/live.m3u8");
+            C2Bag.Tally(bag, Me, AsoK.REP_FAILED, AsoK.FAIL_STREAM_OFFLINE);
+            Assert.IsFalse(AsoGate.FailSkip(bag));
+            C2Bag.D(bag)[AsoK.D_DURATION] = 600.0;
+            Assert.IsTrue(AsoGate.FailSkip(bag));
         }
 
         [Test]

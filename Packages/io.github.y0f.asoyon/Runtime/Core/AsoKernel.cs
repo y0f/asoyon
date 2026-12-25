@@ -9,7 +9,7 @@ namespace Asoyon.Core
         private const int RX_DOUBLES = 8;
         private const int RX_ARRAYS = 20;
         
-        // The caller sets the configuration slots (BAG_CFG_I to BAG_CONTENT) first; a slot it left empty gets the defaults.
+        // The caller sets the configuration slots (BAG_CFG_I to BAG_CONTENT) first; an empty slot gets the defaults.
         public static void Init(object[] bag, int localPlayerId, int seed)
         {
             int[] bi = new int[512];
@@ -38,7 +38,7 @@ namespace Asoyon.Core
             if (bag[AsoK.BAG_CFG_D] == null) bag[AsoK.BAG_CFG_D] = DefaultCfgD();
             if (bag[AsoK.BAG_CFG_NAMES] == null) bag[AsoK.BAG_CFG_NAMES] = new string[0];
             if (bag[AsoK.BAG_CFG_DOMAINS] == null) bag[AsoK.BAG_CFG_DOMAINS] = new string[0];
-            // BAG_CFG_TIERS stays empty when it was not given: AsoPerm then computes the table of 8.2 from the tiers in BAG_CFG_I.
+            // BAG_CFG_TIERS may stay empty: AsoPerm then uses the tiers in BAG_CFG_I.
             if (bag[AsoK.BAG_CFG_URL] == null) bag[AsoK.BAG_CFG_URL] = EmptyUrls(2);
             if (bag[AsoK.BAG_CFG_HOSTS] == null) bag[AsoK.BAG_CFG_HOSTS] = new string[0];
             if (bag[AsoK.BAG_CONTENT] == null) bag[AsoK.BAG_CONTENT] = new object[0];
@@ -67,7 +67,7 @@ namespace Asoyon.Core
             bi[AsoK.I_LIST_INDEX] = -1;
             bi[AsoK.I_TRACK_INDEX] = -1;
             bi[AsoK.I_HIST_CURSOR] = -1;
-            // The state a first authority boots the instance with; a joiner replaces it with the core it receives.
+            // The state the first authority starts the instance with; a joiner replaces it with the core it receives.
             int flags = (ci[AsoK.CI_DEFAULT_REPEAT] << AsoK.F_REPEAT_SHIFT) & AsoK.F_REPEAT_MASK;
             if (ci[AsoK.CI_DEFAULT_SHUFFLE] != 0) flags |= AsoK.F_SHUFFLE;
             if (ci[AsoK.CI_DEFAULT_LOCKED] != 0) flags |= AsoK.F_LOCKED;
@@ -95,7 +95,7 @@ namespace Asoyon.Core
             return AsoRequests.PostRequest(bag, kind, argI, argD, argO);
         }
 
-        // Commands that did not fit into the last step count as one more event, so the pump comes back for them.
+        // Spilled commands count as one more event, so the pump comes back for them.
         public static int Pending(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -139,9 +139,9 @@ namespace Asoyon.Core
             AsoRole.UpdateRole(bag, ev == AsoK.EV_LOCAL_RESUME);
             if (bi[AsoK.I_RX_HELD] != 0)
             {
-                // The receive slots may hold a later deserialisation by now, whose event is still in the inbox.
+                // The receive slots may already hold a later deserialisation, whose event is still in the inbox.
                 if (!CoreIsFinite(bag)) AsoRole.DropHeld(bag, AsoK.SYNC_CORE);
-                // A doubt that the last event ended is over before the core of a new epoch can begin the next.
+                // End a doubt that the last event settled before the core of a new epoch can begin the next.
                 AsoRole.HasState(bag);
                 AsoRole.ApplyHeld(bag);
             }
@@ -149,8 +149,7 @@ namespace Asoyon.Core
             if (AsoInbox.Count(bag) > 0) Dispatch(bag, ev);
 
             bool authority = bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY;
-            // A takeover writes the core before the step ends: its edits are applied here too (I7), also when the event of the step took
-            // the role away again.
+            // A takeover writes the core before the step ends: apply its edits here too, even when the event took the role away again.
             bool edited = (bi[AsoK.I_CORE_CHANGED] & AsoK.CH_STAMP) != 0 && (authority || !waiting);
             bool wrote = bi[AsoK.I_REV] != rev && bi[AsoK.I_AUTH_ID] == bi[AsoK.I_LOCAL_ID];
             if (edited || wrote) AsoSync.ApplyCore(bag, false, false);
@@ -188,7 +187,7 @@ namespace Asoyon.Core
                 return;
             }
             int spilled = bi[AsoK.I_SPILL_COUNT];
-            // The spill slots hold no object; no command of C.4 carries one.
+            // The spill slots hold no object.
             if (o != null || spilled >= AsoK.SPILL_CAP)
             {
                 if (bi[AsoK.I_CMD_DROPPED] < int.MaxValue) bi[AsoK.I_CMD_DROPPED]++;
@@ -229,9 +228,8 @@ namespace Asoyon.Core
                 && bd[AsoK.D_NOW_LOCAL] >= bd[AsoK.D_TIMER_DUE + id] - AsoK.TIMER_EARLY;
         }
 
-        // The shell's delayed events count frame time, so one armed late in a long frame comes early by what had passed of that frame.
-        // It may have been the only event for this due time: another is asked for, and again each time at most half of the wait is left,
-        // because the events of earlier due times use up the first. The tick runs the timer if all are lost.
+        // Delayed events count frame time, so one armed late in a long frame comes early. Ask for another each time at most half of the wait
+        // is left, because events of earlier due times use up the first. The tick runs the timer if all are lost.
         private static void ArmAgain(object[] bag, int id)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -282,7 +280,7 @@ namespace Asoyon.Core
 
             if (ev == AsoK.EV_LOCAL_REQUEST || ev == AsoK.EV_REQUEST)
             {
-                // The handlers keep and index the arrays from 0, and the bag has no scratch slot for them.
+                // The handlers keep the arrays, so they must be new.
                 int[] argI = new int[AsoK.ARG_I];
                 double[] argD = new double[AsoK.ARG_D];
                 object[] argO = new object[AsoK.ARG_O];
@@ -478,7 +476,7 @@ namespace Asoyon.Core
             int phase = ((int[])bag[AsoK.BAG_I])[AsoK.I_PHASE];
             bool active = phase == AsoK.PHASE_LOADING || phase == AsoK.PHASE_PLAYING;
             double value = ((double[])bag[AsoK.BAG_CFG_D])[active ? AsoK.CD_TICK_ACTIVE : AsoK.CD_TICK_IDLE];
-            // An interval of 0 would make the shell re-arm its tick in the same instant for ever.
+            // An interval of 0 would make the shell re-arm its tick in the same instant forever.
             if (!(value > 0.0) || double.IsInfinity(value)) value = active ? AsoK.DEF_TICK_ACTIVE : AsoK.DEF_TICK_IDLE;
             return value;
         }
@@ -491,8 +489,7 @@ namespace Asoyon.Core
             Emit(bag, AsoK.CMD_TIMER, AsoK.T_TICK, 0, 0, interval, null);
         }
 
-        // Nothing else would notice a tick chain that ended: every watchdog runs in the tick. The shell drops the second of two tick events,
-        // so asking for one that is only late costs nothing.
+        // Every watchdog runs in the tick, so nothing else notices a lost one. The shell drops duplicate ticks, so asking for a late one is safe.
         private static bool TickLost(object[] bag, int ev)
         {
             if (ev == AsoK.EV_TIMER && AsoInbox.PeekArg(bag, 0) == AsoK.T_TICK) return false;
@@ -501,7 +498,7 @@ namespace Asoyon.Core
             return due > 0.0 && bd[AsoK.D_NOW_LOCAL] - due > ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_TIMER_LATE];
         }
 
-        // The phase became LOADING or PLAYING while the chain still waits out an idle interval.
+        // The phase can become LOADING or PLAYING during an idle interval.
         private static void ShortenTick(object[] bag)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
@@ -629,6 +626,7 @@ namespace Asoyon.Core
             cd[AsoK.CD_SYNC_PLEASE_MIN] = AsoK.DEF_SYNC_PLEASE_MIN;
             cd[AsoK.CD_SYNC_CHECK_DELAY] = AsoK.DEF_SYNC_CHECK_DELAY;
             cd[AsoK.CD_QUEUE_SER_MIN] = AsoK.DEF_QUEUE_SER_MIN;
+            cd[AsoK.CD_VIEWER_WAIT] = AsoK.DEF_VIEWER_WAIT;
             cd[AsoK.CD_SPEED_MIN] = 0.25;
             cd[AsoK.CD_SPEED_MAX] = 2.0;
             cd[AsoK.CD_NEAR_RADIUS] = 15.0;

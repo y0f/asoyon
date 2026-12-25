@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace Asoyon.Tests
 {
-    // Outside play mode PlayerData has no backend and throws when called, so these tests also prove that nothing reaches it
-    // before the restore. AsoRuntimePlayTests covers the restored path in the compiled program.
+    // Outside play mode PlayerData has no backend and throws, so these tests also prove that nothing calls it before the restore.
+    // AsoRuntimePlayTests covers the restored path in the compiled program.
     public class AsoPrefsTests
     {
         private GameObject host;

@@ -10,6 +10,7 @@ using UdonSharpEditor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations;
 using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
@@ -155,6 +156,46 @@ namespace Asoyon.Tests
             GameObject screen = scene.Add(AsoMenuSetup.Preset("Pickup Screen")).GetComponentInChildren<AsoScreen>().gameObject;
             Assert.IsNotNull(screen.GetComponent<VRCPickup>());
             Assert.IsNotNull(screen.GetComponent<VRCObjectSync>());
+        }
+
+        [TestCase("Controls", "Screen/Controls Anchor")]
+        [TestCase("Audio", "Screen")]
+        public void ThePartsOfAPickupScreenHangOnTheScreen(string part, string leader)
+        {
+            Transform player = scene.Add(AsoMenuSetup.Preset("Pickup Screen")).transform;
+            Transform follower = player.Find(part), source = player.Find(leader);
+            ParentConstraint constraint = follower.GetComponent<ParentConstraint>();
+            Assert.IsNotNull(constraint);
+            Assert.IsTrue(constraint.constraintActive);
+            Assert.AreEqual(1, constraint.sourceCount);
+            Assert.AreSame(source, constraint.GetSource(0).sourceTransform);
+            Assert.AreEqual(1f, constraint.GetSource(0).weight);
+            Assert.AreEqual(Vector3.zero, constraint.GetTranslationOffset(0));
+            Assert.AreEqual(Vector3.zero, constraint.GetRotationOffset(0));
+            Assert.AreEqual(0f, Vector3.Distance(source.position, follower.position), 0.0001f, "nothing jumps when the world starts");
+        }
+
+        [TestCase(typeof(AsoPlayer), "Player")]
+        [TestCase(typeof(AsoQueueStore), "Queue Store")]
+        [TestCase(typeof(AsoHistoryStore), "History Store")]
+        [TestCase(typeof(AsoBackendUnity), "Backend Unity")]
+        [TestCase(typeof(AsoBackendAVPro), "Backend AVPro")]
+        [TestCase(typeof(AsoLoadScheduler), "Load Scheduler")]
+        [TestCase(typeof(AsoOutput), "Output")]
+        [TestCase(typeof(AsoAudio), "Audio")]
+        [TestCase(typeof(AsoContent), "Content")]
+        [TestCase(typeof(AsoTitles), "Titles")]
+        [TestCase(typeof(AsoSubtitles), "Subtitles")]
+        [TestCase(typeof(AsoPrefs), "Prefs")]
+        [TestCase(typeof(AsoStrings), "Strings")]
+        [TestCase(typeof(AsoDiagnostics), "Diagnostics")]
+        [TestCase(typeof(AsoUI), "UI")]
+        [TestCase(typeof(AsoUIRow), "UI Row")]
+        [TestCase(typeof(AsoShortcuts), "Shortcuts")]
+        [TestCase(typeof(AsoOverlay), "Overlay")]
+        public void TheInspectorNamesThePart(Type part, string title)
+        {
+            Assert.AreEqual(title, AsoInternalEditor.TitleOf(part));
         }
 
         [Test]
@@ -305,7 +346,8 @@ namespace Asoyon.Tests
         [Test]
         public void SubtitlesAreLaidOverEveryPictureInItsSize()
         {
-            GameObject part = new GameObject("Lines");
+            GameObject part = new GameObject("Lines", typeof(Canvas));
+            part.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             part.transform.localScale = Vector3.one * 0.01f;
             string path = Saved(part, "Lines");
             AsoConfig config = scene.Add();
@@ -338,7 +380,7 @@ namespace Asoyon.Tests
             Transform overlay = new GameObject("Overlay").transform;
             overlay.SetParent(wall.transform, false);
             AsoScreenEditor.FitOverlay(screen, overlay);
-            // One made for 3.2 x 1.8 m is twice as large here.
+            // The overlay is made for a screen of 3.2 x 1.8 m, so it is twice as large here.
             Assert.AreEqual(2f, overlay.TransformVector(Vector3.right).magnitude, 0.001f);
             Assert.AreEqual(2f, overlay.TransformVector(Vector3.up).magnitude, 0.001f);
             Vector3 toViewer = type == PrimitiveType.Plane ? wall.transform.up : -wall.transform.forward;

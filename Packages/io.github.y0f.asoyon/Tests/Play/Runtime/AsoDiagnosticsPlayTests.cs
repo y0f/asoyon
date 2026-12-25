@@ -16,7 +16,7 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // AsoDiagnostics as a compiled program, with an AsoPlayerSim for the player.
+    // AsoDiagnostics as a compiled program, with an AsoPlayerSim as the player.
     public class AsoDiagnosticsPlayTests
     {
         private const string PKG = "Packages/io.github.y0f.asoyon/";
@@ -62,12 +62,6 @@ namespace Asoyon.Tests
             Player(name).SetProgramVariable("simBag", bag);
             Player(name).SetProgramVariable("diagnostics", Diagnostics(name));
             Diagnostics(name).SetProgramVariable("player", Player(name));
-        }
-
-        private static IEnumerator Wait(double seconds)
-        {
-            double until = Time.realtimeSinceStartupAsDouble + seconds;
-            while (Time.realtimeSinceStartupAsDouble < until) yield return null;
         }
 
         private static object[] Playing()
@@ -172,7 +166,7 @@ namespace Asoyon.Tests
 
             Call("Viewer", "_OnRollCall", nonce);
             Assert.AreEqual(0, Player("Viewer").GetProgramVariable("rollReplies"), "RollCall returns before the answer");
-            yield return Wait(3.4);
+            yield return AsoShellRig.Wait(3.4);
             UdonBehaviour viewer = Player("Viewer");
             Assert.AreEqual(1, viewer.GetProgramVariable("rollReplies"));
             Assert.AreEqual(nonce, AsoUdonCall.ReceivedInt(viewer, "nonce"));
@@ -199,7 +193,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(false, Call("Host", "RollAnswered", 1));
             Assert.AreEqual("PC \u00B7 AVPro \u00B7 1920\u00D71080\nPlaying", Call("Host", "RollSummary", GUEST));
 
-            yield return Wait(3.0);
+            yield return AsoShellRig.Wait(3.0);
             Assert.AreEqual(true, Call("Host", "get_RollCallDone"));
             Call("Host", "_OnRollReply", 1, nonce, a, 412, c, text);
             Assert.AreEqual(false, Call("Host", "RollAnswered", 1), "too late");
@@ -259,7 +253,7 @@ namespace Asoyon.Tests
 
         [UnityTest]
         [Timeout(60000)]
-        public IEnumerator ThePanelShowsTheStateOfDesignPageDiagnostics()
+        public IEnumerator ThePanelShowsTheStateAndStopsRefreshingWhileHidden()
         {
             Build("Main");
             GameObject panel = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(AsoDebugPanelBuilder.PartPath));
@@ -287,11 +281,11 @@ namespace Asoyon.Tests
             Assert.AreEqual("L_PLAYING|AVPro|1|none|767.38 s|-24 ms|300 ms|0.42 s|2|0|no|0.0 s", Read(root, "Local/Values"));
             Assert.AreEqual("-|-|-", Read(root, "Scheduler/Values"));
             Assert.AreEqual("owner signal|pending|#2041 seek|clogged|queued events|round trip", Read(root, "Network/Names"));
-            StringAssert.StartsWith("1.8 s ago|1<color=#ff8fc0>|0.3 s WAIT_ACK 1</color>|", Read(root, "Network/Values"));
+            StringAssert.StartsWith("1.8 s ago|1<color=#f2f2f2>|0.3 s WAIT_ACK 1</color>|", Read(root, "Network/Values"));
             Assert.AreEqual("0.21 ms|0.34 ms|6", Read(root, "Kernel/Values"));
             string[] log = Read(root, "Log/Text").Split('|');
             Assert.AreEqual(AsoDiagnostics.PANEL_LINES, log.Length);
-            StringAssert.IsMatch("^<color=#f5eaf2>I<pos=36>REQ.SEND<pos=216>\\d+<pos=336>id=2041 kind=SEEK</color>$", log[0]);
+            StringAssert.IsMatch("^<color=#f2f2f2>I<pos=36>REQ.SEND<pos=216>\\d+<pos=336>id=2041 kind=SEEK</color>$", log[0]);
             StringAssert.StartsWith("<color=#ffc27a>W<pos=36>LOAD.FAIL", log[8]);
             float kernelY = ((RectTransform)root.Find("Kernel")).anchoredPosition.y;
 
@@ -301,13 +295,13 @@ namespace Asoyon.Tests
                 pending[slot * AsoK.P_STRIDE + AsoK.P_REQ_ID] = 2041 + slot;
                 pending[slot * AsoK.P_STRIDE + AsoK.P_KIND] = AsoK.REQ_SET_PAUSED;
             }
-            // The stamps of player 1023: three in a row are wider than the column (NewStamp).
+            // The stamps of player 1023: three in a row are wider than the column.
             int[] bi = C2Bag.I(bag);
             bi[AsoK.I_REV] = (1023 << 20) | 112;
             bi[AsoK.I_QREV] = (1023 << 20) | 9;
             bi[AsoK.I_HREV] = (7 << 20) | 4;
             bi[AsoK.I_BEAT_REV] = (3 << 20) | 1;
-            yield return Wait(1.3);
+            yield return AsoShellRig.Wait(1.3);
             string[] shared = Read(root, "Shared/Values").Split('|');
             Assert.AreEqual("1023.112 / 1023.9 / 7.4", shared[11]);
             Assert.AreEqual("3145729 / 41 / 12", shared[12], "a stamp that fits reads as it does in the log");
@@ -320,11 +314,10 @@ namespace Asoyon.Tests
             Assert.IsFalse(root.gameObject.activeSelf);
             Assert.AreEqual(false, Call("Main", "get_PanelVisible"));
             pending[AsoK.P_REQ_ID] = 7;
-            yield return Wait(1.3);
+            yield return AsoShellRig.Wait(1.3);
             StringAssert.DoesNotContain("#7 ", Read(root, "Network/Names"), "nothing is refreshed while hidden");
         }
 
-        // What a panel in use shows.
         private static void Script(string name, object[] bag)
         {
             double now = C2Bag.D(bag)[AsoK.D_NOW_SERVER];

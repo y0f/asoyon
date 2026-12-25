@@ -37,8 +37,7 @@ Shader "asoyon/Blit"
             {
                 float2 uv = i.localTexcoord.xy;
             #if defined(_ASO_RAW)
-                // The raw texture is not sRGB, so what is written is what a reader gets:
-                // a source that was decoded on sampling is encoded again, an undecoded one passes through.
+                // The raw texture is not sRGB, so a source that was decoded on sampling must be encoded again.
                 float2 st = _AsoFlipY > 0.5 ? float2(uv.x, 1 - uv.y) : uv;
                 float3 c = tex2D(_MainTex, st).rgb;
                 if (_AsoGamma < 0.5) c = AsoLinearToSRGB(c);

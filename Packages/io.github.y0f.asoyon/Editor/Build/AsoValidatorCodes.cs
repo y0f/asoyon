@@ -3,7 +3,7 @@ using System;
 
 namespace Asoyon.Editor
 {
-    // Every code of the scene check with its short name. A number is never used again for something else.
+    // Never reuse a code number for something else.
     public static class AsoValidatorCodes
     {
         public const string Pages = "https://github.com/y0f/asoyon/blob/main/docs/codes.md#";
@@ -34,6 +34,7 @@ namespace Asoyon.Editor
             new[] { "ASO0024", "The player has very many videos" },
             new[] { "ASO0026", "A live stream is set to the Unity backend" },
             new[] { "ASO0027", "A subtitle file does not work" },
+            new[] { "ASO0028", "A screen has no text for subtitles" },
             new[] { "ASO0030", "A name on the allowlist is empty or double" },
             new[] { "ASO0031", "Nobody can unlock in public and group instances" },
             new[] { "ASO0032", "A number is outside its limits" },

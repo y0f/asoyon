@@ -73,7 +73,7 @@ namespace Asoyon.Tests
             List<AsoPlaylistRow> moved = AsoPlaylistEdit.Move(Rows(a, rows), a, at);
             Assert.AreEqual(order, Titles(a));
             Assert.AreEqual(selected, Indices(moved));
-            // A drop at the same place is no step to undo.
+            // A drop at the same place makes no undo step.
             if (order != "a1 a2 a3 a4 a5") Undo.PerformUndo();
             Assert.AreEqual("a1 a2 a3 a4 a5", Titles(a));
         }

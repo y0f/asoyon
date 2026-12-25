@@ -12,8 +12,8 @@ namespace Asoyon.Tests
         void Request(object[] bag, int kind, int reqId);
     }
 
-    // Runs the checklist scenarios on simulated clients whose kernel output goes to an AsoDiagnostics,
-    // the way the shell hands it over, and collects the lines each client writes to the Unity log.
+    // Runs scenarios on simulated clients, passes the kernel output to an AsoDiagnostics as the shell does,
+    // and collects the lines each client writes to the Unity log.
     public sealed class AsoLogRuns : SimScenario, ILogHandler
     {
         public static readonly string[] Names =
@@ -50,7 +50,7 @@ namespace Asoyon.Tests
             return new List<List<string>>(run._lines.Values);
         }
 
-        // "I SYNC.SEEK err lead cause": what a parser relies on, without the values of this run.
+        // "I SYNC.SEEK err lead cause": the part a parser relies on, without the values.
         public static string Shape(string line)
         {
             string[] parts = line.Split(' ');
@@ -128,7 +128,7 @@ namespace Asoyon.Tests
                     Run(300.0);
                     break;
                 default:
-                    // The codes the other runs do not reach.
+                    // Reaches the log codes the other runs do not.
                     Start(4);
                     PlayAll(SHORT);
                     Until(() => Auth.Phase == AsoK.PHASE_ENDED, 60.0, "the end");
@@ -188,7 +188,7 @@ namespace Asoyon.Tests
             public int PostRequest(object[] bag, int kind, int[] argI, double[] argD, object[] argO)
             {
                 int reqId = _core.PostRequest(bag, kind, argI, argD, argO);
-                // Outside a step AsoDiagnostics adds the real time since the last one, and the world runs faster than that.
+                // Outside a step AsoDiagnostics adds the real time since the last one, but simulated time runs faster.
                 double[] bd = (double[])bag[AsoK.BAG_D];
                 double server = bd[AsoK.D_NOW_SERVER];
                 double local = bd[AsoK.D_NOW_LOCAL];

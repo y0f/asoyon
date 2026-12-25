@@ -1,10 +1,10 @@
 namespace Asoyon.Tests
 {
-    // The allowlists of L1, L2 and L3. An entry is added here, with its reason, by the owner of the lint.
+    // The allowlists of L1, L2 and L3. Every entry needs a reason.
     public sealed class AsoLintAllow
     {
         public readonly string File;
-        // Null: any method of the file.
+        // Null means any method of the file.
         public readonly string Method;
         public readonly string Target;
         public readonly bool Bounded;

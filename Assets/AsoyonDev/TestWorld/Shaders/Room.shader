@@ -1,5 +1,5 @@
 // asoyon by y0f (jonathan)
-// The test world without lights: a colour that fades with the distance from the middle, and for the floor a grid.
+// Unlit: a colour that fades with the distance from the origin, and a grid for the floor.
 Shader "asoyon/Dev/Room"
 {
     Properties
@@ -50,7 +50,7 @@ Shader "asoyon/Dev/Room"
             fixed4 frag(v2f i) : SV_Target
             {
                 fixed4 colour = lerp(_Near, _Far, smoothstep(0, 1, length(i.world) / _Reach));
-                // As wide as a pixel at least, so far lines fade and do not flicker.
+                // At least a pixel wide, so distant lines fade instead of flicker.
                 float2 width = max(fwidth(i.world.xz), 0.012);
                 float2 away = abs(frac(i.world.xz + 0.5) - 0.5);
                 float2 on = saturate(1 - away / width) * saturate(0.03 / width);

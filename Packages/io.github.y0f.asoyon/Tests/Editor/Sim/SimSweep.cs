@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace Asoyon.Tests.Sim
 {
-    // One failing run: what is needed to repeat it (SimProperty.Run) and everything it broke.
+    // What is needed to repeat a failing run with SimProperty.Run, and everything it broke.
     public sealed class SimFailure
     {
         public string Profile;
@@ -18,7 +18,7 @@ namespace Asoyon.Tests.Sim
             return v == null ? null : "seed " + Seed + ", profile " + Profile + ": " + v;
         }
 
-        // A run that shows nothing (invariant 0) is a failure of every class.
+        // A vacuous run (invariant 0) is a failure of every class.
         public bool Breaks(int invariant)
         {
             return Violations.Exists(x => Matches(x, invariant));
@@ -30,8 +30,7 @@ namespace Asoyon.Tests.Sim
         }
     }
 
-    // Runs seeds on several threads. A run shares nothing with another, and results are read back in seed order, so the report is the same
-    // for every number of threads.
+    // Runs share nothing and results are read back in seed order, so the report is the same for every number of threads.
     public static class SimSweep
     {
         public const int MAX_THREADS = 12;
@@ -62,7 +61,7 @@ namespace Asoyon.Tests.Sim
             return failures;
         }
 
-        // The lowest seed that satisfies the test, 0 when none does. Whole blocks are run, so it does not depend on which thread is first.
+        // Returns 0 when no seed fails. Runs whole blocks, so the result does not depend on which thread is first.
         public static int First(int seeds, Func<int, bool> fails, int threads = 0)
         {
             for (int start = 1; start <= seeds; start += BLOCK)
@@ -76,7 +75,7 @@ namespace Asoyon.Tests.Sim
             return 0;
         }
 
-        // The failures of one invariant (0: of any), the first ones in full. Null when there are none.
+        // The failures of one invariant (0: any), one line each for the first REPORTED. Null when there are none.
         public static string Report(List<SimFailure> failures, int invariant, int seeds)
         {
             List<string> lines = new List<string>();
@@ -90,7 +89,6 @@ namespace Asoyon.Tests.Sim
             return count == 0 ? null : count + " of " + seeds + " seeds fail\n" + string.Join("\n", lines.ToArray());
         }
 
-        // Runs the body once for every index below the count.
         public static void Each(int count, int threads, Action<int> body)
         {
             if (threads <= 0) threads = Threads();

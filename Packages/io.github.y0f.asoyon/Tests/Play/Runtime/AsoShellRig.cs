@@ -19,15 +19,15 @@ using VRC.Udon.Common.Interfaces;
 
 namespace Asoyon.Tests
 {
-    // One complete player with a simulated backend: Build makes it in the open scene, the constructor finds it again in play mode,
-    // where everything goes through the compiled Udon programs.
+    // One complete player with a simulated backend. Build makes it in the open scene; the constructor finds it again in play mode,
+    // where every call goes through the compiled Udon programs.
     public sealed class AsoShellRig
     {
         public const string MAIN = "https://example.com/main.mp4";
         private const string SceneKey = "Asoyon.AsoShellRig.scene";
         private const string Textures = "Packages/io.github.y0f.asoyon/Runtime/RenderTextures/";
 
-        // What a test changes before the scene is entered.
+        // The parts a test can change before play mode starts.
         public sealed class Parts
         {
             public GameObject Root;
@@ -88,13 +88,13 @@ namespace Asoyon.Tests
             throw new MissingComponentException(child + " has no " + type.Name);
         }
 
-        // As VRChat runs a received event; the SDK keeps the method to itself.
+        // Runs body as VRChat runs a received event; the SDK method is not public.
         public static void InNetworkCall(VRCPlayerApi caller, Action body)
         {
             typeof(NetworkCalling).GetMethod("WithNetworkCallingContext", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { caller, body });
         }
 
-        // SendCustomNetworkEvent has one overload per number of arguments; this takes them as they come.
+        // SendCustomNetworkEvent has one overload per number of arguments; the proxy behind it takes an array.
         public static void SendNetworkEvent(UdonBehaviour receiver, NetworkEventTarget target, string name, object[] args)
         {
             Delegate send = (Delegate)typeof(NetworkCalling).GetProperty("SendCustomNetworkEventProxy", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -105,7 +105,7 @@ namespace Asoyon.Tests
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
-                // Without an editor in front of it there is nobody's work to lose, only what the test before this one left.
+                // In batch mode unsaved changes can only come from an earlier test.
                 if (!Application.isBatchMode && SceneManager.GetSceneAt(i).isDirty) Assert.Ignore("An open scene has unsaved changes; this test replaces the open scenes.");
             }
             SessionState.SetString(SceneKey, SceneManager.GetActiveScene().path);
@@ -119,7 +119,7 @@ namespace Asoyon.Tests
             string scene = SessionState.GetString(SceneKey, null);
             if (scene == null) return;
             SessionState.EraseString(SceneKey);
-            // The output writes into the render textures and materials of the package, which outlive play mode: what is on disk counts again.
+            // The output writes to textures and materials of the package, and those changes outlive play mode; unloading restores the saved state.
             foreach (string texture in new[] { "Output", "Global", "Raw" })
             {
                 CustomRenderTexture target = AssetDatabase.LoadAssetAtPath<CustomRenderTexture>(Textures + "asoyon " + texture + ".asset");
@@ -172,7 +172,7 @@ namespace Asoyon.Tests
             p.Player.listeners = new AsoListener[] { p.Spy };
             p.Player.cfgI = SimBag.DefaultCfgI();
             p.Player.cfgD = SimBag.DefaultCfgD();
-            // A first visitor waits five seconds for a state that somebody else may hold; there is nobody here.
+            // Stops waiting for a shared state sooner than the default five seconds; no other client exists here.
             p.Player.cfgD[AsoK.CD_SETTLE_FALLBACK] = 0.5;
             p.Player.cfgD[AsoK.CD_TICK_IDLE] = 0.5;
             p.Player.defaultUrl = VRCUrl.Empty;
@@ -210,7 +210,7 @@ namespace Asoyon.Tests
             return (int)Call(method, args);
         }
 
-        // A request the kernel answers at once: the caller is the acting authority.
+        // Only for a request the kernel answers at once, which needs the caller to be the acting authority.
         public int Ask(string method, params object[] args)
         {
             int request = Request(method, args);
@@ -218,7 +218,7 @@ namespace Asoyon.Tests
             return ResultOf(request);
         }
 
-        // An edit of the queue is answered once the queue shows it, which takes until the next tick.
+        // An edit of the queue is only answered at the next tick, when the queue contains it.
         public IEnumerator Asks(int expected, string method, params object[] args)
         {
             int request = Request(method, args);
@@ -259,7 +259,7 @@ namespace Asoyon.Tests
             return Entries(Spy).FindAll(e => e == entry || e.StartsWith(entry + " ", StringComparison.Ordinal)).Count;
         }
 
-        // The entries must appear in this order, with anything between them.
+        // Other entries may appear between the expected ones.
         public static void AssertOrder(UdonBehaviour spy, params string[] expected)
         {
             List<string> entries = Entries(spy);
@@ -292,7 +292,6 @@ namespace Asoyon.Tests
             return Until(() => Acts, 15, Root.name + " becomes the acting authority");
         }
 
-        // From a running player to the given address on the screen.
         public IEnumerator Play(string url = MAIN)
         {
             yield return Acting();
@@ -300,7 +299,7 @@ namespace Asoyon.Tests
             yield return Until(() => Local == AsoK.L_PLAYING && Url == url && BackendPlays, 20, url + " plays");
         }
 
-        // Every synced number, text, URL and array of the three objects, to show that nothing changed.
+        // All synced variables of the three objects as text, to compare two states.
         public string Shared()
         {
             System.Text.StringBuilder text = new System.Text.StringBuilder();

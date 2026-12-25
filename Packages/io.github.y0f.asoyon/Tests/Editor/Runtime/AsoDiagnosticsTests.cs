@@ -52,7 +52,7 @@ namespace Asoyon.Tests
             return line.Substring(line.IndexOf(" p=", StringComparison.Ordinal) + 1);
         }
 
-        // The logs the harness tests judge. A run may shift by milliseconds; a line that changes its shape must reach the harness.
+        // The stored logs are the input of the harness tests. Values may differ between runs; a changed line shape means they must be updated.
         [Test]
         public void TheLogsOfTheHarnessTestsAreCurrent([ValueSource(typeof(AsoLogRuns), nameof(AsoLogRuns.Names))] string name)
         {
@@ -362,7 +362,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, diagnostics.LogCount);
         }
 
-        // The canvas would turn vertex colours into linear light with eight bits and shift the dark tones of the panel.
+        // Otherwise the canvas converts vertex colours to linear with eight bits, which shifts the dark tones.
         [Test]
         public void ThePanelHandsItsColoursToTheShaderUnchanged()
         {

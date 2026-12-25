@@ -81,7 +81,7 @@ namespace Asoyon.Core
         {
             if (host == null || rule == null || host.Length == 0) return false;
             rule = rule.Trim().ToLowerInvariant();
-            // Host drops one trailing dot, so a rule written as "a.com." has to lose it as well.
+            // Host drops one trailing dot, so a rule such as "a.com." must lose it too.
             int dot = rule.Length - 1;
             if (dot > 0 && rule.LastIndexOf('.') == dot) rule = rule.Substring(0, dot);
             if (rule.IndexOf("*.", StringComparison.Ordinal) != 0) return host == rule;

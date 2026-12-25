@@ -13,13 +13,13 @@ using VRC.SDKBase.Editor.BuildPipeline;
 
 namespace Asoyon.TestWorld
 {
-    // The steps of a local build in the panel of the SDK, without the panel: it needs an account, these do not. Builds for the active platform.
+    // The SDK panel's local build without the panel, which needs an account. Builds for the active platform.
     public static class AsoTestWorldBundle
     {
         public static void Build()
         {
             if (ConfigureProject()) throw new InvalidOperationException("The SDK has set up the project for this platform. Start the build again, so that the editor compiles with its symbols.");
-            // The compile of the SDK gives up in this repository, because the programs of the tests belong to no player. Without this one, old programs go in.
+            // The SDK's own compile gives up here, because the test programs belong to no player, and old programs would be built in.
             AsoDevSkeleton.CompileUdon();
             EditorSceneManager.OpenScene(AsoTestWorldBuilder.ScenePath, OpenSceneMode.Single);
             if (!VRCBuildPipelineCallbacks.OnVRCSDKBuildRequested(VRCSDKRequestedBuildType.Scene)) throw new InvalidOperationException("A check stopped the build.");

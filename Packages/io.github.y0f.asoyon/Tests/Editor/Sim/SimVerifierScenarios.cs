@@ -4,7 +4,6 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests.Sim
 {
-    // One scenario per counterexample of the protocol verifier (V01 to V20).
     public class SimVerifierScenarios : SimScenario
     {
         [Test]
@@ -210,7 +209,7 @@ namespace Asoyon.Tests.Sim
             double before = AsoSync.SharedTarget(Auth.Bag);
             double from = W.Now;
             W.Media[SHORT].Duration = 20.03;
-            // The shared duration follows the authority's own file unless a group disagrees by more than 2 s: the authority reloads.
+            // The shared duration follows the authority's own file unless a group disagrees by more than 2 s, so the authority reloads.
             SimClient reloading = Auth;
             reloading.User(AsoK.USER_RELOAD);
             Until(() => Math.Abs(Auth.D(AsoK.D_DURATION) - 20.03) < 0.001, 30.0, "the longer duration is adopted");
@@ -277,7 +276,7 @@ namespace Asoyon.Tests.Sim
             PlayAll(LONG);
             SimClient viewer = Viewer;
             Ok(viewer, viewer.AddSubtitle("https://subs.example/en.vtt", "en"));
-            // The authority answers RES_DUPLICATE, which the requester reports as success: the track is there.
+            // The authority answers RES_DUPLICATE, which the requester reports as success.
             int again = viewer.AddSubtitle("https://subs.example/en.vtt", "en");
             Ok(viewer, again);
             Assert.IsTrue(Auth.Trace.Acks.Exists(k => k[0] == viewer.Id && k[1] == again && k[2] == AsoK.RES_DUPLICATE));

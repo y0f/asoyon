@@ -15,6 +15,7 @@ Shader "asoyon/Screen"
         [Enum(Video, 0, State Texture, 1, Black, 2)] _AsoState ("Show", Float) = 1
         _AsoBrightness ("Brightness", Range(0, 1)) = 1
         _AsoEmission ("Emission", Range(0, 8)) = 1
+        [ToggleUI] _AsoMirrorFlip ("Readable In Mirrors", Float) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _AsoCull ("Cull", Float) = 2
     }
 
@@ -29,6 +30,8 @@ Shader "asoyon/Screen"
         float _AsoScreenAspect;
         float _AsoFit;
         float _AsoEmission;
+        float _AsoMirrorFlip;
+        float _VRChatMirrorMode;
 
         float3 AsoScreenColor(float2 uv, float4 rect)
         {
@@ -78,7 +81,9 @@ Shader "asoyon/Screen"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float4 rect = unity_StereoEyeIndex == 0 ? _AsoST : _AsoStereo;
-                float4 c = float4(AsoScreenColor(i.uv, rect), 1);
+                float2 uv = i.uv;
+                if (_AsoMirrorFlip > 0.5 && _VRChatMirrorMode > 0.5) uv.x = 1 - uv.x;
+                float4 c = float4(AsoScreenColor(uv, rect), 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 return c;
             }
@@ -127,7 +132,7 @@ Shader "asoyon/Screen"
                 UNITY_INITIALIZE_OUTPUT(UnityMetaInput, m);
                 m.Albedo = 0;
                 m.SpecularColor = 0;
-                // Lightmap texels are far larger than video texels, so the frame is read at a coarse mip.
+                // Lightmap texels are far larger than video texels, so read a coarse mip.
                 float2 p = AsoFit(i.uv, _AsoVideoAspect, _AsoScreenAspect, _AsoFit);
                 float3 video = AsoVideoGrad(p, _AsoST, float2(0.05, 0), float2(0, 0.05)) * AsoInside(p);
                 float stateAspect = _AsoStateTex_TexelSize.z * _AsoStateTex_TexelSize.y;

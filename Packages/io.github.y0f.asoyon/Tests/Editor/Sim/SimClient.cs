@@ -5,14 +5,14 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests.Sim
 {
-    // The shell without VRChat: the same inbox and pump discipline, with every command routed into the simulated world.
+    // The shell without VRChat: the same inbox and pump order, with every command routed into the simulated world.
     public sealed class SimClient
     {
         public const double FRAME = 1.0 / 90.0;
         public const double SCHED_POLL = 0.05;
         public const int CAUSE = 5;
         public const double SEEK_QUIET = 5.0;
-        // Time.maximumDeltaTime: what frame time gains over a pause, however long it was. And the shortest delay the event scheduler takes.
+        // Time.maximumDeltaTime, the most that frame time gains over a pause, and the shortest delay the event scheduler takes.
         public const double FRAME_TIME_MAX = 1.0 / 3.0;
         public const double DELAY_MIN = 0.001;
 
@@ -27,7 +27,7 @@ namespace Asoyon.Tests.Sim
         public readonly Dictionary<long, long> SerialFrom = new Dictionary<long, long>();
         public readonly int[] FailSerialisations = new int[AsoK.SYNC_HISTORY + 1];
         public readonly List<KeyValuePair<string, double>> Outbox = new List<KeyValuePair<string, double>>();
-        // Every queue entry this client ever held or was handed: received, applied or not, or written.
+        // Every queue entry this client received, applied or not, or wrote.
         public readonly HashSet<int> HeldEntries = new HashSet<int>();
 
         public bool Suspended;
@@ -35,7 +35,7 @@ namespace Asoyon.Tests.Sim
         public bool Left;
         public bool MarksSuspended = true;
         public bool Clogged;
-        // The object of the player is switched off on this client: it runs on, and serialises nothing.
+        // The player's object is disabled on this client: it still runs, but serialises nothing.
         public bool Off { get; private set; }
         public int OwnerView = -1;
         public int PlayerFlags;
@@ -47,13 +47,13 @@ namespace Asoyon.Tests.Sim
         public double SortKey;
         public Func<int, int> Guard;
         public Func<string, double> EventFault;
-        // The synced objects the network delivered to this client, or that it wrote with the right to (SimNetwork.Serialize).
+        // Synced objects the network delivered to this client, or that it wrote with the right to (SimNetwork.Serialize).
         public int HeldObjects;
-        // How long the client had been in doubt when its present step began, -1 when it was not.
+        // Seconds in doubt when the current step began, -1 when not in doubt.
         public double DoubtBefore = -1.0;
-        // The active players of its roster when its present step began.
+        // Active players in its roster when the current step began.
         public int ActiveBefore;
-        // The tick rule the shell must not have: a due time by the real-time clock for an event that frame time brings (rule 4).
+        // Deliberately wrong: measures the tick by the real-time clock, although its event runs on frame time.
         public bool TickByRealtime;
         public double? ForcedSamplePos;
         public double? ForcedSampleDur;
@@ -101,18 +101,18 @@ namespace Asoyon.Tests.Sim
         public bool Awake { get { return !Suspended && !Frozen && !Left; } }
         public bool Settled { get { return World.Now >= SettledAt; } }
         public double NowLocal { get { return 100.0 + (World.Now - JoinedAt) * (1.0 + Drift) - lostLocal; } }
-        // The interval the shell armed its last tick with, by its own clock.
+        // The interval of the last armed tick, by the shell's clock.
         public double TickInterval { get; private set; }
         private double FrameClock { get { return NowLocal - lostFrames; } }
         public ProbeKernel Probe { get { return (ProbeKernel)Kernel; } }
         public int LastCauseEv { get { return cause[0]; } }
         public int LastCauseArg { get { return cause[1]; } }
         public bool CausedByRequest { get { return cause[0] == AsoK.EV_REQUEST || cause[0] == AsoK.EV_LOCAL_REQUEST || cause[0] == AsoK.EV_VERDICT; } }
-        // The request behind the last step as caller, kind, reqId; 0 when the step had another cause or the verdict names no staged request.
+        // The request behind the last step; 0 when it had another cause or the verdict names no staged request.
         public int CauseCaller { get { return causeRequest == null ? 0 : causeRequest[0]; } }
         public int CauseKind { get { return causeRequest == null ? 0 : causeRequest[1]; } }
         public int CauseReqId { get { return causeRequest == null ? 0 : causeRequest[2]; } }
-        // Local time of the last wake or unfreeze, and how many there were: a hold time measured across one is not time the client could act in.
+        // Local time of the last wake or unfreeze, and their number: a hold time across one includes time the client could not act in.
         public double LastAwakeLocal { get; private set; } = double.NegativeInfinity;
         public int Rouses { get; private set; }
 
@@ -154,7 +154,7 @@ namespace Asoyon.Tests.Sim
             RosterChain();
         }
 
-        // Runs now when the client executes code, later when it is frozen, and for network input not at all when a suspended client drops it.
+        // Runs now when the client executes code, later when it is paused. A suspended client drops network input unless the profile keeps it.
         public void Gate(Action act, bool network)
         {
             if (Left) return;
@@ -207,7 +207,7 @@ namespace Asoyon.Tests.Sim
             Rouse();
         }
 
-        // The periodic roster chain of a real shell fires once after a pause, however long the pause was.
+        // The periodic roster chain of the real shell fires once after a pause, however long the pause was.
         private void Rouse()
         {
             LastAwakeLocal = NowLocal;
@@ -278,7 +278,7 @@ namespace Asoyon.Tests.Sim
             NotifyRoster();
         }
 
-        // AsoPlayer._SerializedToNobody: alone, the shell answers for the network.
+        // When the player is alone, the shell raises the post-serialize event itself (AsoPlayer._SerializedToNobody).
         private void Serialize(int which)
         {
             World.Net.Serialize(this, which);
@@ -422,7 +422,7 @@ namespace Asoyon.Tests.Sim
                 Trace.Steps++;
                 foreach (int id in (int[])Bag[AsoK.BAG_Q_ID]) HeldEntries.Add(id);
                 for (int k = 0; k < count; k++) Execute(k);
-                // A doubt begins with the step that brings its cause.
+                // A doubt begins in the step that brings its cause.
                 if (InDoubt()) doubtSince = doubtSince == AsoK.NO_TIME ? NowLocal : doubtSince;
                 World.Stepped(this);
             }
@@ -434,7 +434,7 @@ namespace Asoyon.Tests.Sim
             }
         }
 
-        // The doubt of 5.12 as it stands, from what the network delivered and the stamps of the last heartbeat: nothing the kernel latched.
+        // Derived from what the network delivered and the last heartbeat's stamps, not from the kernel's own latch.
         private bool InDoubt()
         {
             if ((HeldObjects & AsoK.SYNC_CORE) == 0) return false;
@@ -458,22 +458,22 @@ namespace Asoyon.Tests.Sim
                 && !AsoSync.PastLocalEnd(Bag) && World.Now - Backend.LastSeekAt >= SEEK_QUIET;
         }
 
-        // Before the step: playing within half its tolerance of the target the last step left, carried forward to now.
+        // Whether it plays within half its tolerance of the last step's target, carried forward to now.
         private bool OnTarget()
         {
             within = false;
             if (LocalState != AsoK.L_PLAYING || Paused || !Steerable()) return false;
             targetBefore = AsoSync.LocalTarget(Bag) + (NowLocal - D(AsoK.D_NOW_LOCAL)) * D(AsoK.D_SPEED);
-            // Past the end of its pass that target has stopped or gone back to A: what it is by now, a re-apply decides. The sample of
-            // the step decides when that is.
+            // Past the end of its pass the target has stopped or gone back to A, so a re-apply may seek.
+            // The margin covers the clock error of the step's own sample.
             if (LocalTargetEnd() <= targetBefore + 2.0 * World.Profile.ClockJitter * D(AsoK.D_SPEED)) return false;
             double off = Math.Abs(AsoSync.Err(Bag, Backend.Time(), targetBefore));
-            // The kernel samples the server clock anew in this step, and the sample the target came from had its own error.
+            // This step's clock sample and the one behind the target each have their own error, hence twice the jitter.
             within = off <= D(AsoK.D_TOL) - 2.0 * World.Profile.ClockJitter * D(AsoK.D_SPEED);
             return off <= 0.5 * D(AsoK.D_TOL);
         }
 
-        // A file that repeats as a whole has no such end: the decoder and the target wrap alike.
+        // When a file repeats as a whole, the decoder and the target wrap alike, so there is no end.
         private double LocalTargetEnd()
         {
             double end = D(AsoK.D_LOCAL_DURATION) > 0.0 ? D(AsoK.D_LOCAL_DURATION) - Cfg(AsoK.CD_END_EPS) : double.PositiveInfinity;
@@ -481,7 +481,7 @@ namespace Asoyon.Tests.Sim
             return AsoSync.Looping(Bag) ? double.PositiveInfinity : end;
         }
 
-        // After the step: the target it follows now is the one it followed before ("same"), so the re-apply had nothing to correct.
+        // Whether the target after the step is the one it followed before, so that the re-apply had nothing to correct.
         private bool StillOnTarget(double samplePos)
         {
             int local = LocalState;
@@ -490,8 +490,7 @@ namespace Asoyon.Tests.Sim
             return Apart(target, targetBefore) <= 0.5 * Cfg(AsoK.CD_APPLY_EPS) && Apart(samplePos, target) <= 0.5 * D(AsoK.D_TOL);
         }
 
-        // Positions a whole pass apart are the same place for a decoder that wraps by itself, which it does at the end of the file only:
-        // from B to A it has to be sought.
+        // A decoder wraps by itself only at the end of the file. From B to A it needs a seek, so positions a range apart differ.
         private double Apart(double a, double b)
         {
             return Math.Abs(D(AsoK.D_AB_END) > D(AsoK.D_AB_START) ? a - b : AsoSync.Err(Bag, a, b));
@@ -546,7 +545,7 @@ namespace Asoyon.Tests.Sim
                     break;
                 case AsoK.CMD_BACKEND_PLAY: Backend.Play(); break;
                 case AsoK.CMD_BACKEND_PAUSE:
-                    // A pause is a hold only when it leaves the client waiting on media that is wanted; the last-frame pause of an end is none.
+                    // A hold leaves the client waiting on wanted media; the pause on the last frame of an end is not one.
                     if (I(AsoK.I_LOCAL_LIVE) != 0 && !Paused && Follows && I(AsoK.I_LOCAL_PAUSED) == 0 && LocalState == AsoK.L_HOLD
                         && (Phase == AsoK.PHASE_LOADING || Phase == AsoK.PHASE_PLAYING)) Backend.HoldPauses++;
                     Backend.Pause();
@@ -664,15 +663,15 @@ namespace Asoyon.Tests.Sim
             else After(delay, () => Local(AsoK.EV_TIMER, id));
         }
 
-        // SendCustomEventDelayedSeconds: the delay counts from the scheduler's clock, which advances once per frame by Time.deltaTime. Code that
-        // runs late in a frame, or before the scheduler has advanced in it, arms against a time that has passed already.
+        // SendCustomEventDelayedSeconds counts from the scheduler's clock, which advances once per frame by Time.deltaTime. Code that
+        // runs late in a frame, or before the scheduler has advanced in it, arms against a time that has already passed.
         private void After(double delay, Action act)
         {
             EnterFrame();
             Deliver(udonTime + Math.Max(delay, DELAY_MIN), Lateness(), act);
         }
 
-        // Frame time stands still while the client does not run, so an event may have to wait on.
+        // Frame time stands still while the client is paused, so an event may have to wait again.
         private void Deliver(double due, double late, Action act)
         {
             double wait = (due + late - FrameClock) / (1.0 + Drift);
@@ -690,8 +689,8 @@ namespace Asoyon.Tests.Sim
             }, false));
         }
 
-        // How far the code of this instant is behind the clock of the scheduler, for half of it because the scheduler has not run yet
-        // in a frame whose Time.time is new.
+        // Puts the scheduler's clock behind the current code. In half of the cases Time.time is already new while the scheduler
+        // has not run yet in this frame.
         private void EnterFrame()
         {
             if (frameAt == World.Now) return;
@@ -709,7 +708,7 @@ namespace Asoyon.Tests.Sim
         private void ArmTick(double delay)
         {
             EnterFrame();
-            // Time.timeAsDouble - Time.deltaTime + delay: never later than the scheduler's own due time.
+            // The shell computes Time.timeAsDouble - Time.deltaTime + delay: never later than the scheduler's own due time.
             tickDue = TickByRealtime ? NowLocal + delay : udonTime + delay;
             TickInterval = delay;
             tickEvents++;
@@ -725,7 +724,7 @@ namespace Asoyon.Tests.Sim
                 return;
             }
             float interval = Kernel.TickInterval(Bag);
-            // A kernel that answers 0 would re-arm the chain in the same instant for ever.
+            // An interval of 0 would re-arm the chain in the same instant forever.
             if (!(interval > 0f)) interval = AsoNum.ToFloatSat(AsoK.DEF_TICK_IDLE);
             ArmTick(interval);
             Trace.Ticks++;

@@ -63,7 +63,7 @@ namespace Asoyon.Tests
             UnityEngine.Object.DestroyImmediate(host);
         }
 
-        // A string download has no size limit of ours: a file served from a subdomain of a site would be fetched whole.
+        // A string download has no size limit, so a media file on a subdomain of a known site would be fetched whole.
         [TestCase("https://player.vimeo.com/progressive_redirect/playback/1/rendition/1080p/file.mp4", false)]
         [TestCase("https://feeds.soundcloud.com/stream/1-someone-episode.mp3", false)]
         [TestCase("https://cdndirector.dailymotion.com/cdn/manifest/video/x1.m3u8", false)]

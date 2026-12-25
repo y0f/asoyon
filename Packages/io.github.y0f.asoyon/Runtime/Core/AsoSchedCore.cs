@@ -84,7 +84,7 @@ namespace Asoyon.Core
             }
             if (slot < 0)
             {
-                // The incoming request is the newest, so it is the worst of its class: it only displaces a lower class.
+                // The incoming request is the newest of its class, so it only displaces a lower class.
                 int worst = -1;
                 for (int i = 0; i < TABLE; i++)
                 {
@@ -125,7 +125,7 @@ namespace Asoyon.Core
                 ((int[])sched[S_USED])[slot] = 0;
                 ((int[])sched[S_I])[SI_PENDING]--;
             }
-            // A cancelled load was stopped by its client, so it is no longer in flight.
+            // The client stopped the cancelled load, so it is not in flight.
             ClearInFlight(sched, client, key);
             Plan(sched);
         }
@@ -187,7 +187,7 @@ namespace Asoyon.Core
             else if (d[SD_GRANT_SLOT_AT] != NONE && client == si[SI_GRANT_CLIENT] && key == si[SI_GRANT_KEY])
             {
                 // Only the grantee can give its slot back, and only that slot: a result of an earlier load does not
-                // end the grant, and a later reservation or re-phase stands.
+                // end the grant, and a later reservation or shift of the slot stands.
                 if (result == AsoK.SLOT_DECLINED && d[SD_NEXT_SLOT_AT] == d[SD_GRANT_SLOT_AT] && d[SD_NEXT_SLOT_AT] > now) d[SD_NEXT_SLOT_AT] = now;
                 d[SD_GRANT_SLOT_AT] = NONE;
             }
@@ -219,8 +219,7 @@ namespace Asoyon.Core
             return wait > 0.0 ? wait : 0.0;
         }
 
-        // The time from which request i may be granted. Pump tests against the same sums that Plan schedules,
-        // so a pump that runs exactly on time finds its request eligible.
+        // Pump and Plan must use the same sums, so that a pump that runs exactly on time finds its request eligible.
         private static double EligibleAt(object[] sched, int i)
         {
             double[] d = (double[])sched[S_D];
@@ -283,7 +282,7 @@ namespace Asoyon.Core
             int slot = Find(sched, S_FLY_USED, S_FLY_CLIENT, S_FLY_KEY, client, key);
             if (slot < 0)
             {
-                // A free row, else the oldest load: one that has passed LOAD_TIMEOUT blocks nothing any more.
+                // A free row, else the oldest load: a load past LOAD_TIMEOUT blocks nothing.
                 slot = 0;
                 for (int i = 0; i < TABLE; i++)
                 {

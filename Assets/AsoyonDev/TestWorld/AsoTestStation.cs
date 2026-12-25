@@ -7,7 +7,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.TestWorld
 {
-    // One item of the manual checklist: marks the run in the log and presses the buttons no hand is quick enough for.
+    // One item of the manual checklist: marks the run in the log and does what is too fast to do by hand.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoTestStation : UdonSharpBehaviour
     {
@@ -31,7 +31,7 @@ namespace Asoyon.TestWorld
         public const int DO_RESET = 16;
         public const int DO_PAUSE = 17;
 
-        // Clients that press within this time act at the same moment of the shared clock.
+        // Clients that press in the same period of the server clock act together at its end.
         private const int TOGETHER_MS = 10000;
         private const float STORM_STEP = 0.5f;
         private const float QUEUE_STEP = 0.2f;
@@ -71,7 +71,7 @@ namespace Asoyon.TestWorld
             status.text = "Done";
         }
 
-        // The format of the player's own lines, so the log harness reads these as well.
+        // Same format as the player's log lines, so the log harness reads it.
         private void _Mark(string code)
         {
             Debug.Log("[asoyon] I " + code + " t=" + Networking.GetServerTimeInMilliseconds().ToString() + " p=" + player.transform.parent.name.Replace(" ", "_") + " n=" + number.ToString());
@@ -138,7 +138,7 @@ namespace Asoyon.TestWorld
 
         public void _NextStep()
         {
-            // The event of a press that was replaced by another one comes before its time or finds nothing left.
+            // A delayed event cannot be cancelled: one from a replaced press arrives before _due or finds no action.
             if (Time.time < _due - 0.05f) return;
             switch (_action)
             {
@@ -160,7 +160,7 @@ namespace Asoyon.TestWorld
                     _Repeat(CONTROLS, CONTROL_STEP);
                     break;
                 case DO_CHANGE_BURST:
-                    // The last step is where it began, so a second press changes something again.
+                    // Ends at normal speed, so a second press changes something again.
                     if (_value == 0) player.SetSpeed(_step == BURST - 1 ? 1f : 1f + 0.1f * (_step + 1));
                     else player.SetLocalVariant(_step % 2 == 0 ? 480 : 720, _step % 3 == 0);
                     _Repeat(BURST, BURST_STEP);

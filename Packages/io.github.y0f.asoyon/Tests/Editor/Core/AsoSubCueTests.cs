@@ -88,17 +88,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(2, AsoSubCue.Find(Starts, Ends, 3, 10500, 2));
         }
 
-        // The rule R7 uses for the stacked second cue.
-        private static int Second(int[] starts, int[] ends, int count, int t, int first)
-        {
-            if (first < 0) return -1;
-            for (int j = first + 1; j < count && starts[j] <= t; j++)
-            {
-                if (t < ends[j]) return j;
-            }
-            return -1;
-        }
-
         [TestCase(-1, -1, -1)]
         [TestCase(0, 0, -1)]
         [TestCase(1500, 0, 1)]
@@ -117,18 +106,18 @@ namespace Asoyon.Tests
             {
                 Assert.AreEqual(first, AsoSubCue.Find(starts, ends, 3, t, hint), "hint " + hint);
             }
-            Assert.AreEqual(second, Second(starts, ends, 3, t, first));
+            Assert.AreEqual(second, AsoSubCue.FindSecond(starts, ends, 3, t, first));
         }
 
         [Test]
         public void TheSecondOfTwoStackedCuesIsTheNextActiveIndex()
         {
             Assert.AreEqual(0, AsoSubCue.Find(Starts, Ends, Starts.Length, 2500, -1));
-            Assert.AreEqual(1, Second(Starts, Ends, Starts.Length, 2500, 0));
+            Assert.AreEqual(1, AsoSubCue.FindSecond(Starts, Ends, Starts.Length, 2500, 0));
             Assert.AreEqual(4, AsoSubCue.Find(Starts, Ends, Starts.Length, 20500, -1));
-            Assert.AreEqual(5, Second(Starts, Ends, Starts.Length, 20500, 4));
+            Assert.AreEqual(5, AsoSubCue.FindSecond(Starts, Ends, Starts.Length, 20500, 4));
             Assert.AreEqual(5, AsoSubCue.Find(Starts, Ends, Starts.Length, 21500, -1));
-            Assert.AreEqual(6, Second(Starts, Ends, Starts.Length, 21500, 5));
+            Assert.AreEqual(6, AsoSubCue.FindSecond(Starts, Ends, Starts.Length, 21500, 5));
         }
 
         [Test]

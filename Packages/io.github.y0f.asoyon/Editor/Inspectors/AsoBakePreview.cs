@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // What the scene processor would write into a behaviour, worked out on a copy of the player that is thrown away.
+    // Runs the scene processor on a temporary copy of the player and reads the values it writes.
     public static class AsoBakePreview
     {
         private const int Shown = 6;

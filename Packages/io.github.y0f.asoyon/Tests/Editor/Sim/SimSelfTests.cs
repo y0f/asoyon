@@ -351,8 +351,8 @@ namespace Asoyon.Tests.Sim
             for (int i = 0; i < expected.Length; i++) Assert.AreEqual(expected[i], ticks[i].NowLocal, 1e-6);
         }
 
-        // Udon's delayed events run on frame time, which stands still in a long frame, and one that is armed early in a frame counts from the
-        // frame before. A shell that measures the tick by the real clock drops the only event of its chain as too early.
+        // Udon's delayed events run on frame time and can count from the frame before. A shell that measures the tick by the real clock
+        // drops the only event of its chain as too early.
         [TestCase(false)]
         [TestCase(true)]
         public void Tick_OnlyAShellThatMeasuresFrameTimeKeepsItsChain(bool byRealtime)
@@ -538,7 +538,7 @@ namespace Asoyon.Tests.Sim
             Assert.AreEqual(AsoK.EV_USER, taken[0].Ev);
             Assert.AreEqual(1, taken.FindAll(e => e.Ev == AsoK.EV_NET_BEAT).Count);
             foreach (ProbeEvent e in taken) Assert.GreaterOrEqual(e.NowLocal, b.NowLocal - 0.2 - Probes.EPS);
-            // The tick had a second to go when the client froze. Frame time gained a third of it over the pause, and the tick waits for the rest.
+            // The tick had a second to go at the freeze. Frame time gained a third of it over the pause, and the tick waits for the rest.
             Assert.AreEqual(0, b.Probe.Count(AsoK.EV_TIMER));
             world.Run(0.6);
             Assert.AreEqual(1, b.Probe.Count(AsoK.EV_TIMER));

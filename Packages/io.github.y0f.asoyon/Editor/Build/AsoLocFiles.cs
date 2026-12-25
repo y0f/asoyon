@@ -27,7 +27,7 @@ namespace Asoyon.Editor
             return key.Replace('.', '_').ToUpperInvariant();
         }
 
-        // The texts of one language folder, modules in ordinal order of their file names, keys in file order.
+        // Modules in ordinal order of their file names, keys in file order.
         public static List<KeyValuePair<string, string>> ReadLanguage(string folder)
         {
             string[] files = Directory.GetFiles(folder, "*.json");
@@ -55,8 +55,7 @@ namespace Asoyon.Editor
             return LoadTable(root, AsoStr.Keys, out codes, out names, out draft);
         }
 
-        // One row per language folder, English first, each row indexed by string id. A text that is missing or empty
-        // falls back to English; the id of a removed key holds null.
+        // One row per language, English first, indexed by string id. Missing or empty texts fall back to English; removed keys are null.
         public static string[][] LoadTable(string root, IList<string> keys, out string[] codes, out string[] names, out bool[] draft)
         {
             List<string> folders = LanguageFolders(root);
@@ -85,7 +84,7 @@ namespace Asoyon.Editor
             return table;
         }
 
-        // What a test and the validator report: the files of every language against English.
+        // Compares the files of every language with English.
         public static List<string> Check(string root)
         {
             List<string> problems = new List<string>();
@@ -114,7 +113,7 @@ namespace Asoyon.Editor
             return problems;
         }
 
-        // A flat JSON object of string to string, in file order. Anything else is an error, a repeated key included.
+        // Parses a flat JSON object of strings in file order. Anything else, including a repeated key, is an error.
         public static List<KeyValuePair<string, string>> Parse(string json, string source)
         {
             List<KeyValuePair<string, string>> entries = new List<KeyValuePair<string, string>>();

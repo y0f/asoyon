@@ -23,7 +23,7 @@ namespace Asoyon.Tests
         [Timeout(240000)]
         public IEnumerator TheBoardsOfTheTestWorldWork()
         {
-            // The numbers in the names of parameters differ from compile to compile, and a call between programs of two compiles loses its arguments.
+            // The numbers in parameter names differ per compile; a call between programs of two compiles loses its arguments.
             AsoDevSkeleton.CompileUdon();
             AsoShellRig.NewScene();
             EditorSceneManager.OpenScene(TestWorld, OpenSceneMode.Single);

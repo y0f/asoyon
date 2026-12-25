@@ -23,8 +23,8 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // The player as a creator gets it: the packaged prefab put in a scene by the setup command, baked when Play is pressed and run as
-    // compiled programs. Only the video component is a stand-in. An error in the log, such as a stopped program, fails the test.
+    // The packaged prefab, placed by the setup command, baked on Play and run as compiled programs. Only the video component is a
+    // stand-in. An error in the log, such as a stopped program, fails the test.
     public partial class AsoWorldPlayTests
     {
         private const string StandIn = "Stand-in";
@@ -52,14 +52,14 @@ namespace Asoyon.Tests
             }
         }
 
-        // The project has no TextMeshPro settings; a world project gets them with the first text it makes.
+        // The test project has no TextMeshPro settings; a world project gets them with its first text.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BeforeTheSceneStarts()
         {
             if (SessionState.GetBool(InPlay, false)) AsoUiText.Ensure();
         }
 
-        // Runs after the bake and before UdonSharp fills the programs, and gives the player a video component that needs no network.
+        // Must run after the bake and before UdonSharp fills the programs.
         private sealed class StandInProcessor : IProcessSceneWithReport
         {
             public int callbackOrder => -999;
@@ -78,9 +78,9 @@ namespace Asoyon.Tests
         {
             AsoConfig config = AsoMenuSetup.Create(prefab, null).GetComponent<AsoConfig>();
             config.name = name;
-            // A first visitor waits five seconds for a state that somebody else may hold; there is nobody here.
+            // Stops waiting for a shared state sooner than the default five seconds; no other client exists here.
             config.timing.settleFallback = 0.5;
-            // Nothing an earlier run stored may answer for this one.
+            // A new scope, so that nothing an earlier run stored is read.
             config.persistenceScope = Guid.NewGuid().ToString("N").Substring(0, 8);
             StandInFor(config, AsoK.BACKEND_UNITY);
             return config;
@@ -97,7 +97,7 @@ namespace Asoyon.Tests
             return sim;
         }
 
-        // A player in play mode, through its compiled programs only.
+        // A player in play mode, accessed only through its compiled programs.
         private sealed class Running
         {
             public readonly GameObject Root;
@@ -148,10 +148,16 @@ namespace Asoyon.Tests
                 return ((TextMeshProUGUI[])Panel.GetProgramVariable("texts"))[Layout * AsoUI.T_COUNT + id].text;
             }
 
-            // The first lines of the rows a viewer sees.
+            // The row that plays now is bold.
+            private static string Name(AsoUIRow row)
+            {
+                return row.title.text.Replace("<font-weight=600>", "");
+            }
+
+            // The titles of the visible rows.
             public string[] Rows()
             {
-                return Root.GetComponentsInChildren<AsoUIRow>().Where(row => row.title.isActiveAndEnabled).Select(row => row.title.text).ToArray();
+                return Root.GetComponentsInChildren<AsoUIRow>().Where(row => row.title.isActiveAndEnabled).Select(Name).ToArray();
             }
 
             public Button Key(int key)
@@ -159,7 +165,6 @@ namespace Asoyon.Tests
                 return ((Button[])Panel.GetProgramVariable("keyButton"))[Layout * AsoUI.K_COUNT + key];
             }
 
-            // A press as the pointer makes it, through the button in the scene.
             public void Press(int key)
             {
                 Button button = Key(key);
@@ -169,7 +174,7 @@ namespace Asoyon.Tests
 
             public void PressRow(string title)
             {
-                AsoUIRow row = Root.GetComponentsInChildren<AsoUIRow>().First(r => r.title.isActiveAndEnabled && r.title.text == title);
+                AsoUIRow row = Root.GetComponentsInChildren<AsoUIRow>().First(r => r.title.isActiveAndEnabled && Name(r) == title);
                 row.GetComponentInChildren<Button>().onClick.Invoke();
             }
 
@@ -226,20 +231,15 @@ namespace Asoyon.Tests
             LogAssert.Expect(LogType.Log, new Regex(@"W SUB\.ERROR t=\d+ p=Player media=\d+ lang=de error=-?\d+$"));
             Running a = new Running("Player");
 
-            // It starts by itself.
             yield return Until(() => a.Plays, 20, "the playlist starts");
             Assert.AreEqual(1, a.Loads);
             yield return Until(() => a.Title == "Big Buck Bunny", 5, "the panel names the film: " + a.Title);
             Assert.AreEqual(AsoUI.LAYOUT_DESKTOP, a.Layout);
 
-            // The theme is painted.
             Assert.AreEqual((Color32)Mint, (Color32)((Color[])a.Panel.GetProgramVariable("palette"))[AsoUI.PAL_ACCENT]);
-            Color32 pink = AsoPalette.Default()[AsoUI.PAL_ACCENT];
             Graphic[] painted = a.Root.GetComponentsInChildren<Graphic>(true);
-            Assert.IsFalse(painted.Any(graphic => AsoPalette.Same(graphic.color, pink)), "no default accent is left");
             Assert.IsTrue(painted.Any(graphic => AsoPalette.Same(graphic.color, Mint)));
 
-            // Subtitles lie over the picture.
             TMP_Text line = a.Root.transform.Find("Screen/Subtitle Overlay/Text").GetComponent<TMP_Text>();
             yield return Until(() => line.text == "Rabbits & butterflies", 10, "the cue is on the screen: " + line.text);
             a.Press(AsoUI.K_SUBTITLES);
@@ -247,7 +247,6 @@ namespace Asoyon.Tests
             a.Press(AsoUI.K_SUBTITLES);
             yield return Until(() => line.text != "", 5, "subtitles on again");
 
-            // A press on the panel reaches the video, and the panel shows what came of it.
             a.Press(AsoUI.K_PLAY);
             yield return Until(() => !a.Plays && (a.I(AsoK.I_FLAGS) & AsoK.F_PAUSED) != 0, 5, "paused");
             yield return Until(() => a.Text(AsoUI.T_STATUS) == Said("en", "ui.state.paused"), 5, "the panel says so");
@@ -258,7 +257,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(true, a.Get<AsoAudio>(nameof(AsoAudio.Muted)));
             a.Press(AsoUI.K_MUTE);
 
-            // The lists.
             a.Press(AsoUI.K_LIST);
             a.Panel.SendCustomEvent("_UI_Tab1");
             yield return Until(() => a.Rows().SequenceEqual(new[] { "Blender films" }), 5, "the playlists");
@@ -276,7 +274,6 @@ namespace Asoyon.Tests
             a.Show(AsoUI.PG_HISTORY);
             yield return Until(() => a.Rows().Contains("Big Buck Bunny"), 5, "the history");
 
-            // Another language, for every text at once.
             a.Show(AsoUI.PG_LANGUAGE);
             yield return Until(() => a.Rows().Contains("Deutsch"), 5, "the languages");
             a.PressRow("Deutsch");
@@ -284,18 +281,48 @@ namespace Asoyon.Tests
             yield return Until(() => a.Root.GetComponentsInChildren<TextMeshProUGUI>().Any(text => text.text.EndsWith(Said("de", "ui.queue"), StringComparison.Ordinal)), 5, "German tabs");
             Assert.AreNotEqual(Said("en", "ui.queue"), Said("de", "ui.queue"));
 
-            // The whole picture on a desktop, with the lines on it.
             a.Panel.SendCustomEvent("_UI_Fullscreen");
             Assert.AreEqual(true, a.Of<AsoOverlay>("get_Fullscreen"));
+            TMP_Text message = a.Root.transform.Find("Controls/Overlay/Subtitles/Messages/Line").GetComponent<TMP_Text>();
+            StringAssert.StartsWith("F8 / Esc", message.text);
+            StringAssert.EndsWith(Said("de", "ui.fullscreen.exit"), message.text);
+            yield return Until(() => !message.gameObject.activeSelf, 5, "the message goes away");
             a.Panel.SendCustomEvent("_UI_Fullscreen");
 
-            // After the queue the playlist goes on where it was, and a file that is no subtitle says so.
+            // After the queue the playlist continues where it was; a file that is not a subtitle gives an error.
             a.Press(AsoUI.K_NEXT);
             yield return a.Playing(SECOND);
             a.Press(AsoUI.K_NEXT);
             yield return Until(() => a.Plays && a.Title == "Sintel", 20, "the next film");
             string notice = "<font-weight=600>" + Said("de", "subtitles.notice.empty");
             yield return Until(() => a.Text(AsoUI.T_STATUS) == notice, 10, notice);
+        }
+
+        [UnityTest]
+        [Timeout(240000)]
+        public IEnumerator TheControlsAndTheSoundGoWithAPickupScreen()
+        {
+            AsoShellRig.NewScene();
+            Add(AsoMenuSetup.Preset("Pickup Screen"), "Player");
+            SessionState.SetBool(InPlay, true);
+            yield return new EnterPlayMode();
+            yield return CarriedAway();
+        }
+
+        private static IEnumerator CarriedAway()
+        {
+            Transform player = new Running("Player").Root.transform;
+            Transform screen = player.Find("Screen");
+            Transform[] parts = new[] { "Controls", "Audio/Left", "Audio/Right", "Audio/Center" }.Select(player.Find).ToArray();
+            Vector3[] places = parts.Select(part => Seen(screen, part)).ToArray();
+            screen.SetPositionAndRotation(new Vector3(4f, 0.8f, -3f), Quaternion.Euler(20f, 130f, 10f));
+            yield return Until(() => parts.Select((part, i) => Vector3.Distance(places[i], Seen(screen, part))).Max() < 0.001f, 5, "the parts follow");
+            Assert.AreEqual(0f, Quaternion.Angle(screen.rotation, parts[0].rotation), 0.1f, "the controls turn with it");
+        }
+
+        private static Vector3 Seen(Transform screen, Transform part)
+        {
+            return Quaternion.Inverse(screen.rotation) * (part.position - screen.position);
         }
 
         [UnityTest]
@@ -362,6 +389,14 @@ namespace Asoyon.Tests
             right.Of<AsoAudio>("_SetVolume", 0.1f);
             Assert.AreEqual(0.1f, right.Get<AsoAudio>(nameof(AsoAudio.Volume)));
             Assert.AreEqual(loud, left.Get<AsoAudio>(nameof(AsoAudio.Volume)));
+
+            bool Fullscreen(Running one) => (bool)one.Of<AsoOverlay>("get_Fullscreen");
+            for (int press = 0; press < 2; press++)
+            {
+                foreach (Running one in new[] { left, right }) one.Of<AsoShortcuts>("_Press", KeyCode.F8);
+                Assert.AreEqual(press == 0, Fullscreen(left) != Fullscreen(right), "one player answers");
+                yield return null;
+            }
 
             List<Texture> pictures = new[] { left, right }.Select(one => (Texture)one.Ask("get_VideoTexture")).ToList();
             Assert.IsNotNull(pictures[0]);

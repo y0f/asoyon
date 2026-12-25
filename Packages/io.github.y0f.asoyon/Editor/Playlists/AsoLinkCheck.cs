@@ -7,18 +7,18 @@ using Asoyon.Core;
 
 namespace Asoyon.Editor
 {
-    // Whether a link still plays. A page is given to yt-dlp, as VRChat does; a file or a stream list is asked for itself.
+    // Tests whether a link plays. Pages go to yt-dlp, as in VRChat; files and stream lists are requested directly.
     public sealed class AsoLinkCheck
     {
         public const int AT_ONCE = 4;
 
         private const double TIMEOUT = 60.0;
-        // "[youtube] dQw4w9WgXcQ: " before the reason means nothing to a creator.
+        // Strips "[youtube] dQw4w9WgXcQ: " before the reason.
         private static readonly Regex Prefix = new Regex("^\\[[^\\]]+\\] ([^\\s:]+: )?");
 
         private readonly string binary;
 
-        // binary is any yt-dlp, or "" when there is none.
+        // binary is the path of any yt-dlp, or "" when there is none.
         public AsoLinkCheck(string binary)
         {
             this.binary = binary;

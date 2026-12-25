@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 
 namespace Asoyon.Editor
 {
-    // One yt-dlp process. Nothing here waits for it: the caller looks again later.
+    // One yt-dlp process. Nothing here blocks: callers poll it.
     public sealed class AsoYtDlpRun : IDisposable
     {
-        // How long the output of a binary that has ended is waited for when something else still holds its pipes.
+        // Seconds to wait for output after exit while another process still holds the pipes.
         private const double DRAIN = 1.0;
 
         private readonly StringBuilder output = new StringBuilder();
@@ -40,14 +40,14 @@ namespace Asoyon.Editor
             get { return process == null || process.HasExited; }
         }
 
-        // Exited, and its output is complete.
+        // True after exit, when the output is complete or DRAIN has passed.
         public bool Finished
         {
             get
             {
                 if (!Exited) return false;
                 if (process == null || (outputClosed && errorsClosed)) return true;
-                // Never WaitForExit: it waits for the end of both pipes, and a child that outlives yt-dlp holds them open.
+                // Never use WaitForExit: it waits for both pipes, and a child that outlives yt-dlp keeps them open.
                 sinceExit.Start();
                 return sinceExit.Elapsed.TotalSeconds >= DRAIN;
             }
@@ -82,7 +82,7 @@ namespace Asoyon.Editor
             return run;
         }
 
-        // Null when there was no answer in time.
+        // Null on a timeout.
         public static async Task<AsoYtDlpRun> Ask(string binary, string arguments, double seconds, CancellationToken token)
         {
             AsoYtDlpRun run = Start(binary, arguments, out string problem);
@@ -116,7 +116,7 @@ namespace Asoyon.Editor
             process = null;
         }
 
-        // yt-dlp is a one-file program that works in a child of itself, which outlives a plain Kill.
+        // The one-file yt-dlp runs in a child process, which a plain Kill leaves running.
         private void Kill()
         {
             if (Environment.OSVersion.Platform == PlatformID.Win32NT)
@@ -138,7 +138,7 @@ namespace Asoyon.Editor
             return new ProcessStartInfo(file, arguments) { UseShellExecute = false, CreateNoWindow = true };
         }
 
-        // The readers run on pool threads. True at the end of the stream.
+        // Runs on pool threads. Returns true at the end of the stream.
         private static bool Append(StringBuilder target, string line)
         {
             if (line == null) return true;

@@ -57,7 +57,7 @@ namespace Asoyon.Tests
             Assert.IsFalse(material.HasProperty("_ASO"));
         }
 
-        // A batched mesh is in world space, and the sphere shader reads directions from object space.
+        // A batched mesh is in world space, but the sphere shader reads directions in object space.
         [Test]
         public void TheSphereShaderIsNeverBatched()
         {
@@ -187,7 +187,9 @@ namespace Asoyon.Tests
                 { "screenGI", typeof(bool[]) },
                 { "screenSubtitles", typeof(bool[]) },
                 { "stateTextures", typeof(Texture[]) },
+                { "outputUnread", typeof(bool) },
                 { "publishGlobals", typeof(bool) },
+                { "globalInterval", typeof(float) },
                 { "defaultFit", typeof(int) },
                 { "matchVideoResolution", typeof(bool) },
                 { "giInterval", typeof(float) },

@@ -6,9 +6,9 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // Calls a public method of a compiled program from a test. UdonSharp numbers the names of methods with parameters, of
-    // parameters and of return values per class, but it reads the files of a partial class in any order: the number of a parameter
-    // differs from one compile to the next, so every parameter with that name and type gets the value.
+    // Calls a public method of a compiled program. UdonSharp numbers the names of methods with parameters, of parameters and of
+    // return values per class, but reads the files of a partial class in any order. The number of a parameter differs between
+    // compiles, so every parameter with that name and type gets the value.
     public static class AsoUdonCall
     {
         public static object Call(UdonBehaviour udon, Type type, string method, params object[] args)
@@ -29,7 +29,7 @@ namespace Asoyon.Tests
             return result == null ? null : udon.GetProgramVariable(result);
         }
 
-        // The string a stand-in was given for a parameter, whichever of the numbers of that name the caller used.
+        // The string passed to a stand-in for this parameter name, under any of its numbers.
         public static string Received(UdonBehaviour udon, string parameter)
         {
             for (int n = 0; udon.GetProgramVariableType(Numbered(n, parameter)) != null; n++)
@@ -39,7 +39,7 @@ namespace Asoyon.Tests
             return null;
         }
 
-        // The same for a number. A parameter that nothing was passed under holds 0.
+        // The same for an int. 0 means nothing was passed.
         public static int ReceivedInt(UdonBehaviour udon, string parameter)
         {
             for (int n = 0; udon.GetProgramVariableType(Numbered(n, parameter)) != null; n++)
@@ -49,7 +49,7 @@ namespace Asoyon.Tests
             return 0;
         }
 
-        // How many parameters of this name the class declares, over all its files.
+        // How many parameters of this name the class declares over all its files.
         public static int Declared(Type type, string parameter)
         {
             int count = 0;
@@ -60,7 +60,7 @@ namespace Asoyon.Tests
             return count;
         }
 
-        // The exported names of a method. Overloads are told apart by their number of parameters.
+        // The exported names of a method. Overloads are identified by their number of parameters.
         public static void Layout(Type type, string method, int parameterCount, out string export, out string[] parameters, out string result)
         {
             Dictionary<string, int> counters = new Dictionary<string, int>();
@@ -70,7 +70,7 @@ namespace Asoyon.Tests
             {
                 foreach (MethodInfo candidate in Methods(declaring))
                 {
-                    // An override goes by the names of the method it overrides.
+                    // An override uses the exported names of the method it overrides.
                     if (candidate.Name == "Start" || candidate.GetBaseDefinition().DeclaringType != declaring) continue;
                     parameters = Array.ConvertAll(candidate.GetParameters(), parameter => parameter.Name);
                     export = parameters.Length > 0 ? Unique(counters, candidate.Name) : candidate.Name;

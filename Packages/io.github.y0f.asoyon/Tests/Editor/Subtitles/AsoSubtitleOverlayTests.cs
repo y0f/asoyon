@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Asoyon.Editor;
 using NUnit.Framework;
 using TMPro;
@@ -8,7 +9,7 @@ using UnityEngine.Rendering;
 
 namespace Asoyon.Tests
 {
-    // Renders the part over a plain screen and measures it against its measures. Needs a graphics device: run without -nographics.
+    // Needs a graphics device: run without -nographics.
     public class AsoSubtitleOverlayTests
     {
         private const int W = 1920;
@@ -42,6 +43,7 @@ namespace Asoyon.Tests
         [TearDown]
         public void TearDown()
         {
+            Shader.SetGlobalFloat("_VRChatMirrorMode", 0f);
             foreach (Object item in made) Object.DestroyImmediate(item);
             made.Clear();
             settings.Dispose();
@@ -78,7 +80,7 @@ namespace Asoyon.Tests
             return c.g > 250 && c.r < 5 && c.b < 5;
         }
 
-        // The box of the pixels that match, as xMin, yMin, xMax, yMax, all inside.
+        // Bounding box of the matching pixels as xMin, yMin, xMax, yMax, all inclusive.
         private static RectInt Box(Color32[] pixels, System.Func<Color32, bool> match)
         {
             int left = W, bottom = H, right = -1, top = -1;
@@ -115,8 +117,47 @@ namespace Asoyon.Tests
         {
             RectInt face = Box(Render(Stem, 1f), IsFace);
             Assert.AreEqual(W / 2f, face.center.x, 3f);
-            // The line box ends at the margin, the baseline is a descent of 0.275 em above it.
+            // The line box ends at the margin; the baseline is a descent of 0.275 em above it.
             Assert.AreEqual(H * 0.055f + 0.275f * 56.16f, face.yMin, 2f);
+        }
+
+        // Counts the pixels of the letters that differ, with the second picture turned around if asked.
+        private static int Different(Color32[] one, Color32[] two, bool turned)
+        {
+            int count = 0;
+            for (int i = 0; i < one.Length; i++)
+            {
+                int other = turned ? i - i % W + W - 1 - i % W : i;
+                if (IsFace(one[i]) != IsFace(two[other])) count++;
+            }
+            return count;
+        }
+
+        [Test]
+        public void AMirrorInFrontGetsTheTextTurnedAroundTheMiddle()
+        {
+            const string cue = "Left ... r";
+            Color32[] plain = Render(cue, 1f);
+            int letters = plain.Count(IsFace);
+            Shader.SetGlobalFloat("_VRChatMirrorMode", 1f);
+            Color32[] mirrored = Render(cue, 1f);
+            Assert.Less(Different(plain, mirrored, true), letters / 10);
+            Assert.Greater(Different(plain, mirrored, false), letters / 2);
+
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 0f, 2f), Quaternion.Euler(0f, 180f, 0f));
+            Assert.Less(Different(plain, Render(cue, 1f), true), letters / 10, "a mirror behind the text sees it from the back");
+        }
+
+        [Test]
+        public void TheTextStaysAsItIsWhenItsScreenSaysNo()
+        {
+            Color32[] plain = Render(Stem, 1f);
+            Material own = new Material(text.fontSharedMaterial);
+            made.Add(own);
+            own.SetFloat("_AsoMirrorFlip", 0f);
+            text.fontSharedMaterial = own;
+            Shader.SetGlobalFloat("_VRChatMirrorMode", 1f);
+            Assert.AreEqual(0, Different(plain, Render(Stem, 1f), false));
         }
 
         [Test]
@@ -176,7 +217,7 @@ namespace Asoyon.Tests
         [Test]
         public void TheOutlineOfALetterDoesNotCoverTheLetterBefore()
         {
-            // Between touching letters nothing of the outline may show: a row through "mmm" keeps every stem at full width.
+            // No outline may show between touching letters: a row through "mmm" keeps every stem at full width.
             Color32[] pixels = Render("mmmmmm", 2f);
             RectInt face = Box(pixels, IsFace);
             int row = face.yMin + face.height / 3;
@@ -208,7 +249,7 @@ namespace Asoyon.Tests
             Assert.IsFalse(asset.raycastTarget);
             Assert.AreEqual(56.16f, asset.fontSize, 1e-3f);
             Assert.AreSame(AssetDatabase.LoadAssetAtPath<Material>(AsoSubtitleAssets.MaterialPath), asset.fontSharedMaterial);
-            // TextMeshPro drops a material whose atlas is not the one of the font, and the outline with it.
+            // TextMeshPro drops a material whose atlas differs from the font's, and the outline with it.
             Assert.AreSame(asset.font.atlasTexture, asset.fontSharedMaterial.GetTexture("_MainTex"));
             Assert.AreEqual(asset.font.material.GetFloat("_GradientScale"), asset.fontSharedMaterial.GetFloat("_GradientScale"));
             Assert.IsTrue(asset.font.HasCharacter('\u00B7', true), "the character that stands for a missing one");

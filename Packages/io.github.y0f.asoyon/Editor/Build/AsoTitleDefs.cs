@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Runtime/Data/titles.json, whose keys are the fields of AsoTitles. Without the file no title is fetched.
+    // The JSON keys of titles.json are these field names. Without the file no title is fetched.
     [Serializable]
     public sealed class AsoTitleDefs
     {

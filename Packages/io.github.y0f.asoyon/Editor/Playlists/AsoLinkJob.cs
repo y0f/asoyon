@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Asks something about many links, a few at a time, beside the editor. Everything here runs on the main thread; only the asking does not.
+    // Looks up many links, a few at a time. Everything here runs on the main thread except ask.
     public sealed class AsoLinkJob
     {
         public readonly string Name;
@@ -22,7 +22,7 @@ namespace Asoyon.Editor
         private readonly int atOnce;
         private int asking;
 
-        // finished is called once, also after Stop: what was found until then is worth keeping.
+        // finished is called once, also after Stop, so partial results are kept.
         public AsoLinkJob(string name, IEnumerable<string> links, int atOnce, Func<string, CancellationToken, Task<AsoLinkAnswer>> ask, Action<AsoLinkJob> finished)
         {
             Name = name;
@@ -36,7 +36,7 @@ namespace Asoyon.Editor
         public void Start()
         {
             Running = true;
-            // Held until every worker has begun, so that quick answers do not end the job between two of them.
+            // Held until every worker has started, so fast answers cannot finish the job early.
             asking++;
             for (int i = 0; i < atOnce; i++) Work();
             Leave();
@@ -44,7 +44,7 @@ namespace Asoyon.Editor
 
         public bool Running { get; private set; }
 
-        // Stopped by the creator, or because a site asked to slow down.
+        // True after the creator stopped it or a site asked to slow down.
         public bool Stopped { get; private set; }
 
         public string StopReason { get; private set; } = "";

@@ -11,7 +11,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // The steps are their own iterators because entering play mode reloads the domain and clears the locals of the running one.
+    // The steps are separate iterators because entering play mode reloads the domain and clears the locals of the running one.
     public class AsoSubtitlesPlayTests
     {
         private const string First = "The last boat leaves at nine.\nAfter that, the island is yours.";
@@ -55,7 +55,7 @@ namespace Asoyon.Tests
             yield return rig.Loaded();
             Assert.IsEmpty(rig.Sent, "a baked track needs no download");
 
-            // The start belongs to a cue, the end does not.
+            // The start time belongs to a cue, the end time does not.
             float[] times = { 0.999f, 1f, 2.999f, 3f, 4.499f, 4.5f, 5.999f, 6f, 6.999f, 7f, 8.999f, 9f, 9.999f, 10f, 500f };
             string[] expected = { "", First, First, Horn, Horn, Stacked, Stacked, Wave, Wave, "", "", "5 <\u200B 6 & \"quotes\"", "5 <\u200B 6 & \"quotes\"", "", "" };
             for (int i = 0; i < times.Length; i++)
@@ -65,7 +65,7 @@ namespace Asoyon.Tests
                 Assert.AreEqual(expected[i], rig.Shown, "on the screen at " + times[i]);
             }
 
-            // A seek back, a loop that restarts, and a fast pass over several cues.
+            // A seek back, a loop restart, and a fast pass over several cues.
             yield return rig.At(5f);
             Assert.AreEqual(Stacked, rig.Text);
             yield return rig.At(1f);
@@ -74,7 +74,7 @@ namespace Asoyon.Tests
             yield return rig.At(3.2f);
             Assert.AreEqual(Horn, rig.Text);
 
-            // Later by the offset: what was said at 1.0 appears at 1.5.
+            // With the offset, the cue at 1.0 appears at 1.5.
             rig.Call("_SetOffset", 0.52f);
             Assert.AreEqual(0.5f, rig.Prop<float>("Offset"), 1e-6f, "steps of 0.1 s");
             yield return rig.At(1.4f);
@@ -95,7 +95,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(56f, rig.Target.fontSize, 1e-3f);
             Assert.AreEqual(56f, rig.Target.fontSizeMax, 1e-3f, "the limit of a text that shrinks to fit");
 
-            // Attached to the view, the text leaves the screens and stays readable for AsoOverlay. On desktop the setting has no effect.
+            // Attached to the view, the text leaves the screens and stays readable for AsoOverlay. The setting has no effect on desktop.
             yield return rig.At(1f);
             rig.Call("_SetAttachToView", true);
             Assert.IsFalse(rig.Prop<bool>("AttachToView"));
@@ -112,7 +112,7 @@ namespace Asoyon.Tests
             rig.Call("_SetAttachToView", false);
             Assert.AreEqual(Horn, rig.Shown);
 
-            // Only while the video runs or waits for its start.
+            // Subtitles show only while the video runs or waits for its start.
             foreach (int state in new[] { AsoK.L_LOADING, AsoK.L_RETRY_WAIT, AsoK.L_ENDED, AsoK.L_STOPPED })
             {
                 rig.Set("simState", state);
@@ -195,7 +195,7 @@ namespace Asoyon.Tests
             yield return rig.At(1.1f);
             Assert.AreEqual("Hello, world.", rig.Shown, "an answer nobody waits for");
 
-            // The same entry again, as repeat one starts it: the cues are still there.
+            // Repeat one starts the same entry again; the cues must survive that.
             rig.PlayEntry(3, 1);
             yield return rig.At(1f);
             Assert.AreEqual("Hello, world.", rig.Shown);
@@ -210,7 +210,7 @@ namespace Asoyon.Tests
             yield return AsoSubtitlesRig.Wait(5.5f);
             Assert.AreEqual(2, rig.Sent.Count, "a download nobody needs is not sent");
 
-            // Off while the slot is awaited, on again.
+            // Switched off and on again while the slot is awaited.
             rig.PlayEntry(6, 2);
             rig.Call("_SetEnabled", false);
             Assert.IsFalse(rig.Prop<bool>("DownloadPending"));
@@ -238,7 +238,7 @@ namespace Asoyon.Tests
             rig.PlayEntry(1, 0);
             yield return rig.Until(() => rig.Sent.Count == 1, "the download");
 
-            // Code 0 is tried once more after 10 s, and only then is a failure shown.
+            // Code 0 is retried once after 10 s before a failure is shown.
             float failedAt = Time.realtimeSinceStartup;
             rig.Refuse(Link, 0);
             Assert.AreEqual(AsoSubtitles.NOTICE_NONE, rig.Notice);
@@ -252,7 +252,7 @@ namespace Asoyon.Tests
             rig.Notify();
             Assert.IsFalse(rig.Prop<bool>("DownloadPending"), "no third try by itself");
 
-            // A pick by hand tries again. 404 is final at once.
+            // A manual pick tries again. 404 is final at once.
             rig.Call("_SelectTrack", 1);
             Assert.AreEqual(AsoSubtitles.NOTICE_NONE, rig.Notice);
             yield return rig.Until(() => rig.Sent.Count == 3, "the download after a pick", 7f);
@@ -280,7 +280,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoSubtitles.NOTICE_DOWNLOAD, rig.Notice);
             Assert.AreEqual("This file has no subtitles in it", rig.Prop<string>("NoticeText"));
 
-            // A trusted host with a refusal is not a matter of the viewer's settings.
+            // For a trusted host the notice must not blame the viewer's settings.
             rig.Set("nextDownloadAt", 0f);
             rig.Call("_SelectTrack", 2);
             yield return rig.Until(() => rig.Sent.Count == sent + 2, "the download");
@@ -406,7 +406,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(3, rig.Prop<int>("TrackCount"));
             Assert.AreEqual(-1, rig.Prop<int>("SelectedTrack"), "a hidden track does not come back by itself");
 
-            // Exact code, then base language. A viewer's language that the interface lacks still counts.
+            // Exact code first, then base language. A viewer language that the interface lacks still counts.
             rig.Call("_SetPreferredLanguage", "pt");
             Assert.AreEqual(0, rig.Prop<int>("SelectedTrack"));
             rig.Call("_SetPreferredLanguage", "");
@@ -418,7 +418,7 @@ namespace Asoyon.Tests
             rig.Subtitles.SendCustomEvent("_OnAsoLanguageChanged");
             Assert.AreEqual(-1, rig.Prop<int>("SelectedTrack"), "a language picked by hand counts more than the system's");
 
-            // An entry from the queue has no playlist id: its link finds the tracks. A link that is in no playlist has none.
+            // A queue entry has no playlist id: its link finds the tracks. A link in no playlist has none.
             rig.Links();
             rig.Play(2, 5, "https://example.com/1.mp4");
             Assert.AreEqual(1, rig.Prop<int>("TrackCount"));
@@ -479,7 +479,7 @@ namespace Asoyon.Tests
             yield return rig.At(4999 * 2 + 0.5f);
             Assert.AreEqual("Cue number 4999\nand its second line", rig.Shown);
 
-            // Characters outside the font: a middle dot each, one for a surrogate pair, and the notice.
+            // Characters outside the font become one middle dot each, also a surrogate pair, and raise the notice.
             rig.Call("_SetEnabled", false);
             rig.Set("nextDownloadAt", 0f);
             rig.Play(2, 9, "https://example.com/none.mp4");
@@ -515,7 +515,7 @@ namespace Asoyon.Tests
             yield return rig.Begin(r => r.Playlist(new[] { "en||island.en.srt", "ja||island.ja.vtt" }));
             rig.PlayEntry(1, 0);
 
-            // The stored values reach the behaviour with the restore event, after the media has started.
+            // The restore event delivers the stored values after the media has started.
             Pref(rig, "_SetBool", AsoPrefs.KEY_SUB_ON, true);
             Pref(rig, "_SetString", AsoPrefs.KEY_SUB_LANG, "ja");
             Pref(rig, "_SetFloat", AsoPrefs.KEY_SUB_SIZE, 1.5f);
@@ -566,7 +566,7 @@ namespace Asoyon.Tests
             yield return rig.Begin(r => r.Playlist(new[] { "en||island.en.srt" }, new[] { "en||" + Link }));
             rig.Call("_SetEnabled", true);
 
-            // The player is switched off and on in each stage, and the delayed events of the time between are lost.
+            // The player is switched off and on in each stage; delayed events in between are lost.
             rig.PlayEntry(1, 0);
             Assert.IsNotNull(rig.Get<string>("loadingId"), "parsing");
             yield return rig.OffAndOn();
@@ -581,7 +581,7 @@ namespace Asoyon.Tests
             yield return rig.OffAndOn();
             yield return rig.Until(() => rig.Sent.Count == 1, "the download");
 
-            // An event that comes a little early does not end the polling.
+            // An event that comes slightly early does not end the polling.
             rig.Answer(new AsoFakeDownload(Link, AsoSubtitlesRig.Read("island.en.srt")));
             yield return rig.Loaded();
             yield return rig.At(1f);
@@ -636,7 +636,7 @@ namespace Asoyon.Tests
             rig.PlayEntry(3, 1);
             Assert.AreEqual(0, rig.Prop<int>("SelectedTrack"), "another entry is chosen by language");
 
-            // A link of a viewer is picked for one media only, also when the next one brings the same link.
+            // A viewer's link is picked for one media only, even when the next one brings the same link.
             rig.Links("en|7|" + Link);
             rig.Play(4, 5, "https://example.com/x.mp4");
             rig.Call("_SelectTrack", 0);

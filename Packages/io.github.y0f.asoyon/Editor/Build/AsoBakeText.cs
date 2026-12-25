@@ -4,11 +4,11 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UdonSharp;
+using UnityEditor;
 using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Localisation, saved settings, subtitles and title definitions.
     public static class AsoBakeText
     {
         public const string OverlayName = "Subtitle Overlay";
@@ -27,9 +27,9 @@ namespace Asoyon.Editor
             parts.Titles.defAfter = defs.defAfter;
             parts.Titles.defMaxChars = defs.defMaxChars;
 
-            // The strings come first: the others read their language when they are told that the settings are back.
+            // Strings must be first: the others read their language when the settings are restored.
             parts.Prefs.scope = config.persistenceScope ?? "";
-            parts.Prefs.subscribers = new UdonSharpBehaviour[] { parts.Strings, parts.Player, parts.Subtitles }.Concat(links.Panels).ToArray();
+            parts.Prefs.subscribers = new UdonSharpBehaviour[] { parts.Strings, parts.Player, parts.Subtitles, parts.Diagnostics }.Concat(links.Panels).ToArray();
         }
 
         private static void Strings(AsoPlayerParts parts, AsoSceneLinks.Links links)
@@ -56,7 +56,7 @@ namespace Asoyon.Editor
             Dictionary<AsoUI, List<AsoLocalizedText>> byPanel = links.Panels.ToDictionary(panel => panel, panel => new List<AsoLocalizedText>());
             foreach (AsoLocalizedText text in links.Texts)
             {
-                // A text outside every panel (the debug panel, a subtitle notice) is switched by the first one.
+                // A text outside every panel (debug panel, subtitle notice) is updated by the first panel.
                 AsoUI panel = text.GetComponentInParent<AsoUI>(true);
                 if (panel == null || !byPanel.ContainsKey(panel)) panel = links.Panels.FirstOrDefault();
                 if (panel == null) continue;
@@ -91,7 +91,9 @@ namespace Asoyon.Editor
             foreach (AsoScreen screen in links.Screens)
             {
                 Transform overlay = screen.transform.Find(OverlayName);
-                if (overlay != null) overlay.gameObject.SetActive(screen.showSubtitles);
+                if (overlay == null) continue;
+                overlay.gameObject.SetActive(screen.showSubtitles);
+                if (!screen.readableInMirrors) LeaveMirrored(overlay);
             }
             List<TMP_Text> targets = SubtitleTexts(parts, links.Screens, links.Overlays);
             parts.Subtitles.defaultOn = parts.Config.subtitlesDefaultOn;
@@ -99,12 +101,23 @@ namespace Asoyon.Editor
             parts.Subtitles.glyphRanges = AsoGlyphs.Ranges(targets.Select(text => text.font));
         }
 
-        // The texts that show the subtitles of a player.
+        // Through the serialized field, because the setter of TextMeshPro needs project settings that a world may lack.
+        private static void LeaveMirrored(Transform overlay)
+        {
+            foreach (TMP_Text text in overlay.GetComponentsInChildren<TMP_Text>(true))
+            {
+                SerializedObject data = new SerializedObject(text);
+                SerializedProperty material = data.FindProperty("m_sharedMaterial");
+                material.objectReferenceValue = AsoScreenShape.WithoutMirrorFlip((Material)material.objectReferenceValue);
+                data.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
         public static List<TMP_Text> SubtitleTexts(AsoPlayerParts parts, IEnumerable<AsoScreen> screens, IEnumerable<AsoOverlay> views)
         {
             List<Transform> overlays = new List<Transform> { parts.Subtitles.transform };
             overlays.AddRange(screens.Where(screen => screen.showSubtitles).Select(screen => screen.transform.Find(OverlayName)).Where(overlay => overlay != null));
-            // The fullscreen picture has a text of its own.
+            // The fullscreen overlay has its own text.
             overlays.AddRange(views.SelectMany(view => view.GetComponentsInChildren<Transform>(true)).Where(item => item.name == OverlayName));
             return overlays.SelectMany(overlay => overlay.GetComponentsInChildren<TMP_Text>(true)).Distinct().ToList();
         }

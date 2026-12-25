@@ -29,14 +29,14 @@ namespace Asoyon
         [InspectorName("Windows-1252")] Windows1252,
     }
 
-    // Links start as objects of their own: Unity reads a saved link into the object that is there, and VRCUrl.Empty is shared.
+    // Each link needs its own VRCUrl: Unity deserialises into the existing object, and VRCUrl.Empty is shared.
     [Serializable]
     public class AsoPlaylistVariant
     {
         public VRCUrl url = new VRCUrl("");
         public AsoPlatforms platforms = AsoPlatforms.Any;
         public AsoBackendChoice backend = AsoBackendChoice.Auto;
-        // 0 puts no condition on the client.
+        // 0 applies to every client.
         public int maxResolution;
         public bool lowLatency;
     }
@@ -46,7 +46,7 @@ namespace Asoyon
     {
         public string lang = "";
         public string label = "";
-        // The UTF-8 copy the importer makes of source.
+        // The UTF-8 copy of source, made by the importer.
         public TextAsset file;
         public UnityEngine.Object source;
         public AsoTextEncoding encoding = AsoTextEncoding.Auto;

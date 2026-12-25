@@ -45,7 +45,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(0.0, r.SeekTarget);
         }
 
-        // sample, target, eps, lead -> seeks, destination
         [TestCase(100.0, 100.0, 0.1, 0.3, false, 0.0)]
         [TestCase(100.09, 100.0, 0.1, 0.3, false, 0.0)]
         [TestCase(100.3, 100.0, 0.25, 0.3, true, 100.3)]
@@ -61,7 +60,7 @@ namespace Asoyon.Tests
             if (seeks) Assert.AreEqual(destination, r.SeekTarget, 1e-9);
         }
 
-        // destination of the seek that settles, target -> seeks. The lead of 1.3 s is more than the tolerance.
+        // The lead of 1.3 s is more than the tolerance.
         [TestCase(101.3, 100.0, false)]
         [TestCase(101.3, 100.2, false)]
         [TestCase(101.3, 101.3, false)]
@@ -365,7 +364,6 @@ namespace Asoyon.Tests
             r.ExpectNone(AsoK.CMD_BACKEND_PLAY);
         }
 
-        // local, localPaused -> local after a discontinuity that is not a ready
         [TestCase(AsoK.L_PLAYING, false, AsoK.L_PLAYING)]
         [TestCase(AsoK.L_HOLD, false, AsoK.L_PLAYING)]
         [TestCase(AsoK.L_HOLD, true, AsoK.L_HOLD)]
@@ -412,7 +410,6 @@ namespace Asoyon.Tests
             r.ExpectI(AsoK.CMD_BACKEND_LOOP, 0);
         }
 
-        // local, speedFixed, loadedSpeed, pendingBefore -> pendingAfter
         [TestCase(AsoK.L_PLAYING, true, 1.0, false, true)]
         [TestCase(AsoK.L_HOLD, true, 1.0, false, true)]
         [TestCase(AsoK.L_ENDED, true, 1.0, false, true)]
@@ -420,19 +417,33 @@ namespace Asoyon.Tests
         [TestCase(AsoK.L_PLAYING, true, 2.0, false, false)]
         [TestCase(AsoK.L_LOADING, true, 1.0, false, false)]
         [TestCase(AsoK.L_PLAYING, true, 1.0, true, true)]
-        public void ASpeedChangeOnAFixedSpeedBackendSchedulesOneReload(int local, bool speedFixed, double loadedSpeed, bool before, bool after)
+        public void ASpeedChangeOnAFixedSpeedBackendLoadsAgainAtOnce(int local, bool speedFixed, double loadedSpeed, bool pending, bool reloads)
         {
             SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0);
             r.I[AsoK.I_LOCAL] = local;
             r.D[AsoK.D_SPEED] = 2.0;
             r.D[AsoK.D_LOADED_SPEED] = loadedSpeed;
             if (speedFixed) r.I[AsoK.I_SAMPLE_FLAGS] |= AsoK.SAMPLE_SPEED_FIXED;
-            r.I[AsoK.I_SPEED_RELOAD_PENDING] = before ? 1 : 0;
+            r.I[AsoK.I_SPEED_RELOAD_PENDING] = pending ? 1 : 0;
             r.Mark();
             AsoSync.ApplyBackendParams(r.Bag);
-            Assert.AreEqual(after ? 1 : 0, r.I[AsoK.I_SPEED_RELOAD_PENDING]);
-            if (after && !before) r.ExpectTimer(AsoK.T_SPEED, 1.0);
-            else r.ExpectNoTimer(AsoK.T_SPEED);
+            Assert.AreEqual(reloads ? AsoK.L_WAIT_SLOT : local, r.Local);
+            r.ExpectNoTimer(AsoK.T_SPEED);
+        }
+
+        [Test]
+        public void ASpeedChangeWhileTheMediaLooksLiveIsCheckedAgainLater()
+        {
+            SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0);
+            r.D[AsoK.D_SPEED] = 2.0;
+            r.D[AsoK.D_LOADED_SPEED] = 1.0;
+            r.I[AsoK.I_SAMPLE_FLAGS] |= AsoK.SAMPLE_SPEED_FIXED;
+            r.I[AsoK.I_LOCAL_LIVE] = 1;
+            r.Mark();
+            AsoSync.ApplyBackendParams(r.Bag);
+            Assert.AreEqual(AsoK.L_PLAYING, r.Local);
+            Assert.AreEqual(1, r.I[AsoK.I_SPEED_RELOAD_PENDING]);
+            r.ExpectTimer(AsoK.T_SPEED, 1.0);
         }
 
         [Test]
@@ -481,7 +492,7 @@ namespace Asoyon.Tests
             r.ExpectRaise(AsoK.RAISE_SEEK, false);
         }
 
-        // The file repeats as a whole, and the target passes its end while the core travels.
+        // The file repeats as a whole, and the target passes its end before the core arrives.
         [TestCase(1.75, 2.0, 599.61)]
         [TestCase(1.0, 2.0, 599.7)]
         public void ASpeedChangeAtTheEndOfARepeatingFileCostsNoSeek(double before, double after, double at)
@@ -505,7 +516,7 @@ namespace Asoyon.Tests
         [TestCase(0.3, true)]
         public void AnAnchorOfAnotherTimeThatAsksForTheSamePositionCostsAClientInsideItsToleranceNoSeek(double off, bool seeks)
         {
-            // It slept through a change of speed and a seek. By now both anchors read 100 s, a minute ago they were far apart.
+            // The client slept through a speed change and a seek. Both anchors read 100 s at this moment but not a minute earlier.
             SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0 + off);
             r.D[AsoK.D_SPEED] = 1.25;
             r.D[AsoK.D_LOADED_SPEED] = 1.25;
@@ -519,7 +530,7 @@ namespace Asoyon.Tests
         [TestCase(true, 100.0)]
         public void AFreezeEndsTheSettlingOfASeek(bool frozen, double expected)
         {
-            // The local clock stood still while the client slept: by that clock the seek is still settling, and the decoder is long past it.
+            // The local clock stood still during sleep, so by that clock the seek is still settling although the decoder is long past it.
             SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0);
             r.I[AsoK.I_FIRST_STEP_DONE] = 1;
             r.I[AsoK.I_OWNER_ID] = 9;
@@ -594,7 +605,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_PLAYING, r.Local);
             Assert.IsFalse(r.Sought);
             Assert.AreEqual(0.25, r.Tol, 1e-9);
-            Assert.AreEqual(0.0, r.D[AsoK.D_SEEK_LEAD]);
+            Assert.AreEqual(0.6, r.D[AsoK.D_SEEK_LEAD]);
             Assert.AreEqual(1, r.I[AsoK.I_ATTEMPT]);
             Assert.AreEqual(0, r.I[AsoK.I_SYNC_GAVE_UP]);
             r.ExpectRaise(AsoK.RAISE_MEDIA_CHANGED, true);
@@ -602,7 +613,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(8, r.I[AsoK.I_REPORT_MEDIA_ID]);
         }
 
-        // With a successor the authority starts it in the step in which the media ended: the phase ENDED never shows.
+        // With a successor the authority starts it in the step in which the media ended, so the phase ENDED never shows.
         [TestCase(AsoK.L_ENDED, 0, false, true, true)]
         [TestCase(AsoK.L_ENDED, 0, true, true, true)]
         [TestCase(AsoK.L_PLAYING, 0, true, true, false, Description = "skipped")]
@@ -681,13 +692,97 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void AReloadForEveryoneLeavesAPlayingClientAlone()
+        public void AReloadForEveryoneLoadsAgainOnAClientThatPlaysOrWaitsForARetry()
         {
-            SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0);
+            foreach (int local in new[] { AsoK.L_PLAYING, AsoK.L_HOLD, AsoK.L_ENDED, AsoK.L_RETRY_WAIT })
+            {
+                SyncRig r = Client(local, 100.0, 100.0);
+                r.I[AsoK.I_RELOAD_SEQ] = 5;
+                AsoSync.ApplyCore(r.Bag, false, false);
+                Assert.AreEqual(AsoK.L_WAIT_SLOT, r.Local, "from " + local);
+                r.ExpectCount(AsoK.CMD_LOAD_REQUEST, 1);
+            }
+        }
+
+        // Each loads the same media again: a reload, a stall, an error and another backend for everyone.
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void AViewerWhoDoesNotFollowComesBackToTheOwnPosition(int why)
+        {
+            SyncRig r = Client(AsoK.L_PLAYING, 100.0, 250.0);
+            r.I[AsoK.I_FOLLOW_SHARED] = 0;
+            r.D[AsoK.D_LAST_POS] = 250.0;
+            if (why == 0) AsoLoad.Reload(r.Bag, AsoK.PRIO_ACTIVE);
+            else if (why == 1) AsoLoad.Fail(r.Bag, AsoK.FAIL_STALL);
+            else if (why == 2)
+            {
+                r.I[AsoK.I_SAMPLE_FLAGS] = 0;
+                r.D[AsoK.D_SAMPLE_POS] = 0.0;
+                AsoLoad.Fail(r.Bag, AsoK.FAIL_PLAYER);
+            }
+            else
+            {
+                r.Flag(AsoK.BACKEND_AVPRO << AsoK.F_BACKEND_HINT_SHIFT, true);
+                AsoSync.ApplyCore(r.Bag, false, false);
+            }
+            Assert.AreNotEqual(AsoK.L_PLAYING, r.Local);
+            // Nothing is loaded now, so a second reload has no better position.
+            r.D[AsoK.D_SAMPLE_POS] = 0.0;
+            AsoLoad.Reload(r.Bag, AsoK.PRIO_ACTIVE);
+            r.I[AsoK.I_LOCAL] = AsoK.L_HOLD;
+            r.D[AsoK.D_LOCAL_DURATION] = 600.0;
+            Discontinuity(r, true);
+            Assert.AreEqual(250.0, r.SeekTarget, 1e-9);
+            Discontinuity(r, true);
+            Assert.IsFalse(r.Sought, "the position is used once");
+        }
+
+        [Test]
+        public void FollowingAgainForgetsTheOwnPosition()
+        {
+            SyncRig r = Client(AsoK.L_PLAYING, 100.0, 250.0);
+            r.I[AsoK.I_FOLLOW_SHARED] = 0;
+            AsoLoad.Reload(r.Bag, AsoK.PRIO_ACTIVE);
+            AsoSync.OnUser(r.Bag, AsoK.USER_FOLLOW, 1, 0.0);
+            AsoSync.OnUser(r.Bag, AsoK.USER_FOLLOW, 0, 0.0);
+            r.I[AsoK.I_LOCAL] = AsoK.L_HOLD;
+            Discontinuity(r, true);
+            Assert.IsFalse(r.Sought);
+        }
+
+        [Test]
+        public void AResumeRenewsTheReloadStampWithoutLoadingAgain()
+        {
+            SyncRig r = Client(AsoK.L_HOLD, 100.0, 100.0);
+            r.I[AsoK.I_PREV_PAUSED] = 1;
             r.I[AsoK.I_RELOAD_SEQ] = 5;
+            r.I[AsoK.I_DISC_SEQ] = 9;
             AsoSync.ApplyCore(r.Bag, false, false);
             Assert.AreEqual(AsoK.L_PLAYING, r.Local);
-            Assert.IsFalse(r.Sought);
+            r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+        }
+
+        [Test]
+        public void AReloadForEveryoneForgetsEveryDeadLink()
+        {
+            SyncRig r = Client(AsoK.L_PLAYING, 100.0, 100.0);
+            AsoRetry.RememberDead(r.Bag, 11);
+            AsoRetry.RememberDead(r.Bag, 12);
+            r.I[AsoK.I_RELOAD_SEQ] = 5;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            Assert.IsFalse(AsoRetry.IsKnownDead(r.Bag, 11));
+            Assert.IsFalse(AsoRetry.IsKnownDead(r.Bag, 12));
+        }
+
+        [Test]
+        public void MediaThatFailsForEveryoneIsToldToAClientThatHadStoppedBefore()
+        {
+            SyncRig r = Client(AsoK.L_STOPPED, 100.0, 0.0);
+            r.I[AsoK.I_PHASE] = AsoK.PHASE_FAILED;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            r.ExpectRaise(AsoK.RAISE_LOCAL_STATE_CHANGED, true);
         }
 
         [Test]
@@ -751,7 +846,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, r.I[AsoK.I_SPEED_RELOAD_PENDING]);
             Assert.AreEqual(0, r.I[AsoK.I_SYNC_GAVE_UP]);
             Assert.AreEqual(1, r.I[AsoK.I_ATTEMPT]);
-            Assert.AreEqual(0.0, r.D[AsoK.D_SEEK_LEAD]);
+            Assert.AreEqual(0.5, r.D[AsoK.D_SEEK_LEAD], "the delay of the device is still the same");
             Assert.AreEqual(AsoK.UNKNOWN_POS, AsoSync.Pos(r.Bag));
             Assert.IsFalse(r.Sought);
             r.Expect(AsoK.CMD_BACKEND_STOP);
@@ -805,7 +900,6 @@ namespace Asoyon.Tests
             }
         }
 
-        // What changed in the core -> the listener event.
         [TestCase(0, AsoK.RAISE_PAUSE)]
         [TestCase(1, AsoK.RAISE_PLAY)]
         [TestCase(2, AsoK.RAISE_END)]
@@ -889,7 +983,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(0, r.I[AsoK.I_FOLLOW_SHARED], "only once");
         }
 
-        // The distance of the seek is a whole number of loop lengths and one end of it lies before A.
+        // The seek distance is a whole number of loop lengths and one end of it lies before A.
         [TestCase(10.0, 30.0)]
         [TestCase(65.0, 25.0)]
         [TestCase(25.0, 65.0)]

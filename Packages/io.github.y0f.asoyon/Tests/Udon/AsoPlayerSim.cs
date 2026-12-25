@@ -4,10 +4,9 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Stands in for AsoPlayer in a compiled program: Udon binds the members of another behaviour by name, so a behaviour
-    // whose player field holds this one calls it without noticing. UdonSharp numbers equal parameter names over the files of
-    // AsoPlayer in an order that differs between compiles, so an argument can arrive under any of the numbers. The
-    // methods without a body declare them all, and a test reads what came with AsoUdonCall.Received.
+    // Stands in for AsoPlayer in a compiled program: Udon binds members of another behaviour by name, so a caller cannot tell them apart.
+    // UdonSharp numbers equal parameter names over the files of AsoPlayer in an order that differs between compiles, so an argument can
+    // arrive under any number. The empty methods declare them all; a test reads the value with AsoUdonCall.Received.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoPlayerSim : UdonSharpBehaviour
     {
@@ -42,7 +41,7 @@ namespace Asoyon.Tests
         public bool IsAuthority => simAuthority;
         public int LastRefusal => simRefusal;
         public object[] Bag => simBag;
-        public Texture VideoTexture => simTexture;
+        public Texture PeekVideoTexture => simTexture;
         public bool NeedsUntrustedUrls => simNeedsUntrusted;
         public float LastStepMs => 0.21f;
         public float LastTickMs => 0.34f;
@@ -72,7 +71,7 @@ namespace Asoyon.Tests
 
         public void NetReqSetTitle(string title) { }
 
-        // One more of each name for every further method of AsoPlayer that has it.
+        // Declares each parameter name as often as the other methods of AsoPlayer do.
         public void Names5(int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce, int packedA, int packedB, int packedC, string text) { }
         public void Names6(int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce) { }
         public void Names7(VRCUrl main, VRCUrl alt, int entryFlags) { }

@@ -294,6 +294,59 @@ namespace Asoyon.Tests
             Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, rig.OutputCrt.updateMode);
         }
 
+        private void ShowUnread()
+        {
+            output.outputUnread = true;
+            output._SetAnimating(true);
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(rig.Source, false, false, 640, 360);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, rig.OutputCrt.updateMode, "nothing reads it");
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, rig.GlobalCrt.updateMode);
+        }
+
+        [Test]
+        public void AnUnreadOutputTextureStartsWhenAScriptAsksForIt()
+        {
+            ShowUnread();
+            Assert.AreSame(rig.OutputCrt, output.OutputTexture);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, rig.OutputCrt.updateMode);
+            output._SetAnimating(false);
+            output._SetAnimating(true);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, rig.OutputCrt.updateMode, "the script may still show it");
+        }
+
+        [Test]
+        public void AnUnreadOutputTextureStartsWithTheFirstScreenThatShowsIt()
+        {
+            ShowUnread();
+            output._AddScreen(rig.NewRenderer(), 0, null, AsoK.SCREEN_DIRECT);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, rig.OutputCrt.updateMode);
+            output._AddScreen(rig.NewRenderer(), 0, null, AsoK.SCREEN_OUTPUT_TEXTURE);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, rig.OutputCrt.updateMode);
+        }
+
+        [Test]
+        public void AnUnreadOutputTextureIsDrawnWhileAViewIsOpen()
+        {
+            ShowUnread();
+            output._ViewOutput(true);
+            output._ViewOutput(true);
+            output._ViewOutput(false);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, rig.OutputCrt.updateMode, "one of the two is still open");
+            output._ViewOutput(false);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, rig.OutputCrt.updateMode);
+        }
+
+        [TestCase(0f, 0.5f)]
+        [TestCase(0.25f, 0.25f)]
+        public void TheGlobalTextureTakesTheBakedInterval(float baked, float expected)
+        {
+            rig.GlobalCrt.updatePeriod = 0.5f;
+            output.globalInterval = baked;
+            output._SetState(AsoK.OUT_PLAYING);
+            Assert.AreEqual(expected, rig.GlobalCrt.updatePeriod);
+        }
+
         [Test]
         public void TheGlobalTextureDoesNotAnimateWithoutGlobals()
         {

@@ -20,7 +20,7 @@ You can leave the master or the instance owner out with **Instance master** and 
 
 ## The lock
 
-Unlocked, everyone can control the player. Locked, only people at the level of **Who can lock and unlock** and above can. The default is Master.
+Unlocked, everyone can control the player. Locked, only people at the level of **Who can lock and unlock** and above can, and the people they gave control. The default is Master.
 
 - **Locked at the start** locks the player when an instance opens.
 - **Others can still queue** lets everyone add videos while it is locked.
@@ -33,16 +33,17 @@ If only the instance owner can unlock, nobody can in a public or group instance.
 
 | Action | Unlocked | Locked |
 |---|---|---|
-| Play, pause, seek, speed, A-B loop, next, stop, repeat, shuffle, 3D and 360, backend | Everyone | Lock level |
-| Add to the queue | Everyone | Lock level, or everyone with **Others can still queue** |
+| Play, pause, seek, speed, A-B loop, next, stop, repeat, shuffle, 3D and 360, backend | Everyone | Control level |
+| Add to the queue | Everyone | Control level, or everyone with **Others can still queue** |
 | Remove your own queue entry | Everyone | Everyone |
-| Remove other entries, reorder or clear the queue | Lock level | Lock level |
+| Remove other entries, reorder or clear the queue | Control level | Control level |
 | Add subtitles, change the title | Whoever added the video, or lock level | The same |
 | Lock and unlock, reload for everyone | Lock level | Lock level |
-| Give someone control | **Who can give control**, by default Instance Owner | The same |
+| Start a video again that failed for everyone | Everyone | Control level |
+| Give someone control | **Who can give control**, by default Master | The same |
 | Roll call | **Who can check viewers**, by default Master | The same |
 
-"Lock level" is what you chose under **Who can lock and unlock**. Open **Every action** to change a single cell. **Auto** follows the table above.
+"Lock level" is what you chose under **Who can lock and unlock**. "Control level" is Granted. If **Who can give control** is lower than the lock level, it is the lock level, so nobody can hand out more than they have. Open **Every action** to change a single cell. **Auto** follows the table above.
 
 ## Limits on links
 

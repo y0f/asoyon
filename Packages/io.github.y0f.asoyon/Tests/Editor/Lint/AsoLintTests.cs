@@ -4,18 +4,17 @@ using NUnit.Framework;
 
 namespace Asoyon.Tests
 {
-    // The lint over Runtime/Core and Runtime/Udon of the package.
     public class AsoLintTests
     {
-        private static readonly string[] SpecRules =
+        private static readonly string[] RuleIds =
         {
             "L1", "L2", "L3", "L4", "L5", "L5b", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "L15", "L16",
         };
 
         [Test]
-        public void EveryRuleOfTheSpecIsRegisteredOnce()
+        public void EveryRuleIsRegisteredOnce()
         {
-            CollectionAssert.AreEqual(SpecRules, AsoLint.Rules.Select(r => r.Id).ToArray());
+            CollectionAssert.AreEqual(RuleIds, AsoLint.Rules.Select(r => r.Id).ToArray());
         }
 
         [Test]
@@ -31,7 +30,7 @@ namespace Asoyon.Tests
             Assert.IsTrue(input.Sources.Keys.All(p => p.StartsWith("Runtime/Core/") || p.StartsWith("Runtime/Udon/")));
         }
 
-        // The rules ask Roslyn for types. If the source does not bind here as it does in Unity, they pass for the wrong reason.
+        // The rules ask Roslyn for types. If the source does not bind here as in Unity, they pass for the wrong reason.
         [Test]
         public void TheRuntimeSourceBinds()
         {
@@ -39,7 +38,7 @@ namespace Asoyon.Tests
             Assert.IsEmpty(errors, string.Join("\n", errors));
         }
 
-        [TestCaseSource(nameof(SpecRules))]
+        [TestCaseSource(nameof(RuleIds))]
         public void TheRuntimeSourceObeys(string rule)
         {
             List<AsoLintFinding> findings = AsoLintPackage.Findings().Where(f => f.Rule == rule).ToList();

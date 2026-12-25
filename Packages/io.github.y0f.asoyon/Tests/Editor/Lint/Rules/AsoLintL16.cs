@@ -73,8 +73,8 @@ namespace Asoyon.Tests
             return symbol is ILocalSymbol || symbol is IParameterSymbol || symbol is IFieldSymbol ? symbol : null;
         }
 
-        // A write to anything the tested expression names, after the test and before the read. In a loop the test is
-        // not part of, a write below the read comes before it on the next turn.
+        // A write to anything the tested expression names, after the test and before the read. In a loop that does not contain
+        // the test, a write below the read also comes before the read of the next turn.
         private static bool IsWrittenBetween(SemanticModel model, SyntaxNode member, List<ISymbol> parts, SyntaxNode test, SyntaxNode read)
         {
             SyntaxNode loop = read.Ancestors().TakeWhile(n => n != member).LastOrDefault(n => IsLoop(n) && !n.Span.Contains(test.Span));

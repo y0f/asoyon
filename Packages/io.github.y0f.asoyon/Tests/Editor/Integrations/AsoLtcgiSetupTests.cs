@@ -30,7 +30,7 @@ namespace Asoyon.Tests
         {
             scene = real ? AsoIntegrationScene.Real(Setup) : new AsoIntegrationScene((Setup.Type, typeof(AsoLtcgiControllerStandIn)), (AsoLtcgiSetup.Screen, typeof(AsoLtcgiScreenStandIn)));
             config = scene.Players.Add();
-            // The real one needs the textures of its prefab.
+            // The real controller needs the textures of its prefab.
             controller = real ? AsoForeign.AddPrefab(scene.Players.Scene, "LTCGI Controller", Setup.Type) : scene.Add(Setup.Type);
         }
 
@@ -50,7 +50,7 @@ namespace Asoyon.Tests
         public void TheScreenLightsTheRoomInTheColoursOfTheVideo()
         {
             CustomRenderTexture packaged = config.outputTexture;
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Assert.AreEqual(AsoPlayerTextures.Output(config), AsoForeign.Get(controller, "VideoTexture").objectReferenceValue);
             Component emitter = Emitter(AsoIntegrationScene.Main(config));
@@ -95,7 +95,7 @@ namespace Asoyon.Tests
         public void ACurvedScreenThatTheCreatorMeasuredIsUsed()
         {
             AsoScreen curved = AsoIntegrationScene.Screen(config, "Curved", PrimitiveType.Cylinder, Vector3.one);
-            // LTCGI reports the shape at once, before the creator can enter the cylinder.
+            // LTCGI logs an error about the shape at once, before the creator can mark it as a cylinder.
             LogAssert.ignoreFailingMessages = true;
             Component emitter = AsoForeign.Add(curved.gameObject, AsoLtcgiSetup.Screen);
             LogAssert.ignoreFailingMessages = false;
@@ -177,7 +177,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(config.outputTexture, AsoForeign.Get(controller, "VideoTexture").objectReferenceValue);
         }
 
-        // A player that was copied by hand still draws into the textures of the first one.
+        // A player copied by hand still draws into the textures of the first one.
         [Test]
         public void ASharedTextureIsNotHandedOut()
         {
@@ -186,7 +186,7 @@ namespace Asoyon.Tests
             Setup.Setup(copy);
             Assert.AreNotEqual(config.outputTexture, copy.outputTexture);
             Assert.AreEqual(copy.outputTexture, AsoForeign.Get(controller, "VideoTexture").objectReferenceValue);
-            StringAssert.Contains(copy.name, Setup.Open(config).First());
+            StringAssert.Contains(copy.name, Setup.Missing(config).First());
         }
     }
 

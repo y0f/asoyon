@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Asoyon.Editor
 {
-    // JSON as Dictionary<string, object>, List<object>, string, double, bool and null. An error names the line.
+    // JSON as Dictionary<string, object>, List<object>, string, double, bool and null. Errors name the line.
     public static class AsoJson
     {
         private const int MAX_DEPTH = 256;
@@ -20,7 +20,7 @@ namespace Asoyon.Editor
             return value;
         }
 
-        // Reads one value out of a longer text, such as a script in a web page.
+        // Reads one value and ignores the text after it, for JSON inside a web page.
         public static object ParseAt(string text, int at)
         {
             return Value(text, ref at, 0);
@@ -31,7 +31,7 @@ namespace Asoyon.Editor
             return map is Dictionary<string, object> fields && fields.TryGetValue(key, out object value) ? value : null;
         }
 
-        // Follows a chain of keys; null when one is missing.
+        // Null when a key is missing.
         public static object Path(object value, params string[] keys)
         {
             foreach (string key in keys) value = Get(value, key);

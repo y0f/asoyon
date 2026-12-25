@@ -37,7 +37,7 @@ namespace Asoyon.Tests
             scene = null;
         }
 
-        // The shape of VRSL's reader: a camera and the quad in front of it.
+        // The reader of VRSL is a camera with a quad in front of it.
         private Renderer Reader()
         {
             string path = real ? AssetDatabase.FindAssets("VRSL-DMXTextureReader-Horizontal t:Prefab").Select(AssetDatabase.GUIDToAssetPath).Single() : null;
@@ -55,7 +55,7 @@ namespace Asoyon.Tests
         [Test]
         public void StageLightsSampleTheVideo()
         {
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Assert.AreEqual(AsoPlayerTextures.Output(config), AsoForeign.Get(panel, "videoSampleTargetTexture").objectReferenceValue);
             scene.Settled(Setup, config);
@@ -65,7 +65,7 @@ namespace Asoyon.Tests
         public void DmxReadsTheRawPicture()
         {
             Renderer quad = Reader();
-            Assert.IsNotEmpty(Setup.Open(config));
+            Assert.IsNotEmpty(Setup.Missing(config));
             Setup.Setup(config);
             Assert.AreEqual(config.rawTexture, quad.sharedMaterial.mainTexture);
             Assert.AreEqual("Unlit/Texture", quad.sharedMaterial.shader.name);
@@ -99,7 +99,7 @@ namespace Asoyon.Tests
             scene.Undone(Setup, config);
         }
 
-        // A player that was copied by hand still draws into the textures of the first one.
+        // A player copied by hand still draws into the textures of the first one.
         [Test]
         public void ASharedRawPictureIsNotHandedOut()
         {
@@ -116,12 +116,12 @@ namespace Asoyon.Tests
         public void TheRawPictureIsOnlyDrawnForSomebody()
         {
             Texture raw = config.rawTexture;
-            Assert.IsFalse(AsoVrslSetup.ReadsRaw(scene.Players.Scene, raw));
+            Assert.IsFalse(AsoTextureReaders.Any(scene.Players.Scene, raw));
             Renderer other = GameObject.CreatePrimitive(PrimitiveType.Quad).GetComponent<Renderer>();
-            // Through the material of another texture that is made from it.
+            // Reads the raw texture indirectly, through the material of another custom render texture.
             CustomRenderTexture chain = new CustomRenderTexture(8, 8) { material = new Material(Shader.Find("Unlit/Texture")) { mainTexture = raw } };
             other.sharedMaterial = new Material(Shader.Find("Unlit/Texture")) { mainTexture = chain };
-            Assert.IsTrue(AsoVrslSetup.ReadsRaw(scene.Players.Scene, raw));
+            Assert.IsTrue(AsoTextureReaders.Any(scene.Players.Scene, raw));
             Object.DestroyImmediate(other.gameObject);
             AsoOutput output = config.GetComponentInChildren<AsoOutput>(true);
             scene.Players.Bake();

@@ -18,7 +18,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // UdonSharp compiles a numeric cast to System.Convert, which throws where C# wraps. A cast Roslyn folds emits nothing.
+        // UdonSharp compiles a numeric cast to System.Convert, which throws where C# wraps. A constant cast emits nothing.
         private void CheckCast(AsoLintPass pass, SemanticModel model, SyntaxNode node)
         {
             ExpressionSyntax operand;
@@ -69,7 +69,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // unchecked((int)2166136261): the literal is a uint, the constant the compiler keeps is an int.
+        // For example unchecked((int)2166136261): the literal is a uint, but the compiled constant is an int.
         private static bool IsFolded(SemanticModel model, ExpressionSyntax literal)
         {
             for (ExpressionSyntax e = literal; e != null; e = e.Parent as ExpressionSyntax)

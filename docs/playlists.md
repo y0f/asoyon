@@ -24,7 +24,7 @@ You can also copy links and press Ctrl+V in the table. Drag videos to change the
 | Title | Shown to viewers. When it is empty, the player looks it up while the video plays |
 | Link | The video |
 | Mobile link | Optional. Another link for Quest and phones |
-| Live | A stream without an end |
+| Live | A stream without an end. On when you import a Twitch channel or a VRCDN stream |
 | Backend | **Auto** is right for almost every link |
 
 Select one video to add [subtitles](subtitles.md) and **Other versions**: extra links for a device, a backend, a resolution or viewers with low latency on. The version that fits a viewer best plays in place of the link above it.
@@ -43,12 +43,13 @@ These tools and the YouTube import contact the sites of your links. The window a
 
 ## Start a playlist by itself
 
-On the tab **Playback** of the player, set **Start with** to **Playlist** and pick it. **Repeat** and **Shuffle** are on the same tab.
+On the tab **Playback** of the player, set **Start with** to **Playlist** and pick it. **Repeat** and **Shuffle** are on the same tab. **Repeat** on **All** also plays the queue round, or a single video again. A queued video that failed or was skipped does not come back.
 
 The queue goes before the playlist. When the queue is empty, the playlist goes on where it was.
 
 ## Good to know
 
+- A playlist whose object is switched off is left out of the world. The editor still shows it.
 - Playlists are part of the world. VRChat does not let a running world create links, so a change needs a new upload.
 - With more than 5,000 videos the check gives a warning, because joining takes longer.
-- Playlist videos are not checked by the link filter on the tab **Permissions**.
+- Playlist videos are not checked by the link filter on the tab **Permissions**, unless someone adds them to the queue. In the queue they play without their **Other versions**.

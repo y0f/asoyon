@@ -5,7 +5,7 @@ namespace Asoyon.Tests
 {
     public class AsoSyncLoopTests
     {
-        // A client playing an A-B range of 10..20 whose shared clock stands at raw.
+        // A client in an A-B range of 10..20 with the shared clock at `raw`.
         private static SyncRig Range(double raw, double localDuration, int local)
         {
             SyncRig r = new SyncRig().Media(AsoK.PHASE_PLAYING);
@@ -25,7 +25,6 @@ namespace Asoyon.Tests
             r.ExpectNone(AsoK.CMD_TIMER);
         }
 
-        // raw, offset, speed -> delay
         [TestCase(14.0, 0.0, 1.0, 6.0)]
         [TestCase(14.0, 0.0, 2.0, 3.0)]
         [TestCase(14.0, 2.5, 1.0, 3.5)]
@@ -92,7 +91,7 @@ namespace Asoyon.Tests
             SyncRig r = Range(19.95, 600.0, AsoK.L_PLAYING);
             AsoSync.OnWrapTimer(r.Bag);
             r.ExpectTimer(AsoK.T_WRAP, 10.05);
-            // The next timer comes due at the shared wrap, where the target has wrapped: one seek, and a full pass to the next.
+            // The next timer comes due at the shared wrap: one seek, then a full pass.
             r.Anchor(10.0, 20.0);
             r.Mark();
             AsoSync.OnWrapTimer(r.Bag);
@@ -101,7 +100,7 @@ namespace Asoyon.Tests
             r.ExpectCount(AsoK.CMD_BACKEND_SEEK, 1);
         }
 
-        // Lossy-local seed 1789573: the load ended a moment before the wrap, and the seek of the start still settles.
+        // The load ended just before the wrap, so the first seek is still settling.
         [Test]
         public void AWrapThatComesWhileTheSeekToBSettlesIsTaken()
         {
@@ -114,7 +113,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(10.2, r.SeekTarget, 1e-9);
         }
 
-        // Lossy-local seed 445706.
         [TestCase(18.8, AsoK.L_PLAYING)]
         [TestCase(19.3, AsoK.L_PLAYING)]
         [TestCase(19.5, AsoK.L_ENDED)]
@@ -128,7 +126,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(local, r.Local);
         }
 
-        // Wake-late seed 3356580: the end event of the file was lost as well, and the client stood at its last frame until the late wrap.
+        // With the file's end event lost too, the client would stay on its last frame until the late wrap.
         [TestCase(false)]
         [TestCase(true)]
         public void AFreezeSendsTheWrapTimerBackToTheSharedClock(bool frozen)
@@ -153,7 +151,7 @@ namespace Asoyon.Tests
             r.ExpectTimer(AsoK.T_WRAP, 3.0);
         }
 
-        // Hung-reverted seed 1520663: a core that arrived a moment after the wrap put the clock a moment before it again.
+        // A core that arrives just after the wrap can put the clock just before it again.
         [Test]
         public void AWrapWithALongLeadIsNotTakenTwice()
         {
@@ -172,7 +170,7 @@ namespace Asoyon.Tests
         [Test]
         public void AWrapTimerThatComesAwayFromTheWrapSeeksNothingWhenTheDecoderIsOnTarget()
         {
-            // The local clock stood still while the client slept: the timer of the pass before comes due in the middle of this one.
+            // The local clock stood still during sleep, so the timer of the previous pass comes due in the middle of this one.
             SyncRig r = Range(14.0, 600.0, AsoK.L_PLAYING);
             r.D[AsoK.D_SAMPLE_POS] = 14.02;
             AsoSync.OnWrapTimer(r.Bag);
@@ -209,7 +207,7 @@ namespace Asoyon.Tests
         [Test]
         public void AClientParkedAsAStreamRejoinsTheLoopWhenTheMediaTurnsOutToBeAFile()
         {
-            // It reached its end while the shared duration said "live" and waits there; the duration is known now, and no discontinuity follows.
+            // It ended while the shared duration said "live". The duration is known at this point, and no discontinuity follows.
             SyncRig r = new SyncRig().Media(AsoK.PHASE_PLAYING);
             r.AB(10.0, 20.0);
             r.Anchor(10.0, 14.0).Loaded(AsoK.L_ENDED, 20.0, 19.9);
@@ -268,7 +266,7 @@ namespace Asoyon.Tests
         [TestCase(true)]
         public void AStreamThatNoTickHasSeenStillLeadsBackIntoTheLoop(bool wrapTimer)
         {
-            // The shared duration said "live" for less than a tick, and in that time the wrap timer or the end of the file came.
+            // The shared duration said "live" for less than a tick, and the wrap timer or the end of the file came in that time.
             SyncRig r = Range(19.0, 20.0, AsoK.L_PLAYING);
             r.D[AsoK.D_DURATION] = -1.0;
             if (wrapTimer) AsoSync.OnWrapTimer(r.Bag);
@@ -285,8 +283,8 @@ namespace Asoyon.Tests
         [Test]
         public void ADiscontinuityInTheStepOfAnEarlyWrapDoesNotTakeTheWrapAgain()
         {
-            // B is the end of the file. The timer fires a moment early and wraps; the same step applies a new discSeq while the
-            // shared position still lies at the end of the file.
+            // B is the end of the file. The timer fires early and wraps; the same step applies a new discSeq while the
+            // shared position is still at the end of the file.
             SyncRig r = Range(19.95, 20.0, AsoK.L_PLAYING);
             r.D[AsoK.D_SAMPLE_POS] = 19.95;
             AsoSync.OnWrapTimer(r.Bag);
@@ -322,7 +320,6 @@ namespace Asoyon.Tests
             r.ExpectTimer(AsoK.T_WRAP, 4.5);
         }
 
-        // What makes the wrap timer a no-op.
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
@@ -433,7 +430,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_PLAYING, r.Local);
             Assert.AreEqual(10.1, r.SeekTarget, 1e-9);
             Assert.AreEqual(0, r.I[AsoK.I_LANDING_CHECK_PENDING]);
-            // The decoder ended 0.1 s before the shared wrap: the next one is a full pass after that, not after this seek (I16c).
+            // The decoder ended 0.1 s before the shared wrap: the next wrap is a full pass after the shared one, not after this seek.
             r.ExpectTimer(AsoK.T_WRAP, 10.1);
         }
 
@@ -521,7 +518,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_PLAYING, r.Local);
         }
 
-        // local, paused, follows -> plays
         [TestCase(AsoK.L_HOLD, false, true, true)]
         [TestCase(AsoK.L_HOLD, true, true, false)]
         [TestCase(AsoK.L_HOLD, false, false, false)]
@@ -550,7 +546,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_HOLD, r.Local);
         }
 
-        // The decoder ended a little ahead of the shared clock: a seek back to the last moments of the file would only end again.
+        // The decoder ended just ahead of the shared clock; a seek back to the last moments of the file would only end again.
         [Test]
         public void ADecoderThatEndsJustBeforeTheSharedWrapWaitsForIt()
         {
@@ -600,7 +596,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.L_PLAYING, r.Local);
         }
 
-        // Fallback: without a native loop every pass ends in an end event, and half of them come after the shared wrap.
+        // Without a native loop every pass ends in an end event, and about half of them come after the shared wrap.
         [TestCase(0.0, 100.0, 100.3, 0.3)]
         [TestCase(10.0, 20.0, 20.3, 10.3)]
         public void ADecoderThatEndsJustAfterTheSharedWrapSeeksToTheSharedPosition(double a, double b, double raw, double target)

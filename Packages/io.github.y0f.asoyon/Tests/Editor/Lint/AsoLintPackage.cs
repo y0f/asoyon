@@ -73,7 +73,7 @@ namespace Asoyon.Tests
             }
             if (paths.Count == 0) throw new InvalidOperationException("The runtime assemblies of asoyon are not in the compilation pipeline.");
 
-            // UdonNodeDefinition is in VRC.Udon.Graph.dll, which the asmdef does not reference: read it by reflection.
+            // UdonNodeDefinition is in VRC.Udon.Graph.dll, which the asmdef does not reference, so it is read by reflection.
             HashSet<string> events = new HashSet<string>();
             object definitions = typeof(UdonEditorManager).GetMethod("GetNodeDefinitions", new[] { typeof(string) })
                 .Invoke(UdonEditorManager.Instance, new object[] { EventPrefix });

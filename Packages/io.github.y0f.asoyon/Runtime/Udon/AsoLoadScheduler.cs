@@ -20,8 +20,8 @@ namespace Asoyon
         public int asoArgBackendKey;
         public int asoArgPriority;
 
-        // A delayed event cannot be cancelled. A new one is sent only for a pump time this much earlier than the
-        // armed one, and an armed time this far in the past counts as a lost event.
+        // A delayed event cannot be cancelled. A new one is sent only when the pump is due this many seconds before the
+        // armed one, and an armed time this many seconds in the past counts as a lost event.
         private const double ARM_SLACK = 0.1;
         private const double ARM_OVERDUE = 1.0;
 
@@ -33,6 +33,9 @@ namespace Asoyon
         private int _droppedSeen;
         private double _armedAt;
         private bool _pumping;
+        private AsoShortcuts[] _keys;
+        private AsoShortcuts _keyTaker;
+        private int _keyFrame;
 
         public void _Request(UdonSharpBehaviour client, int backendKey, int priority, float sortKey, int urlHash, bool isRetry, float notBeforeSeconds)
         {
@@ -115,11 +118,47 @@ namespace Asoyon
             Drop(asoArgClient, asoArgBackendKey);
         }
 
+        // Every player in the scene shares this behaviour, so it also decides which of them a key is for.
+        public void _JoinKeys(AsoShortcuts shortcuts)
+        {
+            int count = _keys == null ? 0 : _keys.Length;
+            AsoShortcuts[] longer = new AsoShortcuts[count + 1];
+            for (int i = 0; i < count; i++) longer[i] = _keys[i];
+            longer[count] = shortcuts;
+            _keys = longer;
+        }
+
+        // The first player to take a key keeps it for the frame: the key may close its fullscreen and so change who is next.
+        public bool _TakeKey(AsoShortcuts asking, Vector3 viewer)
+        {
+            if (Utilities.IsValid(_keyTaker) && _keyFrame == Time.frameCount) return _keyTaker == asking;
+            if (!_ComesFirst(asking, viewer)) return false;
+            _keyTaker = asking;
+            _keyFrame = Time.frameCount;
+            return true;
+        }
+
+        // Of equal ranks the first to join wins.
+        private bool _ComesFirst(AsoShortcuts asking, Vector3 viewer)
+        {
+            float own = asking._Rank(viewer);
+            bool joined = false;
+            for (int i = 0; _keys != null && i < _keys.Length; i++)
+            {
+                AsoShortcuts other = _keys[i];
+                if (other == asking) joined = true;
+                if (!Utilities.IsValid(other) || other.player == asking.player) continue;
+                float rank = other._Rank(viewer);
+                if (rank < own || rank == own && !joined) return false;
+            }
+            return true;
+        }
+
         public void _T_Pump()
         {
             if (_pumping || _sched == null) return;
-            // Whichever event this is, the Sync below sends a new one if a pump is still due. The Udon timer counts
-            // from the start of the frame, so after a hitch the armed event itself arrives before its time.
+            // Any event clears the armed time; Sync below sends a new one if a pump is still due. The Udon timer counts
+            // from the start of the frame, so after a hitch the armed event can arrive early.
             _armedAt = AsoSchedCore.NONE;
             _pumping = true;
             // A declined grant gives its slot back at once, so one pump can grant several times; the bound
@@ -243,7 +282,7 @@ namespace Asoyon
                     return;
                 }
             }
-            // Another world script has no diagnostics, and only the shell reads the server clock.
+            // Scripts other than the shell have no diagnostics and no server clock, hence t=0.
             Debug.LogWarning("[asoyon] W LOAD.DROP t=0 p=" + name + " " + values);
         }
     }

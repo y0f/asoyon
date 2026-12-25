@@ -6,11 +6,10 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // VRSL finds some of its assets by name, so none of them is renamed or changed.
+    // VRSL finds some of its assets by name, so do not rename or change them.
     public sealed class AsoVrslSetup : AsoIntegration
     {
         public const string DmxQuad = "DMX-Screen";
@@ -20,7 +19,7 @@ namespace Asoyon.Editor
         public override string Type => "VRSL.VRSL_LocalUIControlPanel";
         public override string Purpose => "Stage lights follow the video.";
 
-        public override List<string> Open(AsoConfig config)
+        public override List<string> Missing(AsoConfig config)
         {
             List<string> open = new List<string>();
             foreach (Component panel in Panels(config).Where(panel => !AsoForeign.Is(panel, "videoSampleTargetTexture", AsoPlayerTextures.Output(config))))
@@ -61,7 +60,7 @@ namespace Asoyon.Editor
             return Panels(config).Any(panel => AsoForeign.Is(panel, "videoSampleTargetTexture", AsoPlayerTextures.Output(config))) || Quads(SceneOf(config)).Any(quad => Shown(quad) == AsoPlayerTextures.Raw(config));
         }
 
-        // The packaged material or the one a player with its own textures got.
+        // Matches the packaged material and the copies MaterialOf makes for players with their own textures.
         public static bool IsReader(Material material)
         {
             return material != null && material.name.EndsWith(" DMX", StringComparison.Ordinal) && material.shader == AsoAssets.Load<Material>(DmxMaterial).shader;
@@ -78,7 +77,7 @@ namespace Asoyon.Editor
             Changed(quad);
         }
 
-        // The material of the package shows the raw texture of the package. A player with its own textures has its own material too.
+        // The packaged material shows the packaged raw texture, so a player with its own textures needs its own material.
         public static Material MaterialOf(AsoConfig config)
         {
             CustomRenderTexture raw = AsoPlayerTextures.Raw(config);
@@ -112,7 +111,7 @@ namespace Asoyon.Editor
             return AsoForeign.InScene(SceneOf(config), Type);
         }
 
-        // The quad in front of the camera of VRSL's reader.
+        // The quad in front of the camera of VRSL's DMX reader.
         private static Renderer[] Quads(Scene scene)
         {
             return AsoSceneProcessor.InScene<Renderer>(scene).Where(renderer => renderer.name == DmxQuad && renderer.transform.parent != null && renderer.transform.parent.GetComponentInChildren<Camera>(true) != null).ToArray();
@@ -122,35 +121,6 @@ namespace Asoyon.Editor
         {
             Material material = quad.sharedMaterial;
             return material != null && material.HasProperty("_MainTex") ? material.mainTexture : null;
-        }
-
-        // The raw texture costs a pass over the whole picture in every frame, so a player draws it only when something in the scene reads it.
-        public static bool ReadsRaw(Scene scene, Texture raw)
-        {
-            HashSet<Object> seen = new HashSet<Object>();
-            foreach (Renderer renderer in AsoSceneProcessor.InScene<Renderer>(scene))
-            {
-                if (renderer.sharedMaterials.Any(material => Reaches(material, raw, seen))) return true;
-            }
-            foreach (MonoBehaviour behaviour in AsoSceneProcessor.InScene<MonoBehaviour>(scene))
-            {
-                if (behaviour == null || (behaviour.GetType().Namespace ?? "").StartsWith("Asoyon", StringComparison.Ordinal)) continue;
-                SerializedProperty property = new SerializedObject(behaviour).GetIterator();
-                while (property.Next(property.propertyType == SerializedPropertyType.Generic))
-                {
-                    if (property.propertyType == SerializedPropertyType.ObjectReference && Reaches(property.objectReferenceValue, raw, seen)) return true;
-                }
-            }
-            return false;
-        }
-
-        // Directly, through a material, or through the material of another custom render texture.
-        private static bool Reaches(Object item, Texture raw, HashSet<Object> seen)
-        {
-            if (item == null || !seen.Add(item)) return false;
-            if (item == raw) return true;
-            if (item is CustomRenderTexture texture) return Reaches(texture.material, raw, seen) || Reaches(texture.initializationMaterial, raw, seen);
-            return item is Material material && material.GetTexturePropertyNames().Any(name => Reaches(material.GetTexture(name), raw, seen));
         }
     }
 }

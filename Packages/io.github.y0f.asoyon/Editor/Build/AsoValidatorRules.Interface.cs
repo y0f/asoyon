@@ -43,7 +43,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // The files are read again only after one of them was written: the inspector asks every second.
+        // Cached until a file is written, because the inspector checks every second.
         private static T Once<T>(Dictionary<string, T> known, string root, Func<string, T> read)
         {
             string[] files = Directory.Exists(root) ? Directory.GetFiles(root, "*.json", SearchOption.AllDirectories) : new string[0];
@@ -98,13 +98,13 @@ namespace Asoyon.Editor
             foreach (AsoPlayerParts parts in scene.Players.Where(parts => parts.Subtitles != null))
             {
                 HashSet<int> letters = new HashSet<int>();
-                foreach (AsoPlaylistSubtitle track in AsoBakeContent.Playlists(parts.Config).Where(list => list.entries != null).SelectMany(list => list.entries).SelectMany(Subtitles).Where(track => track.file != null))
+                foreach (AsoPlaylistSubtitle track in AsoBakeContent.InWorld(parts.Config).Where(list => list.entries != null).SelectMany(list => list.entries).SelectMany(Subtitles).Where(track => track.file != null))
                 {
                     letters.UnionWith(AsoValidatorSubtitle.Of(track.file).Letters);
                 }
                 if (letters.Count == 0) continue;
                 TMP_Text[] texts = AsoBakeText.SubtitleTexts(parts, scene.ScreensOf(parts.Config), scene.Behaviours.OfType<AsoOverlay>().Where(view => scene.Owner(view, view.player) == parts.Config)).ToArray();
-                // Without a text there is no place where subtitles could show.
+                // No subtitle text with a font means nowhere to show subtitles.
                 if (texts.All(text => text.font == null)) continue;
                 int[] missing = Missing(letters, AsoGlyphs.Ranges(texts.Select(text => text.font))).ToArray();
                 if (missing.Length == 0) continue;
@@ -117,7 +117,7 @@ namespace Asoyon.Editor
         {
             foreach (AsoConfig config in scene.Players.Select(parts => parts.Config))
             {
-                foreach (string problem in AsoPalette.Problems(AsoPalette.Derive(config.theme.accent, config.theme.background, config.theme.text)))
+                foreach (string problem in AsoPalette.Problems(AsoPalette.Derive(config.theme)))
                 {
                     scene.Warn("ASO0053", AsoConfigTab.Appearance, config, config, problem, "Open Appearance", () => AsoValidatorFixes.Open(config, AsoConfigTab.Appearance));
                 }

@@ -61,7 +61,7 @@ namespace Asoyon.Core
             {
                 int pos = state[S_POS];
                 int newline = pos < limit ? text.IndexOf('\n', pos, limit - pos) : -1;
-                // A line that crosses the size limit is dropped whole: the track ends at the line before it.
+                // A line that crosses the size limit is dropped whole.
                 if (pos >= limit || (newline < 0 && limit < text.Length))
                 {
                     ended = true;
@@ -138,7 +138,7 @@ namespace Asoyon.Core
             if (from < 0) return;
             string raw = text.Substring(from, state[S_TO] - from);
             if (raw.IndexOf('\r') >= 0) raw = raw.Replace("\r", "");
-            // WebVTT writes '&', '<' and '>' as references. Decoded ahead of the tag rules, so no reference can bring a tag past them.
+            // WebVTT escapes '&', '<' and '>'. Decoded before the tag rules, so an escaped tag cannot bypass them.
             if (state[S_VTT] != 0) raw = AsoTitleParse.Decode(raw);
             string clean = AsoText.SanitizeCue(raw);
             if (clean == "") return;

@@ -51,7 +51,7 @@ namespace Asoyon.Tests
             return arguments.Count == 0 ? null : AsoLintSyntax.EventName(arguments[0].Expression);
         }
 
-        // True when the event scheduled from 'from' leads back to 'to' through delayed-frame events of this file.
+        // True when 'from' leads back to 'to' through delayed-frame events of this file.
         private static bool Reaches(List<InvocationExpressionSyntax> sites, string from, string to)
         {
             HashSet<string> seen = new HashSet<string>();

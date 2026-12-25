@@ -3,7 +3,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // A receiver that knows no type of asoyon, only the names of variables and events: what a graph is to the bridge and the shims.
+    // A receiver that uses only names of variables and events, no asoyon type, like a graph does.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoNameSpy : UdonSharpBehaviour
     {

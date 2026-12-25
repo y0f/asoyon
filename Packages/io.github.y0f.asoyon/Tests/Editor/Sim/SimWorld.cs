@@ -6,7 +6,7 @@ namespace Asoyon.Tests.Sim
 {
     public sealed class SimWorld
     {
-        // More than this many events inside a millisecond is a loop, in the kernel or in the simulator: the run fails instead of hanging.
+        // More events than this within INSTANT are a loop: the run fails instead of hanging.
         public const int INSTANT_EVENTS = 20000;
         public const double INSTANT = 0.001;
 
@@ -26,7 +26,7 @@ namespace Asoyon.Tests.Sim
         public Func<int, ISimKernel> NewKernel = id => new CoreKernel();
         public Func<int, int, bool> TransferRule;
         public Action<SimClient> AfterStep;
-        // For a tool that follows a failing scenario: it sees every world a test builds and can wrap its kernels.
+        // For a debugging tool: it sees every world a test builds and can wrap its kernels.
         public static Action<SimWorld> Created;
         public int Mutation;
         public int JoinFlags;

@@ -4,7 +4,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // The authority edits.
     public class AsoAuthorityEditTests
     {
         private const int Me = C2Bag.Me;
@@ -23,7 +22,6 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // LOADING with the start `remaining` seconds away.
         private static object[] Loading(double remaining)
         {
             object[] bag = Instance();
@@ -498,6 +496,38 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void EditSpeed_OnABackendThatLoadsAgainHoldsTheRoomAtThePosition()
+        {
+            object[] bag = Instance();
+            int[] bi = C2Bag.I(bag);
+            int viewer = C2Bag.Me + 1;
+            C2Bag.Roster(bag, C2Bag.Me, viewer);
+            C2Bag.Tally(bag, C2Bag.Me, AsoK.REP_READY, 600000);
+            C2Bag.Tally(bag, viewer, AsoK.REP_READY, 600000);
+            C2Bag.D(bag)[AsoK.D_FIRST_READY_LOCAL] = 3.0;
+            bi[AsoK.I_SAMPLE_FLAGS] |= AsoK.SAMPLE_SPEED_FIXED;
+            AsoAuthority.EditSpeed(bag, 2.0);
+            Assert.AreEqual(AsoK.PHASE_LOADING, bi[AsoK.I_PHASE]);
+            Assert.IsTrue(C2Bag.Flag(bag, AsoK.F_START_PENDING));
+            Assert.AreEqual(AsoK.DEF_START_MAX_WAIT, StartDelay(bag));
+            Assert.AreEqual(AsoK.REP_NONE, C2Bag.Rs(bag, viewer, AsoK.RS_TALLY_STATE), "its ready report was for the old load");
+            Assert.AreEqual(AsoK.NO_TIME, C2Bag.D(bag)[AsoK.D_FIRST_READY_LOCAL]);
+            C2Bag.Pass(bag, 5.0);
+            Assert.AreEqual(30.0, AsoSync.SharedTarget(bag), 1e-9);
+        }
+
+        [Test]
+        public void EditSpeed_InAPauseWaitsForNobody()
+        {
+            object[] bag = Instance();
+            C2Bag.I(bag)[AsoK.I_SAMPLE_FLAGS] |= AsoK.SAMPLE_SPEED_FIXED;
+            C2Bag.I(bag)[AsoK.I_FLAGS] |= AsoK.F_PAUSED;
+            AsoAuthority.EditSpeed(bag, 2.0);
+            Assert.AreEqual(AsoK.PHASE_PLAYING, C2Bag.I(bag)[AsoK.I_PHASE]);
+            Assert.IsFalse(C2Bag.Flag(bag, AsoK.F_START_PENDING));
+        }
+
+        [Test]
         public void EditRepeat_FoldsUnderTheOldLoopBeforeTheModeChanges()
         {
             object[] bag = Instance();
@@ -705,6 +735,32 @@ namespace Asoyon.Tests
             Assert.AreEqual(Media, C2Bag.I(bag)[AsoK.I_MEDIA_ID]);
             Assert.AreEqual(Disc, DiscSeq(bag));
             Assert.IsTrue(Touched(bag));
+        }
+
+        // HasNext has to foresee what the skip itself does, so both are asked for every combination.
+        [Test]
+        public void HasNext_TellsWhatASkipAfterAFailureWouldDo()
+        {
+            for (int mask = 0; mask < 64; mask++)
+            {
+                object[] bag = Instance();
+                int[] bi = C2Bag.I(bag);
+                if ((mask & 1) != 0) Enqueue(bag, 1, A, Video);
+                if ((mask & 2) != 0)
+                {
+                    C2Bag.Playlists(bag, new[] { Video + "?1", Video + "?2", Video + "?3" });
+                    bi[AsoK.I_LIST_INDEX] = 0;
+                    bi[AsoK.I_TRACK_INDEX] = (mask & 4) != 0 ? 2 : 0;
+                }
+                if ((mask & 8) != 0) bi[AsoK.I_FLAGS] |= AsoK.REPEAT_ALL << AsoK.F_REPEAT_SHIFT;
+                if ((mask & 16) != 0) bi[AsoK.I_FLAGS] |= AsoK.F_SHUFFLE;
+                bi[AsoK.I_FAIL_STREAK] = (mask & 32) != 0 ? 2 : 0;
+                int stamp = bi[AsoK.I_CORE_CHANGED];
+                bool next = AsoAuthority.HasNext(bag);
+                Assert.AreEqual(stamp, bi[AsoK.I_CORE_CHANGED], "asking changes nothing");
+                AsoAuthority.Advance(bag, Media, AsoK.REASON_FAIL, 1);
+                Assert.AreEqual(Phase(bag) != AsoK.PHASE_FAILED, next, "case " + mask);
+            }
         }
 
         [TestCase(AsoK.PHASE_ENDED)]

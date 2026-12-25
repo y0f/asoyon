@@ -3,7 +3,6 @@ using System;
 
 namespace Asoyon.Editor
 {
-    // One video: a playlist and a place in it.
     public readonly struct AsoPlaylistRow : IEquatable<AsoPlaylistRow>
     {
         public readonly AsoPlaylist List;
@@ -15,7 +14,7 @@ namespace Asoyon.Editor
             Index = index;
         }
 
-        // Null when the video is gone.
+        // Null when the video was removed.
         public AsoPlaylistEntry Entry
         {
             get { return List != null && List.entries != null && Index >= 0 && Index < List.entries.Length ? List.entries[Index] : null; }

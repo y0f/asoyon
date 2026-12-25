@@ -62,8 +62,8 @@ jobs:
 
   unity:
     name: Unity 2022.3.22f1
-    # The licence is activated on the self-hosted runner. Without such a runner the job would wait a day and fail, so it is skipped
-    # until the repository variable UNITY_RUNNER is 'true'. A self-hosted runner never runs code from a fork.
+    # Needs a self-hosted runner with a Unity licence. Without one the job would wait a day and fail, so set the repository variable
+    # UNITY_RUNNER to 'true' to enable it. Code from a fork must never run on a self-hosted runner.
     if: >-
       vars.UNITY_RUNNER == 'true' &&
       (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -75,8 +75,7 @@ jobs:
           clean: true
       - name: Restore the VRChat SDK
         run: vpm resolve project .
-      # A clean checkout has no Library. On the first start the SDK copies its UdonSharp utility scripts into Assets, and they compile
-      # only on the next one, so this start may fail; the steps below do not.
+      # On the first start the SDK copies its UdonSharp scripts into Assets. They compile only on the next start, so this one may fail.
       - name: Import
         continue-on-error: true
         run: Tools/ci/unity.ps1 import -quit -nographics
@@ -93,7 +92,7 @@ jobs:
             Tools/ci/unity.ps1 $generator -quit -nographics -executeMethod "Asoyon.Editor.$generator.Generate"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      # Every compile numbers parameters anew, so git calls programs changed that do the same as before. This step fails on a stale one.
+      # Every compile renumbers parameters, so git diff cannot tell a stale program from an equal one.
       - name: The serialized programs are up to date
         run: Tools/ci/unity.ps1 programs -quit -nographics -executeMethod Asoyon.Editor.AsoProgramCheck.Check
       - name: The generated files are up to date

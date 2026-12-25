@@ -24,7 +24,7 @@ namespace Asoyon
         [UdonSynced] public VRCUrl[] qSub;
         [UdonSynced] public string[] qSubLang;
 
-        // The state bag of the player: the applied state, which the synced fields above run ahead of or lag behind.
+        // The player's state bag, which holds the applied state; the synced fields can be ahead of or behind it.
         private object[] _state;
         private int[] _markedIds;
         private int _markedId;
@@ -117,7 +117,7 @@ namespace Asoyon
             return at < marked ? at + 1 : at;
         }
 
-        // The entry of the queue that was started: the current media, or after a takeover one that still has to be.
+        // Whether the marked queue entry is the current media. After a takeover it may still have to start; then this is false.
         private bool _IsPlaying()
         {
             int[] numbers = (int[])_state[AsoK.BAG_I];
@@ -135,7 +135,7 @@ namespace Asoyon
             return _markedAt;
         }
 
-        // Where entry i of the read API is in the arrays: the playing entry is left out, a marked one that is not playing comes first.
+        // Array index of entry i of the read API: the playing entry is left out, a marked one that is not playing comes first.
         private int _Slot(int i)
         {
             if (_state == null || i < 0) return -1;
@@ -155,7 +155,7 @@ namespace Asoyon
             qAuthId = numbers[AsoK.I_QAUTH_ID];
             revSeen = numbers[AsoK.I_REV_SEEN];
             qPlayingId = numbers[AsoK.I_QPLAYING_ID];
-            // VRChat reads the fields later than this: a copy cannot run ahead of the numbers above.
+            // VRChat reads the synced fields later, so they need copies that do not change with the state.
             qId = (int[])((int[])_state[AsoK.BAG_Q_ID]).Clone();
             qMain = (VRCUrl[])((VRCUrl[])_state[AsoK.BAG_Q_MAIN]).Clone();
             qAlt = (VRCUrl[])((VRCUrl[])_state[AsoK.BAG_Q_ALT]).Clone();
@@ -187,7 +187,7 @@ namespace Asoyon
         public override void OnDeserialization(DeserializationResult result)
         {
             if (!Utilities.IsValid(player)) return;
-            // It may have arrived before the player's first event, and only the player builds the state it goes into.
+            // Data can arrive before the player's first event, and only the player builds the state.
             player._EnsureReady();
             if (_state == null) return;
             _Fill();
@@ -196,7 +196,7 @@ namespace Asoyon
             numbers[AsoK.I_QAUTH_ID] = qAuthId;
             numbers[AsoK.I_REV_SEEN] = revSeen;
             numbers[AsoK.I_QPLAYING_ID] = qPlayingId;
-            // The bag takes these arrays over; the synced fields must not be the same objects.
+            // The bag keeps these arrays, so they must be copies of the synced fields.
             object[] arrays = (object[])_state[AsoK.BAG_RX_ARR];
             arrays[AsoK.BAG_Q_ID - AsoK.BAG_SUB_URL] = qId.Clone();
             arrays[AsoK.BAG_Q_MAIN - AsoK.BAG_SUB_URL] = qMain.Clone();

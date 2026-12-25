@@ -53,7 +53,7 @@ namespace Asoyon.Tests.Sim
         public int SampleFlags;
     }
 
-    // A recording stand-in for the kernel, so the pump, the network and the backend can be tested on their own.
+    // Records its calls, so the pump, the network and the backend can be tested without the kernel.
     public sealed class ProbeKernel : ISimKernel
     {
         public readonly List<ProbeEvent> Inbox = new List<ProbeEvent>();
@@ -91,7 +91,7 @@ namespace Asoyon.Tests.Sim
 
         public int PostRequest(object[] bag, int kind, int[] argI, double[] argD, object[] argO)
         {
-            // PostRequest completes the caller's arguments in place: an enqueue gets its entry id.
+            // The real PostRequest writes the new entry id into the caller's arguments.
             if (kind == AsoK.REQ_ENQUEUE && argI[0] == 0) argI[0] = NextEntryId;
             int[] record = new int[AsoK.ARG_I];
             record[0] = kind;

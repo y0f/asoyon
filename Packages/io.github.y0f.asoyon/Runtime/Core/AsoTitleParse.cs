@@ -5,7 +5,7 @@ namespace Asoyon.Core
 {
     public static class AsoTitleParse
     {
-        // A title is cut to TITLE_MAX; the entity loop need not see more than this of a runaway match.
+        // Limits the entity loop on a runaway match; a title is cut to TITLE_MAX anyway.
         const int RAW_MAX = 1024;
 
         // maxPageChars <= 0 means no cap.

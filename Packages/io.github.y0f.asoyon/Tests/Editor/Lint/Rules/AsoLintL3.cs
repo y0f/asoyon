@@ -34,7 +34,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // An access the binder cannot resolve counts: the rule must not pass because a type was missing.
+        // An access that does not bind counts, or the rule would pass because a type is missing.
         private static bool OnRenderer(SemanticModel model, ExpressionSyntax access)
         {
             ISymbol member = model.GetSymbolInfo(access).Symbol;

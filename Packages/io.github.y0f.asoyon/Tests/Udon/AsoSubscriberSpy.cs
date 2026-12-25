@@ -3,7 +3,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // Subscribes to AsoPrefs and AsoStrings the way a UI behaviour does: it counts the events and reads back inside them.
+    // Subscribes to AsoPrefs and AsoStrings as a UI behaviour does, counts the events and reads values inside them.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoSubscriberSpy : UdonSharpBehaviour
     {

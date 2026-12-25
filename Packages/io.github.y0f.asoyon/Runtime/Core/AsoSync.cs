@@ -11,6 +11,8 @@ namespace Asoyon.Core
         private const double STALL_EPS = 0.01;
         private const double OFFSET_MAX = 5.0;
         private const double SPEED_DEBOUNCE = 1.0;
+        // I_LANDING_CHECK_PENDING after a seek without the lead, made before playback started.
+        private const int LANDING_HELD = 2;
         private const double SHORT_FILE_MARGIN = 1.0;
         private const double WRAP_EARLY = 0.1;
 
@@ -114,7 +116,7 @@ namespace Asoyon.Core
         {
             double e = pos - target;
             double length = LoopLength(bag);
-            // Before A nothing wraps: a distance of whole loop lengths is a real distance there.
+            // Nothing wraps before A, so whole loop lengths are a real distance there.
             double a = LoopStart(bag);
             return length > 0.0 && pos >= a && target >= a ? e - length * Math.Round(e / length) : e;
         }
@@ -124,7 +126,7 @@ namespace Asoyon.Core
             double[] bd = BD(bag);
             double localDuration = bd[AsoK.D_LOCAL_DURATION];
             return localDuration > 0.0
-                && Fold(bag, RawPosition(bag) + bd[AsoK.D_USER_OFFSET]) >= localDuration - Cfg(bag, AsoK.CD_END_EPS);
+                && Folded(bag) >= localDuration - Cfg(bag, AsoK.CD_END_EPS);
         }
 
         public static double Pos(object[] bag)
@@ -149,16 +151,16 @@ namespace Asoyon.Core
             EnsureInit(bag);
             int[] bi = BI(bag);
             double[] bd = BD(bag);
-            // Both targets are taken back to the moment the new anchor was written. Compared now they differ by the time the core
-            // travelled times the change of speed, which is no move of the anchor and passes APPLY_EPS after 0.2 s (I16a).
+            // Both targets are compared at the moment the new anchor was written: compared now, a change of speed during
+            // the travel time would read as a moved anchor.
             double since = Elapsed(bag);
             if (!(since > 0.0)) since = 0.0;
             double rate = Moving(bag) ? Speed(bag) : 0.0;
-            // The time is added to the other side instead: a position before A is not on the loop for Err.
-            // Not clamped to this client's file: in a file that repeats as a whole the margin at the end would read as a move of the anchor.
+            // The time is added to the opposite side instead of subtracted: a position before A is not on the loop for Err.
+            // Not clamped to this client's file, or the margin at its end would read as a moved anchor when the whole file repeats.
             double target = Folded(bag);
             double moved = Math.Abs(Err(bag, target + since * bd[AsoK.D_PREV_RATE], bd[AsoK.D_PREV_TARGET] + since * rate));
-            // An anchor that did move, long ago or by whole passes of a loop, may still ask for the position this client is at.
+            // An anchor that moved long ago, or by whole passes of a loop, may still ask for the position this client is at.
             moved = Math.Min(moved, Math.Abs(Err(bag, target, bd[AsoK.D_PREV_TARGET])));
             bool follows = Paused(bag) == (bi[AsoK.I_PREV_PAUSED] != 0) && moved <= Cfg(bag, AsoK.CD_APPLY_EPS);
             ApplyLocal(bag, forced, hard, follows);
@@ -189,6 +191,7 @@ namespace Asoyon.Core
                 AsoKernel.CancelTimer(bag, AsoK.T_RETRY);
                 AsoKernel.CancelTimer(bag, AsoK.T_SPEED);
                 ResetMedia(bag);
+                if (switched && mediaId == bi[AsoK.I_APPLIED_MEDIA_ID]) AsoLoad.KeepPosition(bag);
                 bd[AsoK.D_BUFFER_SINCE] = AsoK.NO_TIME;
                 bd[AsoK.D_HEALTHY_SINCE] = AsoK.NO_TIME;
                 bd[AsoK.D_LOCAL_DURATION] = 0.0;
@@ -227,14 +230,16 @@ namespace Asoyon.Core
             {
                 bi[AsoK.I_APPLIED_RELOAD_SEQ] = bi[AsoK.I_RELOAD_SEQ];
                 AsoLoad.RearmRetry(bag);
+                AsoRetry.ForgetAllDead(bag);
                 if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED)
                 {
                     SetLocal(bag, AsoK.L_NONE);
-                    // The authority may have forgotten the failure: a client that fails at once again has to say so, and one that loads
-                    // nothing, because the media ended before the re-arm came here, repeats what it knows (I24).
+                    // The authority may have forgotten the failure: a client that loads again must be able to report it again,
+                    // and one that loads nothing repeats its report.
                     if (wantLoad) AsoLoad.ClearReport(bag);
                     else AsoLoad.SendReport(bag);
                 }
+                else if (wantLoad && ReloadHelps(bag)) AsoLoad.Reload(bag, AsoK.PRIO_ACTIVE);
             }
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.STOPPED_LATCH)) if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED) SetLocal(bag, AsoK.L_NONE);
@@ -253,25 +258,34 @@ namespace Asoyon.Core
                 SetLocal(bag, AsoK.L_NONE);
                 local = AsoK.L_NONE;
             }
-            // Nothing is loaded and nothing is wanted: without this the screen keeps the loading state of a load that was cancelled.
+            // Nothing is loaded or wanted: without this the screen keeps the loading state of a cancelled load.
             if (!wantLoad && local == AsoK.L_NONE && bi[AsoK.I_OUT_STATE] != AsoK.OUT_STANDBY) Output(bag, AsoK.OUT_STANDBY);
 
             ApplyBackendParams(bag);
-            if (!Backed(local)) return;
+            // A new speed may have started a reload.
+            if (!Backed(bi[AsoK.I_LOCAL])) return;
             bool sameSeq = bi[AsoK.I_DISC_SEQ] == bi[AsoK.I_APPLIED_DISC_SEQ];
             if (sameSeq && !forced) return;
             double eps = Cfg(bag, AsoK.CD_APPLY_EPS);
             if ((sameSeq || follows) && !hard)
             {
                 eps = Math.Max(eps, Tol(bag));
-                // The tolerance is that of the target the client was following: the rewritten anchor reads later by the time the core
-                // travelled times the change of speed, and a client that was inside its tolerance does not seek for that (I16a).
+                // The rewritten anchor reads later by the travel time times the change of speed; a client that was inside
+                // its tolerance must not seek for that.
                 if (!sameSeq) eps += Math.Abs(Err(bag, Folded(bag), bd[AsoK.D_PREV_TARGET]));
             }
 #if !COMPILER_UDONSHARP
             if (!AsoMut.Off(bag, AsoMut.APPLY_DISCONTINUITY))
 #endif
             ApplyDiscontinuity(bag, eps, false);
+        }
+
+        // A resume and a new start renew the reload stamp too, but with a discontinuity: what is loaded then goes on.
+        private static bool ReloadHelps(object[] bag)
+        {
+            int[] bi = BI(bag);
+            if (bi[AsoK.I_LOCAL] == AsoK.L_RETRY_WAIT) return true;
+            return Backed(bi[AsoK.I_LOCAL]) && bi[AsoK.I_LOAD_MEDIA_ID] != 0 && bi[AsoK.I_DISC_SEQ] == bi[AsoK.I_APPLIED_DISC_SEQ];
         }
 
         public static void ApplyBackendParams(object[] bag)
@@ -287,12 +301,25 @@ namespace Asoyon.Core
             Emit(bag, AsoK.CMD_BACKEND_LOOP, NativeLoop(bag) && !live ? 1 : 0, 0, 0.0);
             if (Backed(bi[AsoK.I_LOCAL])
                 && (bi[AsoK.I_SAMPLE_FLAGS] & AsoK.SAMPLE_SPEED_FIXED) != 0
-                && speed != bd[AsoK.D_LOADED_SPEED]
-                && bi[AsoK.I_SPEED_RELOAD_PENDING] == 0)
+                && speed != bd[AsoK.D_LOADED_SPEED])
             {
-                bi[AsoK.I_SPEED_RELOAD_PENDING] = 1;
-                AsoKernel.ArmTimer(bag, AsoK.T_SPEED, SPEED_DEBOUNCE);
+                ReloadForSpeed(bag, live);
             }
+        }
+
+        // The room waits for this load. A file can look live for a moment after it loaded, so only then the timer checks the speed again.
+        private static void ReloadForSpeed(object[] bag, bool live)
+        {
+            int[] bi = BI(bag);
+            bool pending = bi[AsoK.I_SPEED_RELOAD_PENDING] != 0;
+            bi[AsoK.I_SPEED_RELOAD_PENDING] = 1;
+            if (live || bi[AsoK.I_LOCAL_LIVE] != 0)
+            {
+                if (!pending) AsoKernel.ArmTimer(bag, AsoK.T_SPEED, SPEED_DEBOUNCE);
+                return;
+            }
+            AsoKernel.CancelTimer(bag, AsoK.T_SPEED);
+            AsoLoad.OnSpeedTimer(bag);
         }
 
         public static void ApplyDiscontinuity(object[] bag, double eps, bool fromReady)
@@ -316,6 +343,7 @@ namespace Asoyon.Core
             if (bi[AsoK.I_FOLLOW_SHARED] == 0)
             {
                 bool localPaused = bi[AsoK.I_LOCAL_PAUSED] != 0;
+                if (fromReady) ResumePosition(bag, live);
                 if (fromReady || (bi[AsoK.I_LOCAL] == AsoK.L_HOLD && !localPaused))
                 {
                     if (localPaused) Hold(bag);
@@ -365,7 +393,7 @@ namespace Asoyon.Core
                 if (paused) Hold(bag);
                 else if (wait > 0.0)
                 {
-                    // The start is still ahead: the loop is rejoined when it comes, and nothing plays before it (I7).
+                    // The start is still ahead: the loop is rejoined when it comes, and nothing may play before it.
                     Hold(bag);
                     Arm(bag, AsoK.T_HOLD, wait);
                 }
@@ -374,13 +402,13 @@ namespace Asoyon.Core
                 return;
             }
             double offset = bd[AsoK.D_USER_OFFSET];
-            // Repeat one without a shared duration has no shared loop: every client loops its own file, is paused where it is and
-            // is not sought. The anchor is not folded then and would send it to the end of its file.
+            // Repeat one without a shared duration has no shared loop: every client loops its own file and is not sought.
+            // The anchor is not folded then and would send it to the end of its file.
             bool free = NativeLoop(bag) && !(bd[AsoK.D_DURATION] > 0.0);
             if (paused)
             {
                 Emit(bag, AsoK.CMD_BACKEND_PAUSE, 0, 0, 0.0);
-                if (!free) SeekIfFar(bag, ClampLocal(bag, Fold(bag, bd[AsoK.D_ANCHOR_MEDIA] + offset)), eps, 0.0);
+                if (!free) SeekHeld(bag, ClampLocal(bag, Fold(bag, bd[AsoK.D_ANCHOR_MEDIA] + offset)), eps);
                 SetLocal(bag, AsoK.L_HOLD);
                 ReportReady(bag);
                 return;
@@ -397,7 +425,7 @@ namespace Asoyon.Core
             if (delay > 0.0)
             {
                 Emit(bag, AsoK.CMD_BACKEND_PAUSE, 0, 0, 0.0);
-                if (!free) SeekIfFar(bag, LocalTarget(bag), eps, 0.0);
+                if (!free) SeekHeld(bag, LocalTarget(bag), eps);
                 SetLocal(bag, AsoK.L_HOLD);
                 Arm(bag, AsoK.T_HOLD, delay);
             }
@@ -408,6 +436,14 @@ namespace Asoyon.Core
                 ArmLoopWrap(bag);
             }
             ReportReady(bag);
+        }
+
+        private static void ResumePosition(object[] bag, bool live)
+        {
+            double[] bd = BD(bag);
+            double at = bd[AsoK.D_RESUME_AT];
+            bd[AsoK.D_RESUME_AT] = AsoK.NO_TIME;
+            if (at > 0.0 && !live) Seek(bag, ClampLocal(bag, at));
         }
 
         private static bool AtOwnEnd(object[] bag)
@@ -443,7 +479,26 @@ namespace Asoyon.Core
                 ) Seek(bag, target + lead);
         }
 
-        // Until a seek has settled, its destination stands for the position, and that is ahead of the target by the lead it was given.
+        private static void SeekHeld(object[] bag, double target, double eps)
+        {
+            int[] bi = BI(bag);
+            SeekIfFar(bag, target, eps, 0.0);
+            if (bi[AsoK.I_LANDING_CHECK_PENDING] != 0) bi[AsoK.I_LANDING_CHECK_PENDING] = LANDING_HELD;
+        }
+
+        // The first landing shows the whole delay of this device. Later ones only correct it, because one landing can be off by chance.
+        private static void LearnLead(object[] bag, double err, double speed)
+        {
+            int[] bi = BI(bag);
+            double[] bd = BD(bag);
+            double lead = bd[AsoK.D_SEEK_LEAD] - (bi[AsoK.I_LEAD_LEARNED] == 0 ? 1.0 : 0.5) * err / speed;
+            // Part of the delay was over before playback began, so the delay is at least what is left.
+            if (bi[AsoK.I_LANDING_CHECK_PENDING] == LANDING_HELD) lead = Math.Max(bd[AsoK.D_SEEK_LEAD], -err / speed);
+            else bi[AsoK.I_LEAD_LEARNED] = 1;
+            bd[AsoK.D_SEEK_LEAD] = Clamp(lead, 0.0, Cfg(bag, AsoK.CD_SEEK_LEAD_MAX));
+        }
+
+        // Until a seek has settled, Pos gives its destination, which is ahead of the target by the lead.
         private static bool Settling(object[] bag, double to, double eps)
         {
             double[] bd = BD(bag);
@@ -451,8 +506,8 @@ namespace Asoyon.Core
             return bd[AsoK.D_NOW_LOCAL] < bd[AsoK.D_SEEK_SETTLE_UNTIL] && !Unwrapped(bag, pos, to) && Math.Abs(Err(bag, pos, to)) <= eps;
         }
 
-        // No decoder wraps at B by itself. One that stands just before B while the target has wrapped is close to it on the loop, but it
-        // would play on past B for a whole pass: the timer of this wrap is cancelled by the discontinuity that asks.
+        // No decoder wraps at B by itself: one just before B while the target has wrapped would play past B for a whole pass,
+        // because the discontinuity that asks has cancelled the wrap timer.
         private static bool Unwrapped(object[] bag, double pos, double target)
         {
             double[] bd = BD(bag);
@@ -486,11 +541,12 @@ namespace Asoyon.Core
             if (!Looping(bag) || Paused(bag) || bi[AsoK.I_FOLLOW_SHARED] == 0) return;
             if (AsoLoad.LocalLive(bag))
             {
-                // This timer is spent, and no tick may have seen the stream yet: noted here, its end places the client again and arms the next.
+                // This timer is spent and no tick may have seen the stream yet: once LiveCheck has noted it, the client is placed
+                // and the timer armed again when the media stops being live.
                 if (bi[AsoK.I_LOCAL] == AsoK.L_PLAYING) AsoLoad.LiveCheck(bag);
                 return;
             }
-            // A start that this same step moved ahead: the core is applied after the timer has run, and that takes the client to it (I16c).
+            // This step moved the start ahead: the core is applied after the timers and takes the client to it.
             if (LocalDelay(bag) > 0.0) return;
             if (bi[AsoK.I_LOCAL] == AsoK.L_ENDED
 #if !COMPILER_UDONSHARP
@@ -506,20 +562,19 @@ namespace Asoyon.Core
             if (bi[AsoK.I_LOCAL] != AsoK.L_PLAYING || b <= a) return;
             double speed = Speed(bag);
             double wrapMin = Cfg(bag, AsoK.CD_WRAP_MIN);
-            if (PastLocalEnd(bag) && (b - Fold(bag, RawPosition(bag) + bd[AsoK.D_USER_OFFSET])) / speed > wrapMin) return;
-            // Tested before the clamp to this client's file: a target held back from the end of the file never reads as "about to wrap".
-            double t = Fold(bag, RawPosition(bag) + bd[AsoK.D_USER_OFFSET]);
+            if (PastLocalEnd(bag) && (b - Folded(bag)) / speed > wrapMin) return;
+            // Not clamped to this client's file: a target held back from its end would never read as about to wrap.
+            double t = Folded(bag);
             double wait = (b - t) / speed;
-            // A wrap taken early is still followed by the shared one a full pass later: the time that was left counts, or every pass fires earlier.
+            // The time that was left is added to the next full pass, or every pass would fire earlier.
             bool early = b - t < WRAP_EARLY * speed;
             if (early)
             {
                 t = a;
                 wait += (b - a) / speed;
             }
-            // A timer that comes at another moment than the wrap (the watchdog ran it late, or the local clock stood still while the
-            // client slept) may find the decoder where it belongs: that is no wrap and costs no seek (I16c). At a wrap the decoder
-            // stands a whole range from the target.
+            // The watchdog or a sleep can run this timer late, with the decoder already in place: that needs no seek.
+            // At a real wrap the decoder is a whole range away from the target.
             double pos = Pos(bag);
             double near = Math.Min(Tol(bag), 0.5 * (b - a));
             double to = ClampLocal(bag, t) + bd[AsoK.D_SEEK_LEAD] * speed;
@@ -533,8 +588,8 @@ namespace Asoyon.Core
                 Seek(bag, to);
                 bi[AsoK.I_LANDING_CHECK_PENDING] = 0;
             }
-            // A decoder that reached the end of its file and whose end event was lost stands still, and every wrap seek would look
-            // like progress to the stall test: the wrap starts it again (I20).
+            // A decoder whose end event was lost stands still, and every wrap seek would look like progress to the stall test,
+            // so the wrap starts it again.
             Emit(bag, AsoK.CMD_BACKEND_PLAY, 0, 0, 0.0);
             Arm(bag, AsoK.T_WRAP, Math.Max(wait, wrapMin));
 #if !COMPILER_UDONSHARP
@@ -553,7 +608,7 @@ namespace Asoyon.Core
             double[] bd = BD(bag);
             double b = bd[AsoK.D_AB_END];
             if (b <= bd[AsoK.D_AB_START]) return;
-            double t = Fold(bag, RawPosition(bag) + bd[AsoK.D_USER_OFFSET]);
+            double t = Folded(bag);
             Arm(bag, AsoK.T_WRAP, Math.Max((b - t) / Speed(bag), Cfg(bag, AsoK.CD_WRAP_MIN)));
         }
 
@@ -563,7 +618,7 @@ namespace Asoyon.Core
             double[] bd = BD(bag);
             double a = LoopStart(bag);
             double b = LoopEnd(bag);
-            // A viewer who watches privately goes round the file on their own.
+            // A viewer who does not follow loops the file independently.
             if (b <= a || bi[AsoK.I_FOLLOW_SHARED] == 0)
             {
                 if (atEnd) Seek(bag, 0.0);
@@ -572,11 +627,10 @@ namespace Asoyon.Core
             }
             double speed = Speed(bag);
             double wrapMin = Cfg(bag, AsoK.CD_WRAP_MIN);
-            double t = Fold(bag, RawPosition(bag) + bd[AsoK.D_USER_OFFSET]);
+            double t = Folded(bag);
             double remaining = (b - t) / speed;
-            // A decoder that ended ahead of the shared clock but inside its tolerance is where it should be:
-            // a seek back to the last moments of the file would only end again. Half the range bounds it: a wider tolerance holds at A as
-            // well, and the client would park again on every pass (I18).
+            // A decoder that ended early but inside its tolerance stays: a seek back to the last moments would only end again.
+            // Half the range limits the tolerance, or it would hold at A as well and the client would park on every pass.
             double end = bd[AsoK.D_LOCAL_DURATION] > 0.0 ? bd[AsoK.D_LOCAL_DURATION] : b;
             if (PastLocalEnd(bag) || (atEnd && t >= end - Math.Min(Tol(bag), 0.5 * (b - a))))
             {
@@ -590,8 +644,7 @@ namespace Asoyon.Core
                 t = a;
                 remaining += (b - a) / speed;
             }
-            // The wrap timer may have taken this wrap a moment ago, early, and a discontinuity of the same step comes here while the
-            // shared position still lies at the end: the seek that would be issued is the one that is settling (I16c).
+            // The wrap timer may have taken this wrap early in the same step: the seek is then already settling.
             double to = ClampLocal(bag, t) + bd[AsoK.D_SEEK_LEAD] * speed;
             bool taken = !atEnd && bd[AsoK.D_NOW_LOCAL] < bd[AsoK.D_SEEK_SETTLE_UNTIL] && Math.Abs(bd[AsoK.D_SEEK_TARGET] - to) < HOLD_SLACK;
             if (!taken)
@@ -627,8 +680,8 @@ namespace Asoyon.Core
                 return;
             }
             if (!follow && Backed(local)) PrivateReport(bag);
-            // LiveCheck below sees a playing client only. One that stands at its end, or in a hold, because the media was a stream for it
-            // is placed again when the shared duration says it is a file after all, or it stays where it is for good (I18).
+            // LiveCheck below sees a playing client only. One that ended or holds because the media was a stream must be placed
+            // again when the shared duration says it is a file, or it stays there for good.
             if (follow && (local == AsoK.L_ENDED || local == AsoK.L_HOLD) && bi[AsoK.I_LOCAL_LIVE] != 0 && !AsoLoad.LocalLive(bag))
             {
                 ApplyDiscontinuity(bag, Cfg(bag, AsoK.CD_APPLY_EPS), false);
@@ -637,12 +690,12 @@ namespace Asoyon.Core
             if (local == AsoK.L_HOLD)
             {
                 Healthy(bag);
-                // A duration that came after the ready event is reported during a pause as well: until then the client counts as one that sees a stream.
+                // A duration that arrives during a pause must be reported: without it the client counts as one that sees a stream.
                 if (follow) AsoLoad.LiveCheck(bag);
                 return;
             }
             if (local != AsoK.L_PLAYING) return;
-            // Ahead of the stall test and of a reload that waits: neither is a reason to play before the start (I7).
+            // Before the stall test and a pending reload: neither may cause playback before the start.
             if (follow && !AsoLoad.LocalLive(bag) && LocalDelay(bag) > HOLD_SLACK
 #if !COMPILER_UDONSHARP
                 && !AsoMut.Off(bag, AsoMut.RETURN_TO_HOLD)
@@ -658,7 +711,7 @@ namespace Asoyon.Core
             // A backend that gives no usable position is judged by its playing flag instead.
             bool stalled = known ? Math.Abs(pos - bd[AsoK.D_LAST_POS]) < STALL_EPS : (bi[AsoK.I_SAMPLE_FLAGS] & AsoK.SAMPLE_PLAYING) == 0;
             bd[AsoK.D_LAST_POS] = pos;
-            // A pass on a backend without a loop of its own ends in an event, and one that is lost would hold the last frame until the reload.
+            // A backend without a native loop ends a pass with an event; if that is lost, the last frame would stay until the reload.
             if (stalled && known && follow && NativeLoop(bag) && !AsoLoad.LocalLive(bag) && (bi[AsoK.I_SAMPLE_FLAGS] & AsoK.SAMPLE_PLAYING) == 0
                 && bd[AsoK.D_LOCAL_DURATION] > 0.0 && pos >= bd[AsoK.D_LOCAL_DURATION] - Cfg(bag, AsoK.CD_END_EPS))
             {
@@ -700,8 +753,8 @@ namespace Asoyon.Core
             double speed = Speed(bag);
             if (bi[AsoK.I_LANDING_CHECK_PENDING] != 0)
             {
+                LearnLead(bag, err, speed);
                 bi[AsoK.I_LANDING_CHECK_PENDING] = 0;
-                bd[AsoK.D_SEEK_LEAD] = Clamp(bd[AsoK.D_SEEK_LEAD] - 0.5 * err / speed, 0.0, Cfg(bag, AsoK.CD_SEEK_LEAD_MAX));
                 if (Math.Abs(err) > Tol(bag))
                 {
                     bi[AsoK.I_MISS_COUNT]++;
@@ -744,7 +797,7 @@ namespace Asoyon.Core
             Seek(bag, target + bd[AsoK.D_SEEK_LEAD] * speed);
         }
 
-        // Errors an hour apart are not one series, also when the media is held in between.
+        // Errors far apart are not one series, also when the media was held in between.
         private static void Healthy(object[] bag)
         {
             double[] bd = BD(bag);
@@ -768,7 +821,7 @@ namespace Asoyon.Core
             return true;
         }
 
-        // The overdue-timer rule of 5.7 needs the dispatch table and lives with it in AsoKernel (C.7).
+        // Overdue timers are handled in AsoKernel, which has the dispatch table.
         public static void Watchdogs(object[] bag)
         {
             EnsureInit(bag);
@@ -835,7 +888,7 @@ namespace Asoyon.Core
             {
                 if (kind == AsoK.USER_BACKEND)
                 {
-                    // While a switch still loads, what it leaves stays the backend that worked.
+                    // While a switch still loads, the backend to return to stays the one that worked.
                     if (wanted && Backed(local) && intValue != bi[AsoK.I_LOCAL_BACKEND]) AsoLoad.StartSwitch(bag, bi[AsoK.I_ACTIVE_BACKEND], bi[AsoK.I_LOCAL_BACKEND] + 1);
                     bi[AsoK.I_LOCAL_BACKEND] = intValue;
                 }
@@ -844,7 +897,7 @@ namespace Asoyon.Core
                 {
                     bi[AsoK.I_VARIANT_RES] = intValue;
                     bi[AsoK.I_VARIANT_LOWLAT] = floatValue != 0.0 ? 1 : 0;
-                    // What plays goes on while the viewer steps through the resolutions.
+                    // Playback continues while the viewer steps through the resolutions; the reload is debounced.
                     if (wanted && Backed(local))
                     {
                         bi[AsoK.I_VARIANT_PENDING] = 1;
@@ -866,6 +919,7 @@ namespace Asoyon.Core
                     return;
                 }
                 bi[AsoK.I_LOCAL_PAUSED] = 0;
+                bd[AsoK.D_RESUME_AT] = AsoK.NO_TIME;
                 if (Backed(local)) ApplyDiscontinuity(bag, Cfg(bag, AsoK.CD_APPLY_EPS), false);
             }
             else if (kind == AsoK.USER_LOCAL_PAUSE)
@@ -941,7 +995,7 @@ namespace Asoyon.Core
             return (BI(bag)[AsoK.I_FLAGS] & AsoK.F_REPEAT_MASK) >> AsoK.F_REPEAT_SHIFT;
         }
 
-        // A core that was never applied has speed 0; no division and no backend may see it.
+        // A core that was never applied has speed 0, which must not reach a division or a backend.
         private static double Speed(object[] bag)
         {
             double speed = BD(bag)[AsoK.D_SPEED];
@@ -965,8 +1019,8 @@ namespace Asoyon.Core
             return localDuration > 0.0 ? Clamp(p, 0.0, localDuration - LOCAL_END_MARGIN) : Math.Max(p, 0.0);
         }
 
-        // The tolerance is per backend, and the backend is only known once a load was issued, so a reset
-        // stores 0 and the floor is applied on use. A retry that moved to the looser backend is raised too.
+        // The backend is known only once a load was issued, so a reset stores 0 and the floor is applied here,
+        // also when a retry moved to the looser backend.
         private static double Tol(object[] bag)
         {
             double[] bd = BD(bag);
@@ -975,7 +1029,7 @@ namespace Asoyon.Core
             return bd[AsoK.D_TOL];
         }
 
-        // The kernel's Init does not know this module's defaults; the first entry sets them.
+        // The kernel's Init does not know this module's defaults.
         private static void EnsureInit(object[] bag)
         {
             int[] bi = BI(bag);
@@ -987,7 +1041,7 @@ namespace Asoyon.Core
             bd[AsoK.D_HEALTHY_SINCE] = AsoK.NO_TIME;
             bd[AsoK.D_DUR_AT_READY] = AsoK.NO_TIME;
             bd[AsoK.D_SEEN_SPEED] = 1.0;
-            bi[AsoK.I_SEEN_TITLE] = TextHash("");
+            bi[AsoK.I_SEEN_TITLE] = AsoUrl.Hash("");
             bi[AsoK.I_SEEN_SUBS] = 0;
         }
 
@@ -1001,7 +1055,7 @@ namespace Asoyon.Core
             AsoKernel.Emit(bag, AsoK.CMD_RAISE, what, i1, i2, AsoNum.IsFinite(d) ? d : 0.0, null);
         }
 
-        // A delay computed from a non-finite synced value arms nothing; the next valid core arms it again.
+        // A delay from a non-finite synced value arms nothing; the next valid core arms it again.
         private static void Arm(object[] bag, int id, double delay)
         {
             if (AsoNum.IsFinite(delay)) AsoKernel.ArmTimer(bag, id, delay);
@@ -1020,14 +1074,14 @@ namespace Asoyon.Core
             bi[AsoK.I_LOCAL] = local;
             if (local == AsoK.L_PLAYING)
             {
-                // A stall that was being timed before a pause must not be charged to the time spent paused.
+                // The time spent paused must not count as a stall.
                 double[] bd = BD(bag);
                 bd[AsoK.D_BUFFER_SINCE] = AsoK.NO_TIME;
                 bd[AsoK.D_LAST_POS] = Pos(bag);
             }
             Emit(bag, AsoK.CMD_LOCAL_STATE, local, 0, 0.0);
             Raise(bag, AsoK.RAISE_LOCAL_STATE_CHANGED, local, 0, 0.0);
-            // 5.6 sets the output state at ready only; a later pause or resume has to reach the screen as well.
+            // The output state is not only set at ready: a later pause or resume has to reach the screen as well.
             if (!Backed(local)) return;
             if (local != AsoK.L_PLAYING) Output(bag, AsoK.OUT_PAUSED);
             else Output(bag, AudioOnly(bag) ? AsoK.OUT_AUDIO_ONLY : AsoK.OUT_PLAYING);
@@ -1063,11 +1117,22 @@ namespace Asoyon.Core
             double[] bd = BD(bag);
             AsoLoad.RearmRetry(bag);
             bd[AsoK.D_TOL] = 0.0;
-            bd[AsoK.D_SEEK_LEAD] = 0.0;
+            bd[AsoK.D_RESUME_AT] = AsoK.NO_TIME;
+            bi[AsoK.I_LEAD_LEARNED] = 0;
             bi[AsoK.I_OUT_TICKS] = 0;
             bi[AsoK.I_MISS_COUNT] = 0;
             bi[AsoK.I_DRIFT_SEEKS] = 0;
             bi[AsoK.I_SYNC_GAVE_UP] = 0;
+        }
+
+        // The delay belongs to the device and the backend, not to the media.
+        public static void SwapSeekLead(object[] bag)
+        {
+            double[] bd = BD(bag);
+            double other = bd[AsoK.D_OTHER_SEEK_LEAD];
+            bd[AsoK.D_OTHER_SEEK_LEAD] = bd[AsoK.D_SEEK_LEAD];
+            bd[AsoK.D_SEEK_LEAD] = other;
+            BI(bag)[AsoK.I_LEAD_LEARNED] = 0;
         }
 
         private static void RememberSource(object[] bag)
@@ -1087,13 +1152,6 @@ namespace Asoyon.Core
             return text == null ? "" : text;
         }
 
-        private static int TextHash(string text)
-        {
-            if (text == null) return AsoNum.FNV_OFFSET;
-            char[] chars = text.ToCharArray();
-            return AsoNum.Fnv1a(chars, chars.Length);
-        }
-
         // 0 for no tracks, whether the arrays are missing, empty or hold empty entries.
         private static int SubtitleHash(object[] bag)
         {
@@ -1105,8 +1163,8 @@ namespace Asoyon.Core
             {
                 string url = UrlText(urls[i]);
                 if (url == "") continue;
-                h = AsoNum.Mix(h ^ TextHash(url));
-                if (langs != null && i < langs.Length) h = AsoNum.Mix(h ^ TextHash(langs[i]));
+                h = AsoNum.Mix(h ^ AsoUrl.Hash(url));
+                if (langs != null && i < langs.Length) h = AsoNum.Mix(h ^ AsoUrl.Hash(langs[i]));
             }
             return h;
         }
@@ -1118,7 +1176,7 @@ namespace Asoyon.Core
                 || (BI(bag)[AsoK.I_SEEN_FLAGS] & AsoK.F_REPEAT_MASK) >> AsoK.F_REPEAT_SHIFT == AsoK.REPEAT_ONE;
         }
 
-        // Listener events for what the applied core changed, against the values of the previous apply.
+        // Raises listener events for what changed since the previous apply.
         private static void RaiseChanges(object[] bag, bool follows)
         {
             int[] bi = BI(bag);
@@ -1135,6 +1193,8 @@ namespace Asoyon.Core
             {
                 if (phase == AsoK.PHASE_ENDED) Raise(bag, AsoK.RAISE_END, 0, 0, 0.0);
                 else if (phase == AsoK.PHASE_IDLE) Raise(bag, AsoK.RAISE_STOP, 0, 0, 0.0);
+                // For a client that had stopped before, nothing else tells that the media failed for everyone.
+                else if (phase == AsoK.PHASE_FAILED) Raise(bag, AsoK.RAISE_LOCAL_STATE_CHANGED, bi[AsoK.I_LOCAL], 0, 0.0);
             }
             bool playing = phase == AsoK.PHASE_PLAYING && !paused;
             if (playing && !(oldPhase == AsoK.PHASE_PLAYING && !wasPaused)) Raise(bag, AsoK.RAISE_PLAY, 0, 0, 0.0);
@@ -1168,7 +1228,7 @@ namespace Asoyon.Core
                     (flags & AsoK.F_PROJECTION_MASK) >> AsoK.F_PROJECTION_SHIFT, 0.0);
             }
             if ((changed & AsoK.F_LOCKED) != 0) Raise(bag, AsoK.RAISE_LOCK_CHANGED, flags & AsoK.F_LOCKED, 0, 0.0);
-            int title = TextHash(((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE]);
+            int title = AsoUrl.Hash(((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE]);
             if (title != bi[AsoK.I_SEEN_TITLE]) Raise(bag, AsoK.RAISE_TITLE_CHANGED, 0, 0, 0.0);
             int subs = SubtitleHash(bag);
             if (subs != bi[AsoK.I_SEEN_SUBS]) Raise(bag, AsoK.RAISE_SUBTITLE_TRACKS_CHANGED, 0, 0, 0.0);

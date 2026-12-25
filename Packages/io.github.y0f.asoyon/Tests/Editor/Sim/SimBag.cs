@@ -26,7 +26,7 @@ namespace Asoyon.Tests.Sim
         }
     }
 
-    // The shell's field-to-bag map of Appendix C.2: which bag slots belong to which synced object.
+    // Mirrors the shell's map of bag slots to synced objects.
     public static class SimBag
     {
         public const int SCHED_SLOTS = 16;
@@ -61,7 +61,7 @@ namespace Asoyon.Tests.Sim
             return index == AsoK.I_PHASE || index == AsoK.I_DURATION_SRC || index == AsoK.I_FAIL_REASON;
         }
 
-        // |active| of 5.8 as this client's own roster has it: records that are not marked suspended.
+        // Records in this client's own roster that are not marked suspended.
         public static int Active(object[] bag)
         {
             int[] roster = (int[])bag[AsoK.BAG_ROSTER_I];

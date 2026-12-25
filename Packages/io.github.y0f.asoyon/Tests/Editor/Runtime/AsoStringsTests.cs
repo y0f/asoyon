@@ -212,5 +212,52 @@ namespace Asoyon.Tests
             Assert.AreEqual("ja", strings.Language, "an event that arrives while the prefs are not restored changes nothing");
             Assert.IsTrue(strings.LanguageIsManual);
         }
+
+        [TestCase("de", 2)]
+        [TestCase("de-AT", 2)]
+        [TestCase("en", -1)]
+        [TestCase("en-GB", -1)]
+        [TestCase("ja", -1)]
+        [TestCase("ko", -1)]
+        [TestCase(null, -1)]
+        public void ADraftInTheSystemLanguageIsOffered(string systemLanguage, int expected)
+        {
+            system = systemLanguage;
+            Assert.AreEqual(expected, strings.OfferedLanguage);
+        }
+
+        [TestCase("en", false)]
+        [TestCase("ja-JP", false)]
+        [TestCase("de", true)]
+        [TestCase("ko", true)]
+        public void EnglishForAnotherLanguageIsAFallback(string systemLanguage, bool expected)
+        {
+            system = systemLanguage;
+            Assert.AreEqual(expected, strings.LanguageIsFallback);
+            strings._SetLanguage("en");
+            Assert.IsFalse(strings.LanguageIsFallback, "chosen by hand");
+        }
+
+        [TestCase("de")]
+        [TestCase("en")]
+        [TestCase("")]
+        public void TheOfferEndsWithAnyChoice(string choice)
+        {
+            strings.OnLanguageChanged("de");
+            Assert.AreEqual(2, strings.OfferedLanguage);
+            Assert.AreEqual(1, spy.languageChanges, "the panels have to show the offer");
+            system = "de";
+            Assert.IsTrue(strings._SetLanguage(choice));
+            Assert.AreEqual(-1, strings.OfferedLanguage);
+            Assert.AreEqual(2, spy.languageChanges, "and to remove it");
+        }
+
+        [Test]
+        public void TheOfferWaitsForTheStoredChoice()
+        {
+            system = "de";
+            strings.prefs = host.AddComponent<AsoPrefs>();
+            Assert.AreEqual(-1, strings.OfferedLanguage);
+        }
     }
 }

@@ -52,6 +52,7 @@ namespace Asoyon.Tests
         {
             if (rig == null) return;
             Shader.SetGlobalTexture("_Udon_VideoTex", null);
+            Shader.SetGlobalFloat("_VRChatMirrorMode", 0f);
             RenderTexture.active = null;
             if (camera != null) Object.DestroyImmediate(camera.gameObject);
             if (target != null) Object.DestroyImmediate(target);
@@ -110,7 +111,7 @@ namespace Asoyon.Tests
             RenderTexture.active = null;
         }
 
-        // The Direct screen of the rig, seen head-on so that the picture fills the target.
+        // Draws the Direct screen of the rig head-on, so that the picture fills the target.
         private void RenderScreen(int width, int height)
         {
             Frame(width, height, false);
@@ -161,6 +162,22 @@ namespace Asoyon.Tests
             AssertColour(Green, 0.75f, 0.75f, "top right");
             AssertColour(Blue, 0.25f, 0.25f, "bottom left");
             AssertColour(White, 0.75f, 0.25f, "bottom right");
+        }
+
+        [TestCase(1f)]
+        [TestCase(2f)]
+        public void AMirrorGetsThePictureTurnedAroundUnlessTheScreenSaysNo(float mirror)
+        {
+            Shader.SetGlobalFloat("_VRChatMirrorMode", mirror);
+            Play(AsoK.FIT_CONTAIN, 4f, false);
+            RenderScreen(200, 50);
+            AssertColour(Black, 0.1f, 0.5f, "left bar");
+            AssertColour(Green, 0.3f, 0.9f, "top left of the picture");
+            AssertColour(Blue, 0.7f, 0.1f, "bottom right of the picture");
+
+            rig.Direct.sharedMaterial.SetFloat("_AsoMirrorFlip", 0f);
+            RenderScreen(200, 50);
+            AssertColour(Red, 0.3f, 0.9f, "top left of the picture");
         }
 
         [Test]
@@ -281,7 +298,7 @@ namespace Asoyon.Tests
             Read(crt);
         }
 
-        // Nothing here updates a texture: what is read is what AsoOutput itself put there.
+        // Does not update the texture, so it reads what AsoOutput itself drew.
         private IEnumerator ReadLater(CustomRenderTexture crt, bool linear)
         {
             for (int i = 0; i < 3; i++) yield return null;
@@ -357,7 +374,7 @@ namespace Asoyon.Tests
             camera.Render();
             camera.targetTexture = null;
             Read(target);
-            // World +Z is the sphere's -X after its quarter turn: a quarter of the way into the frame.
+            // After the quarter turn, world +Z is the sphere's -X, a quarter of the way into the frame.
             Assert.AreEqual(64, At(0.5f, 0.5f).r, 4f);
 
             Object.DestroyImmediate(root);

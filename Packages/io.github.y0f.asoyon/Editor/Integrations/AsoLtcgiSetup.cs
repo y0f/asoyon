@@ -6,13 +6,13 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // LTCGI reads the output texture, which stays the same object, so nothing runs in the world.
+    // LTCGI reads the output texture, which stays the same object, so nothing has to run in the world.
     public sealed class AsoLtcgiSetup : AsoIntegration
     {
         public const string LinkName = "asoyon LTCGI Link";
         public const string Screen = "pi.LTCGI.LTCGI_Screen";
 
-        // pi.LTCGI.ColorMode
+        // Values of pi.LTCGI.ColorMode.
         private const int Static = 0;
         private const int Texture = 1;
 
@@ -25,7 +25,7 @@ namespace Asoyon.Editor
             return AsoForeign.InScene(SceneOf(config), Type).FirstOrDefault();
         }
 
-        public override List<string> Open(AsoConfig config)
+        public override List<string> Missing(AsoConfig config)
         {
             List<string> open = new List<string>();
             Component controller = InSceneOf(config);
@@ -73,12 +73,12 @@ namespace Asoyon.Editor
             return controller != null && AsoForeign.Is(controller, "VideoTexture", AsoPlayerTextures.Output(config));
         }
 
-        // Returns the object that LTCGI's own Un-Configure button may destroy.
+        // Returns the object that LTCGI's Un-Configure button may destroy.
         public GameObject Setup(AsoConfig config, Component controller)
         {
             AsoForeign.Set(controller, "VideoTexture", OwnOutput(config));
             AsoScreen[] lit = Lit(config);
-            // One, because LTCGI has room for only one on Quest. The window offers the others.
+            // Only one, because LTCGI supports one screen on Quest. The window offers the others.
             if (lit.Length == 0 && Usable(config).Length > 0) lit = new[] { Largest(Usable(config)) };
             foreach (AsoScreen screen in lit) Dress(screen);
             if (config.outputMipmaps == AsoMipmaps.Off && Blurry(controller, config))
@@ -88,7 +88,7 @@ namespace Asoyon.Editor
                 Changed(config);
             }
             AsoIntegrationSetup.FitOutput(config);
-            // The Un-Configure button of LTCGI is the way to remove the adapter of another video player, so that one keeps its place.
+            // An adapter of another player stays configured: Un-Configure in LTCGI is how the creator removes it.
             GameObject link = OtherAdapter(controller) == null ? Link(config) : null;
             if (link != null) AsoForeign.Set(controller, "ConfiguredAdapter", link);
             AsoForeign.Call(controller, "UpdateMaterials");
@@ -137,9 +137,9 @@ namespace Asoyon.Editor
         {
             Component emitter = Emitter(screen);
             if (emitter == null) emitter = AsoForeign.Add(screen.gameObject, Screen);
-            // A new one is a white lamp. Another choice, such as AudioLink colours, is the creator's.
+            // A new emitter is Static, which is plain white. Any other mode is the creator's choice.
             if (AsoForeign.Is(emitter, "ColorMode", Static)) AsoForeign.Set(emitter, "ColorMode", Texture);
-            // Texture 0 is the video, the others are pictures baked by LTCGI.
+            // Texture 0 is the video; the others are baked by LTCGI.
             if (AsoForeign.Is(emitter, "ColorMode", Texture)) AsoForeign.Set(emitter, "TextureIndex", 0);
             if (Moves(screen)) AsoForeign.Set(emitter, "Dynamic", true);
         }
@@ -166,7 +166,7 @@ namespace Asoyon.Editor
             return FlatScreens(config).Where(Fits).ToArray();
         }
 
-        // LTCGI takes a curved screen when the creator has entered its cylinder.
+        // LTCGI supports a curved screen only when its Cylinder option is on.
         private static bool Fits(AsoScreen screen)
         {
             Component emitter = Emitter(screen);
@@ -179,7 +179,7 @@ namespace Asoyon.Editor
             return filter != null && filter.sharedMesh != null && filter.sharedMesh.vertexCount == 4;
         }
 
-        // Fast Sampling reads the small mip levels of the video texture itself. Outside a PC build it is always on, and then it is no field.
+        // Fast Sampling reads the mip levels of the video texture. Outside PC builds it is always on and the field does not exist.
         private static bool Blurry(Component controller, AsoConfig config)
         {
             if (AsoPlayerTextures.Output(config).useMipMap || !AsoForeign.Is(controller, "VideoTexture", AsoPlayerTextures.Output(config))) return false;

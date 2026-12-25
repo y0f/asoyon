@@ -5,7 +5,6 @@ using VRC.SDKBase;
 
 namespace Asoyon.Tests
 {
-    // The requester side.
     public class AsoRequestsTests
     {
         private const int Me = C2Bag.Me;
@@ -15,7 +14,7 @@ namespace Asoyon.Tests
         private const int Disc = 9001;
         private const string Video = "https://example.com/video.mp4";
 
-        // A viewer that has applied the state of the authority `Owner`.
+        // A viewer that has applied the state of `Owner`.
         private static object[] Viewer()
         {
             object[] bag = C2Bag.New();
@@ -43,7 +42,7 @@ namespace Asoyon.Tests
             return bag;
         }
 
-        // What the shell does with a request: PostRequest, then the pump hands EV_LOCAL_REQUEST to OnLocalRequest.
+        // Follows the shell: PostRequest, then the pump hands EV_LOCAL_REQUEST to OnLocalRequest.
         private static int Request(object[] bag, int kind, int[] ints, double[] doubles = null, object[] objects = null)
         {
             int reqId = AsoRequests.PostRequest(bag, kind, ints, doubles ?? C2Bag.Doubles(), objects ?? C2Bag.Objects());
@@ -378,7 +377,7 @@ namespace Asoyon.Tests
                 Tick(bag, AsoK.DEF_ACK_TIMEOUT + 0.1);
                 Assert.AreEqual(new[] { 0, 1, 0 }, C2Bag.Single(bag, AsoK.CMD_SEND_REQUEST));
                 Assert.AreEqual(2, P(bag, 0, AsoK.P_TRIES));
-                // The shell found the earlier copy still queued and held the resend back.
+                // The shell held the resend back because the earlier copy was still queued.
                 AsoRequests.OnSendDeferred(bag, 0);
                 Assert.AreEqual(1, P(bag, 0, AsoK.P_TRIES));
                 Assert.AreEqual(deferral, P(bag, 0, AsoK.P_DEFERRALS));
@@ -419,7 +418,6 @@ namespace Asoyon.Tests
             Tick(bag, 1.0);
             Assert.AreEqual(0, Results(bag).Count);
 
-            // The queue serialisation arrives.
             AsoQueue.Enqueue(bag, id, C2Bag.Url(Video), VRCUrl.Empty, "t", Me, 0, VRCUrl.Empty, "");
             Assert.IsTrue(AsoRequests.ConfirmedByState(bag, 0));
             Tick(bag, 0.5);
@@ -468,7 +466,7 @@ namespace Asoyon.Tests
             int reqId = EnqueueRequest(bag);
             int id = P(bag, 0, AsoK.P_ARG + 2);
             AsoRequests.OnAck(bag, Owner, reqId, AsoK.RES_OK);
-            // The old authority's queue, with the entry, did arrive here. The new authority never received it.
+            // The old authority's queue with the entry arrived here, but the new authority never received it.
             AsoQueue.Enqueue(bag, id, C2Bag.Url(Video), VRCUrl.Empty, "t", Me, 0, VRCUrl.Empty, "");
 
             bi[AsoK.I_OWNER_ID] = Other;
@@ -487,7 +485,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, Sends(bag).Count, "the request is re-armed on the epoch change");
             Assert.AreEqual(0, Results(bag).Count);
 
-            // The new authority applies it (the entry id makes that idempotent) and its queue arrives.
+            // The entry id makes a second enqueue idempotent.
             AsoRequests.OnAck(bag, Other, reqId, AsoK.RES_DUPLICATE);
             Assert.AreEqual(AsoK.P_WAIT_STATE, P(bag, 0, AsoK.P_STATE));
             bi[AsoK.I_QAUTH_ID] = Other;
@@ -607,7 +605,7 @@ namespace Asoyon.Tests
         public void TheActingOwnersRequestIsRefusedLikeAnyoneElses()
         {
             object[] bag = Acting();
-            // Locked after the requester side let the request through: the authority's check is the one that decides.
+            // The lock arrives after the requester's own check passed; the authority's check decides.
             int reqId = AsoRequests.PostRequest(bag, AsoK.REQ_SEEK, C2Bag.Ints(), C2Bag.Doubles(100.0), C2Bag.Objects());
             C2Bag.I(bag)[AsoK.I_FLAGS] |= AsoK.F_LOCKED;
             int[] argI = new int[AsoK.ARG_I];
@@ -661,7 +659,7 @@ namespace Asoyon.Tests
             AsoAuthority.Flush(bag);
             AsoAuthority.OnPostSerialize(bag, AsoK.SYNC_QUEUE, success, 100);
             Tick(bag, 0.6);
-            // The queue changes again before CLAIM_CONFIRM has passed: the newest write never has the time to settle.
+            // The queue changes again before CLAIM_CONFIRM has passed, so the newest write never settles.
             AsoAuthority.TouchQueue(bag);
             AsoAuthority.FinishWrites(bag);
             Tick(bag, 0.6);
@@ -709,7 +707,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, P(bag, 0, AsoK.P_NOT_OWNER));
             Assert.AreEqual(0.5, PD(bag, 0, AsoK.PD_WAIT));
 
-            // A six-second hold: the request waits with the backoff of a NOT_OWNER answer and uses no try.
+            // The request waits with the NOT_OWNER backoff and uses no try.
             double held = 0.0;
             while (held < 6.0)
             {
@@ -721,7 +719,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(2.0, PD(bag, 0, AsoK.PD_WAIT));
             Assert.AreEqual(0.0, C2Bag.D(bag)[AsoK.D_ANCHOR_MEDIA]);
 
-            // It starts acting: BecomeAuthority or ResumeAuthority re-arms the requests, the confirmation sends them.
+            // BecomeAuthority or ResumeAuthority re-arms the requests; the confirmation sends them.
             bi[AsoK.I_ROLE] = AsoK.R_AUTHORITY;
             AsoRequests.OnEpochChanged(bag);
             bi[AsoK.I_CONFIRMED] = 1;

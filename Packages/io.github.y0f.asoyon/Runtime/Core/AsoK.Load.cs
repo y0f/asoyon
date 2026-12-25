@@ -25,6 +25,8 @@ namespace Asoyon.Core
         public const int PLAN_OTHER_BACKEND = 2;
         public const int PLAN_USE_ALT = 4;
         public const int PLAN_COSTS_ATTEMPT = 8;
+        public const int PLAN_REPORT_FAILED = 16;
+        public const int PLAN_RAISE_ERROR = 32;
         public const int PLAN_CLASS_SHIFT = 8;
         public const int PLAN_BACKOFF_SHIFT = 12;
 
@@ -67,5 +69,6 @@ namespace Asoyon.Core
         public const int D_REPORT_REFRESH_AT = 50;
         public const int D_WAIT_SLOT_SINCE = 51;
         public const int D_LOADED_SPEED = 52;
+        public const int D_RESUME_AT = 53;
     }
 }

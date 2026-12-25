@@ -58,22 +58,58 @@ namespace Asoyon.Tests
             Assert.AreEqual(1, r.I[AsoK.I_LANDING_CHECK_PENDING]);
         }
 
-        // lead before, landing error, speed -> lead after
-        [TestCase(0.0, -0.4, 1.0, 0.2)]
-        [TestCase(0.2, 0.2, 1.0, 0.1)]
-        [TestCase(0.0, 0.4, 1.0, 0.0)]
-        [TestCase(1.4, -1.0, 1.0, 1.5)]
-        [TestCase(0.0, -0.4, 2.0, 0.1)]
-        public void TheLandingCheckAdaptsTheSeekLead(double lead, double landing, double speed, double expected)
+        [TestCase(false, 0.0, -0.4, 1.0, 0.4)]
+        [TestCase(false, 0.2, 0.1, 1.0, 0.1)]
+        [TestCase(false, 0.0, 0.4, 1.0, 0.0)]
+        [TestCase(false, 0.0, -9.0, 1.0, 1.5)]
+        [TestCase(false, 0.0, -0.4, 2.0, 0.2)]
+        [TestCase(true, 0.0, -0.4, 1.0, 0.2)]
+        [TestCase(true, 0.2, 0.2, 1.0, 0.1)]
+        [TestCase(true, 1.4, -1.0, 1.0, 1.5)]
+        [TestCase(true, 0.0, -0.4, 2.0, 0.1)]
+        public void TheLandingCheckAdaptsTheSeekLead(bool learned, double lead, double landing, double speed, double expected)
         {
             SyncRig r = new SyncRig().Media(AsoK.PHASE_PLAYING);
             r.D[AsoK.D_SPEED] = speed;
             r.At(100.0).Loaded(AsoK.L_PLAYING, 600.0, 100.0);
             r.D[AsoK.D_SEEK_LEAD] = lead;
+            r.I[AsoK.I_LEAD_LEARNED] = learned ? 1 : 0;
             r.I[AsoK.I_LANDING_CHECK_PENDING] = 1;
             r.Tick(Dt, landing);
             Assert.AreEqual(expected, r.D[AsoK.D_SEEK_LEAD], 1e-9);
             Assert.AreEqual(0, r.I[AsoK.I_LANDING_CHECK_PENDING]);
+            Assert.AreEqual(1, r.I[AsoK.I_LEAD_LEARNED]);
+        }
+
+        [TestCase(0.0, -0.6, 0.6)]
+        [TestCase(1.0, -0.6, 1.0)]
+        [TestCase(1.0, 0.2, 1.0)]
+        public void ALandingAfterAHoldOnlyRaisesTheSeekLead(double lead, double landing, double expected)
+        {
+            SyncRig r = new SyncRig().Media(AsoK.PHASE_PLAYING);
+            r.At(-0.4).Loaded(AsoK.L_PLAYING, 600.0, 50.0);
+            r.D[AsoK.D_SEEK_LEAD] = lead;
+            AsoSync.ApplyDiscontinuity(r.Bag, 0.1, false);
+            Assert.IsTrue(r.Sought);
+            Assert.AreEqual(AsoK.L_HOLD, r.Local);
+            r.At(100.0).Loaded(AsoK.L_PLAYING, 600.0, 100.0);
+            r.D[AsoK.D_SEEK_COOLDOWN_UNTIL] = 0.0;
+            r.Tick(Dt, landing);
+            Assert.AreEqual(expected, r.D[AsoK.D_SEEK_LEAD], 1e-9);
+            Assert.AreEqual(0, r.I[AsoK.I_LEAD_LEARNED], "the next landing still shows the whole delay");
+        }
+
+        [Test]
+        public void EachBackendKeepsItsOwnSeekLead()
+        {
+            SyncRig r = Playing(100.0);
+            r.D[AsoK.D_SEEK_LEAD] = 0.9;
+            AsoSync.SwapSeekLead(r.Bag);
+            Assert.AreEqual(0.0, r.D[AsoK.D_SEEK_LEAD]);
+            r.D[AsoK.D_SEEK_LEAD] = 0.2;
+            AsoSync.SwapSeekLead(r.Bag);
+            Assert.AreEqual(0.9, r.D[AsoK.D_SEEK_LEAD]);
+            Assert.AreEqual(0.2, r.D[AsoK.D_OTHER_SEEK_LEAD]);
         }
 
         [Test]
@@ -194,7 +230,6 @@ namespace Asoyon.Tests
             Assert.AreEqual(total, r.Seeks, "a client that gave up stops correcting");
         }
 
-        // tol, atLeast -> widened, tol after, gave up
         [TestCase(0.25, 0.0, true, 0.5, false)]
         [TestCase(0.25, 0.45, true, 0.5, false)]
         [TestCase(0.25, 1.2, true, 1.2, false)]
@@ -382,7 +417,6 @@ namespace Asoyon.Tests
             Assert.AreNotEqual(serial, r.I[AsoK.I_LOAD_SERIAL]);
         }
 
-        // What makes a playing client free-run: no correction whatever the error.
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
@@ -554,7 +588,6 @@ namespace Asoyon.Tests
             r.ExpectNoTimer(AsoK.T_HOLD);
         }
 
-        // paused, follows -> released
         [TestCase(true, true, false)]
         [TestCase(false, false, false)]
         [TestCase(false, true, true)]
@@ -704,7 +737,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoSync.LocalTarget(r.Bag) + 0.6, r.SeekTarget, 1e-9);
         }
 
-        // An end on media this client sees as live is a disconnect only while the media is wanted and followed.
+        // An end on live media counts as a disconnect only while the media is wanted and followed.
         [TestCase(true, false)]
         [TestCase(false, true)]
         public void AnEndedLiveClientIsNotReloadedOnceThePhaseEndedOrWhilePrivate(bool phaseEnded, bool isPrivate)
@@ -744,7 +777,6 @@ namespace Asoyon.Tests
             r.ExpectI(AsoK.CMD_OUTPUT_STATE, AsoK.OUT_AUDIO_ONLY);
         }
 
-        // hasTexture, seconds since the start -> the output state of a client that starts to play
         [TestCase(false, 1.0, AsoK.OUT_PLAYING)]
         [TestCase(false, 3.0, AsoK.OUT_AUDIO_ONLY)]
         [TestCase(true, 3.0, AsoK.OUT_PLAYING)]

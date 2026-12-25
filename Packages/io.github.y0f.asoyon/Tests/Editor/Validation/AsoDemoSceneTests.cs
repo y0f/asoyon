@@ -48,8 +48,8 @@ namespace Asoyon.Tests
         {
             MeshRenderer[] shapes = Shapes().ToArray();
             Assert.LessOrEqual(shapes.Sum(shape => shape.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3), 80000, "triangles");
-            Assert.LessOrEqual(shapes.Length, 25, "draw calls");
-            Assert.LessOrEqual(shapes.SelectMany(shape => shape.sharedMaterials).Distinct().Count(), 12, "materials");
+            Assert.LessOrEqual(shapes.Length, 9, "draw calls");
+            Assert.LessOrEqual(shapes.SelectMany(shape => shape.sharedMaterials).Distinct().Count(), 8, "materials");
             Assert.LessOrEqual(LightmapSettings.lightmaps.Length, 1, "light maps");
             TextureImporter light = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(LightmapSettings.lightmaps[0].lightmapColor));
             Assert.LessOrEqual(light.GetPlatformTextureSettings("Android").maxTextureSize, 2048, "light map on a headset");

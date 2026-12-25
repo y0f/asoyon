@@ -1,11 +1,12 @@
 # asoyon by y0f (jonathan), https://github.com/y0f/asoyon
 # Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Paints the atlas of the demo room: house fronts, signs, leaves, fabrics, prints and the logo.
+"""Paints the atlas of the demo room: house fronts, surfaces, leaves, signs and the framed picture.
 
-python paint_atlas.py <Atlas.png> <logo.svg> <font.ttf>     (needs numpy, scipy and pillow)
+python paint_atlas.py <Atlas.png> <picture.png> <font.ttf>     (needs numpy, scipy and pillow)
 AsoDemoAtlas.cs has the same table of places, in pixels of an atlas of 2048; the picture has DENSE times as many.
-The alpha of a house front is how much of the light behind a window it lets through. Elsewhere it says what does not glow in the dark.
+The alpha of a house front is how much of the light behind a window it lets through, that of a sign its halo.
+Elsewhere it says what does not glow in the dark.
 """
 import re
 import sys
@@ -20,30 +21,33 @@ S = 8
 
 PLACES = {}  # name: x, y, width, height from the upper left
 for i in range(8): PLACES["front%d" % i] = (i % 4 * 512, i // 4 * 512, 512, 512)
-PLACES.update(rug=(0, 1024, 512, 512), logo=(512, 1024, 368, 384), leaf=(896, 1024, 128, 512), blade=(1024, 1024, 128, 512),
-              fabric=(1152, 1024, 256, 256), quilt=(1408, 1024, 256, 256), print0=(1664, 1024, 192, 256), print1=(1856, 1024, 192, 256),
-              books=(1152, 1280, 512, 128), print2=(1664, 1280, 192, 256), brush=(1856, 1280, 192, 256),
-              vent=(1152, 1408, 128, 128), phosphor=(1280, 1408, 64, 64), white=(1536, 1408, 64, 64),
-              stripes=(1600, 1408, 64, 128), link=(0, 1792, 512, 256), code=(1280, 1792, 256, 256), wave=(512, 1408, 384, 128))
-SIGNS = (0, 1, 2, 3, 4, 6, 10, 11, 12)
-for i in SIGNS: PLACES["sign%d" % i] = (i % 8 * 256, 1536 + i // 8 * 256, 256, 256)
-
-
-BAYER = np.array([[0]])
-for _ in range(3): BAYER = np.block([[4 * BAYER, 4 * BAYER + 2], [4 * BAYER + 3, 4 * BAYER + 1]])
-BAYER = (BAYER + 0.5) / 64
+# Signs lie at the bottom, away from the surfaces of the room: their dark alpha would glow there in the smaller mip levels.
+PLACES.update(picture=(0, 1024, 512, 512), steel=(512, 1024, 512, 512), concrete=(1024, 1024, 512, 512), leaf=(1536, 1024, 128, 512),
+              fabric=(1792, 1024, 256, 256), white=(1984, 1280, 64, 64), phosphor=(1984, 1376, 64, 64),
+              link=(0, 1536, 880, 256), code=(880, 1536, 256, 256), wool=(1136, 1536, 256, 256), wood=(1392, 1536, 256, 512), end=(1648, 1536, 256, 64),
+              ramen=(368, 1792, 512, 192), bowl=(880, 1792, 256, 256), hotel=(1904, 1568, 128, 448))
 
 
 def rgb(value, alpha=255):
     return value >> 16 & 255, value >> 8 & 255, value & 255, alpha
 
 
-def blocks(level, size):
-    """The ordered dither of the logo: 1 where the level passes the matrix, in square blocks."""
-    h, w = level.shape
-    y, x = np.mgrid[0:h, 0:w] // size
-    coarse = level[np.minimum(y * size + size // 2, h - 1), np.minimum(x * size + size // 2, w - 1)]
-    return (coarse > BAYER[y % 8, x % 8]).astype(float)
+def colour(value):
+    return np.array(rgb(value)[:3], float)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mix(a, b, t):
+    return a + (b - a) * np.asarray(t)[..., None]
+
+
+def noise(shape, size, seed):
+    field = gaussian_filter(np.random.default_rng(seed).normal(0, 1, shape), size, mode="wrap")
+    return field / field.std()
 
 
 def canvas(name, colour=(0, 0, 0, 0)):
@@ -185,109 +189,70 @@ def front(kind):
     return Image.fromarray(np.dstack([np.clip(out, 0, 255), alpha]).astype(np.uint8))
 
 
-# Light tubes in white with a soft halo in the alpha. The colour comes from the vertices.
-def sign(index):
-    image, draw, w, h = canvas("sign%d" % index)
-    thick = int(w * 0.034)
-    pt = lambda *v: [(x * w, y * h) for x, y in zip(v[::2], v[1::2])]
-
-    def line(*v, close=False):
-        points = pt(*v) + (pt(*v)[:1] if close else [])
-        draw.line(points, fill=(255,) * 4, width=thick, joint="curve")
-        for x, y in points: draw.ellipse((x - thick / 2, y - thick / 2, x + thick / 2, y + thick / 2), fill=(255,) * 4)
-
-    def curve(x, y, rx, ry, start=0, end=360):
-        line(*[c for t in np.linspace(np.radians(start), np.radians(end), 60) for c in (x + rx * np.cos(t), y + ry * np.sin(t))])
-
-    if index == 0:  # cup
-        line(0.24, 0.42, 0.29, 0.76, 0.6, 0.76, 0.65, 0.42, close=True)
-        curve(0.68, 0.55, 0.09, 0.1, -100, 100)
-        for x in (0.36, 0.52): line(*[c for t in np.linspace(0, 1, 20) for c in (x + 0.03 * np.sin(t * 6.3), 0.33 - 0.17 * t)])
-    elif index == 1:  # fish
-        line(*[c for t in np.linspace(0, 6.283, 60) for c in (0.44 + 0.25 * np.cos(t), 0.5 + 0.17 * np.sin(t))])
-        line(0.69, 0.5, 0.84, 0.34, 0.8, 0.5, 0.84, 0.66, 0.69, 0.5)
-        curve(0.32, 0.46, 0.018, 0.018)
-        curve(0.42, 0.5, 0.06, 0.12, -70, 70)
-    elif index == 2:  # moon and star
-        curve(0.46, 0.52, 0.28, 0.28, 50, 310)
-        curve(0.60, 0.52, 0.235, 0.235, 78, 282)
-        line(*[c for k in range(11) for c in (0.7 + (0.1 if k % 2 == 0 else 0.042) * np.sin(k * np.pi / 5), 0.5 - (0.1 if k % 2 == 0 else 0.042) * np.cos(k * np.pi / 5))])
-    elif index == 3:  # bowl with sticks
-        line(0.18, 0.5, 0.82, 0.5)
-        curve(0.5, 0.5, 0.3, 0.28, 0, 180)
-        line(0.4, 0.42, 0.78, 0.18)
-        line(0.5, 0.42, 0.84, 0.25)
-        for x in (0.28, 0.38): line(*[c for t in np.linspace(0, 1, 20) for c in (x + 0.025 * np.sin(t * 6.3), 0.4 - 0.17 * t)])
-    elif index == 4:  # note
-        curve(0.34, 0.7, 0.09, 0.07)
-        curve(0.66, 0.63, 0.09, 0.07)
-        line(0.43, 0.7, 0.43, 0.28, 0.75, 0.21, 0.75, 0.63)
-        line(0.43, 0.38, 0.75, 0.31)
-    elif index == 6:  # flower
-        for k in range(5): curve(0.5 + 0.17 * np.sin(k * 1.2566), 0.5 - 0.17 * np.cos(k * 1.2566), 0.115, 0.115)
-        curve(0.5, 0.5, 0.05, 0.05)
-    elif index == 10:  # glass with a straw
-        line(0.3, 0.32, 0.36, 0.8, 0.62, 0.8, 0.68, 0.32, close=True)
-        line(0.5, 0.32, 0.58, 0.12, 0.7, 0.12)
-        line(0.325, 0.46, 0.655, 0.46)
-        curve(0.44, 0.6, 0.035, 0.035)
-        curve(0.54, 0.68, 0.035, 0.035)
-    elif index == 11:  # wave
-        for k in range(3): line(*[c for t in np.linspace(0, 1, 60) for c in (0.16 + 0.68 * t, 0.34 + k * 0.16 + 0.05 * np.sin(t * 12.6))])
-    else:  # rings in water
-        for r in (0.3, 0.2, 0.1): curve(0.5, 0.5, r, r)
-    tube = np.asarray(fit(image.getchannel("A"), "sign%d" % index)).astype(float) / 255
-    halo = sum(gaussian_filter(tube, s * DENSE) * k for s, k in ((3, 0.5), (9, 0.55), (20, 0.5)))
-    y, x = np.mgrid[0:len(tube), 0:len(tube)]
-    border = np.minimum(np.minimum(x, y), len(tube) - 1 - np.maximum(x, y)) / (22 * DENSE)
-    halo = np.clip(halo, 0, 1) * np.clip(border, 0, 1)
-    core = np.clip(gaussian_filter(tube, 0.8 * DENSE) * 1.1, 0, 1)
-    return Image.fromarray((np.dstack([core, core, core, np.maximum(core, halo)]) * 255).astype(np.uint8))
+# One stroke letters for bent tubes, in a box of 1 by 1.
+LETTERS = {
+    "ラ": [[(0.2, 0.14), (0.8, 0.14)], [(0.12, 0.42), (0.86, 0.42), (0.8, 0.62), (0.62, 0.8), (0.34, 0.95)]],
+    "ー": [[(0.06, 0.5), (0.94, 0.5)]],
+    "メ": [[(0.8, 0.08), (0.68, 0.4), (0.44, 0.7), (0.12, 0.93)], [(0.26, 0.34), (0.82, 0.8)]],
+    "ン": [[(0.14, 0.18), (0.38, 0.34)], [(0.14, 0.9), (0.46, 0.79), (0.72, 0.56), (0.9, 0.22)]],
+    "ホ": [[(0.1, 0.3), (0.9, 0.3)], [(0.5, 0.06), (0.5, 0.95), (0.38, 0.87)], [(0.28, 0.48), (0.12, 0.8)], [(0.72, 0.48), (0.88, 0.8)]],
+    "テ": [[(0.24, 0.12), (0.76, 0.12)], [(0.08, 0.4), (0.92, 0.4)], [(0.52, 0.4), (0.48, 0.68), (0.28, 0.94)]],
+    "ル": [[(0.3, 0.14), (0.3, 0.5), (0.24, 0.72), (0.08, 0.92)], [(0.6, 0.1), (0.6, 0.9), (0.8, 0.76), (0.94, 0.54)]]}
 
 
-def rug():
-    image, draw, w, h = canvas("rug", rgb(0x1E142C))
-    line = lambda inset, colour, radius: draw.rounded_rectangle((inset * S, inset * S, w - inset * S, h - inset * S), radius * S, fill=rgb(colour))
-    line(14, 0xB04A8E, 26)
-    line(20, 0x2A1B3C, 22)
-    line(44, 0x8C5AA0, 14)
-    line(47, 0x2A1B3C, 12)
-    # A field that dissolves from the window side to the bar side in the blocks of the logo.
-    image = fit(image, "rug")
-    v, u = np.mgrid[0:512 * DENSE, 0:512 * DENSE] / DENSE
-    inside = (np.maximum(np.abs(u - 256), np.abs(v - 256)) < 196)[..., None]
-    field = np.where(blocks(np.clip((u * 0.8 + v * 0.6 - 90) / 520, 0, 1), 8 * DENSE)[..., None] > 0, rgb(0x24305E)[:3], rgb(0x7E2A68)[:3])
-    image = Image.fromarray(np.where(inside, field, np.asarray(image.convert("RGB"))).astype(np.uint8))
-    out = np.asarray(image).astype(float)
-    yy, xx = np.mgrid[0:len(out), 0:len(out)]
-    out *= 1 + 0.05 * np.sin(yy * np.pi / 3)[..., None] + 0.03 * np.sin(xx * np.pi / 4)[..., None]
-    # The thin inner line glows in the dark.
-    plain = Image.new("L", (w, h), 255)
-    thread = ImageDraw.Draw(plain)
-    thread.rounded_rectangle((44 * S, 44 * S, w - 44 * S, h - 44 * S), 14 * S, fill=0)
-    thread.rounded_rectangle((47 * S, 47 * S, w - 47 * S, h - 47 * S), 12 * S, fill=255)
-    return opaque(out, np.asarray(fit(plain, "rug")))
+def tube(name, strokes, wide):
+    """White light tubes with a soft halo in the alpha, which ends before the edge of the part. The colour comes from the vertices."""
+    image, draw, w, h = canvas(name)
+    ink = (255,) * 4
+    for stroke in strokes:
+        points = [(x * S, y * S) for x, y in stroke]
+        draw.line(points, fill=ink, width=int(wide * S), joint="curve")
+        for x, y in points: draw.ellipse((x - wide * S / 2, y - wide * S / 2, x + wide * S / 2, y + wide * S / 2), fill=ink)
+    core = np.asarray(fit(image.getchannel("A"), name)) / 255
+    halo = sum(gaussian_filter(core, s * DENSE) * k for s, k in ((3, 0.5), (8, 0.55), (18, 0.5)))
+    y, x = np.mgrid[0:core.shape[0], 0:core.shape[1]]
+    edge = np.clip(np.minimum(np.minimum(x, core.shape[1] - 1 - x), np.minimum(y, core.shape[0] - 1 - y)) / (16 * DENSE), 0, 1)
+    core = np.clip(gaussian_filter(core, 0.8 * DENSE) * 1.1, 0, 1)
+    return Image.fromarray((np.dstack([core, core, core, np.maximum(core, np.clip(halo, 0, 1) * smooth(0, 1, edge))]) * 255).astype(np.uint8))
+
+
+def letter(sign, x, y, wide, high):
+    return [[(x + a * wide, y + b * high) for a, b in stroke] for stroke in LETTERS[sign]]
+
+
+def ramen():
+    strokes = [stroke for k, sign in enumerate("ラーメン") for stroke in letter(sign, 46 + k * 108, 34, 95, 98)]
+    return tube("ramen", strokes + [[(35, 152), (477, 152)]], 8)
+
+
+def hotel():
+    strokes = [stroke for k, sign in enumerate("ホテル") for stroke in letter(sign, 28, 52 + k * 122, 72, 86)]
+    return tube("hotel", strokes + [[(18, 22), (110, 22)], [(18, 426), (110, 426)]], 7)
+
+
+def curve(x, y, rx, ry, start=0, end=360):
+    return [(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.radians(np.linspace(start, end, 60))]
+
+
+def steam(x):
+    return [(x + 6.4 * np.sin(t * 6.3), 102 - 43 * t) for t in np.linspace(0, 1, 20)]
+
+
+def bowl():
+    return tube("bowl", [[(46, 128), (210, 128)], curve(128, 128, 77, 72, 0, 180), [(102, 108), (200, 46)], [(128, 108), (215, 64)], steam(72), steam(97)], 8.7)
 
 
 def opaque(pixels, alpha=255):
     return Image.fromarray(np.dstack([np.clip(pixels, 0, 255), np.broadcast_to(alpha, pixels.shape[:2])]).astype(np.uint8))
 
 
-def logo(svg):
-    art = np.full((48, 46, 4), rgb(0xF6E3EC), np.uint8)
-    for colour, data in re.findall(r'<path fill="#([0-9a-f]{6})" d="([^"]+)"', open(svg, encoding="utf-8").read()):
-        for x, y, w, h in re.findall(r"M(\d+) (\d+)h(\d+)v(\d+)", data): art[int(y):int(y) + int(h), int(x):int(x) + int(w)] = rgb(int(colour, 16), 0 if colour == "38203f" else 255)
-    return Image.fromarray(art).resize((368 * DENSE, 384 * DENSE), Image.NEAREST)
-
-
-def leaf(name):
-    _, _, w, h = PLACES[name]
-    broad = name == "leaf"
+def leaf():
+    _, _, w, h = PLACES["leaf"]
     v, u = np.mgrid[0:h * S, 0:w * S]
     u, v = (u + 0.5) / (w * S) * 2 - 1, 1 - (v + 0.5) / (h * S)
     base = np.array([0.23, 0.42, 0.40]) * (0.62 + 0.55 * v[..., None]) + np.array([0.10, 0.0, 0.07]) * v[..., None]
     # Slanted veins, each with a lit and a shaded side.
-    run = v * (9 if broad else 5) - np.abs(u) * (1.6 if broad else 1.2)
+    run = v * 9 - np.abs(u) * 1.6
     side = run - np.floor(run)
     base *= (0.84 + 0.30 * side)[..., None]
     vein = np.clip((side - 0.86) / 0.08, 0, 1) * np.clip((1 - side) / 0.04, 0, 1)
@@ -297,122 +262,73 @@ def leaf(name):
     base = base * (1 - middle[..., None]) + np.array([0.62, 0.72, 0.66]) * middle[..., None]
     edge = np.clip((np.abs(u) - 0.86) / 0.1, 0, 1)
     base += edge[..., None] * np.array([0.20, 0.13, 0.17])
-    return fit(opaque(base * 255), name)
+    return fit(opaque(base * 255), "leaf")
 
 
 def fabric():
-    """Cloth with a few soft folds that come from the seams."""
-    random = np.random.default_rng(7)
+    """A plain weave with uneven threads."""
     size = 256 * DENSE
-    v, u = np.mgrid[0:size, 0:size] / (size - 1)
-    tone = np.full((size, size), 0.86)
-    for _ in range(9):
-        x, y, turn, long, wide = random.random(), random.choice([0.04, 0.96]), random.normal(0, 0.5), random.uniform(0.18, 0.42), random.uniform(0.018, 0.04)
-        along = (v - y) * (1 if y < 0.5 else -1)
-        across = u - x - along * turn - 0.05 * np.sin(along * 9)
-        tone += np.exp(-(across / wide) ** 2) * np.clip(1 - along / long, 0, 1) * np.clip(along / 0.03, 0, 1) * 0.12
-        tone -= np.exp(-((across + wide * 1.5) / wide) ** 2) * np.clip(1 - along / long, 0, 1) * np.clip(along / 0.03, 0, 1) * 0.12
-    rim = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
-    tone -= 0.16 * np.exp(-((rim - 0.035) / 0.008) ** 2)
-    tone += 0.10 * np.exp(-((rim - 0.055) / 0.012) ** 2)
-    tone += 0.10 * (1 - v) - 0.05
-    # The weave.
     yy, xx = np.mgrid[0:size, 0:size]
-    tone *= 1 + 0.022 * np.sin(xx * np.pi / 2.5) * np.sin(yy * np.pi / 2.5)
+    over = (xx // 4 + yy // 4) % 2
+    warp, weft = np.abs(np.sin((xx + 0.5) * np.pi / 4)), np.abs(np.sin((yy + 0.5) * np.pi / 4))
+    tone = 0.84 + 0.13 * np.where(over, warp, weft) - 0.05 * over
+    tone += 0.022 * noise((size, size), (9, 0.8), 7) + 0.022 * noise((size, size), (0.8, 9), 8) + 0.018 * noise((size, size), 26, 9)
     return opaque(np.repeat(tone[..., None], 3, 2) * 255)
 
 
-def quilt():
-    """A woven throw: two threads that mix in ordered blocks, from edge to edge and back."""
-    v, u = np.mgrid[0:256 * DENSE, 0:256 * DENSE] / DENSE
-    mixed = blocks(0.5 - 0.5 * np.cos(v / 128 * 2 * np.pi), 8 * DENSE)[..., None]
-    out = np.where(mixed > 0, rgb(0xEE6FA8)[:3], rgb(0x4A2860)[:3]) * (0.94 + 0.06 * np.sin(u * np.pi / 2) * np.sin(v * np.pi / 2))[..., None]
+def wool():
+    """The short loops of a rug. It repeats in both directions."""
+    size = 256 * DENSE
+    yy, xx = np.mgrid[0:size, 0:size]
+    row = yy // 8
+    loop = np.abs(np.sin((xx + (row % 2) * 4 + 0.5) * np.pi / 8)) ** 0.6 * np.abs(np.sin((yy + 0.5) * np.pi / 8)) ** 0.6
+    tone = 0.56 + 0.34 * loop + 0.05 * noise((size, size), 2.5, 10) + 0.022 * noise((size, size), 24, 11)
+    return opaque(np.repeat(tone[..., None], 3, 2) * 255)
+
+
+def wood():
+    """Walnut veneer of 0.7 by 1.4 metres, the grain upright. It has no joints, because each top is one piece."""
+    shape = 512 * DENSE, 256 * DENSE
+    run = np.arange(shape[1])[None, :] / DENSE + noise(shape, (150, 24), 40) * 5
+    ring = np.sin(run * 0.62 + 1.6 * np.sin(run * 0.07)) * 0.5 + 0.5
+    out = mix(np.zeros(shape + (3,)) + colour(0xAB917A), colour(0x967A69), ring ** 2 * 0.45)
+    out *= (1 + 0.022 * noise(shape, (44, 0.7), 50) + 0.028 * noise(shape, (150, 34), 70) - 0.07 * np.clip(noise(shape, (10, 0.5), 60) - 1.9, 0, 1.2))[..., None]
     return opaque(out)
 
 
-def picture(index):
-    """Framed prints in two inks and ordered blocks: a planet, a hill, and a tower in the haze."""
-    _, _, w, h = PLACES["print%d" % index]
-    v, u = np.mgrid[0:h * DENSE, 0:w * DENSE] / DENSE
-    if index == 0:
-        paper, ink = 0xF0D9E4, 0x3A1D5C
-        away = np.hypot(u - 96, v - 112)
-        level = np.where(away < 58, 0.15 + 0.85 * np.clip((u - 60 + (v - 80) * 0.7) / 90, 0, 1), 0)
-        ring = np.hypot((u - 96) * 0.9 + (v - 112) * 0.44, ((v - 112) * 0.9 - (u - 96) * 0.44) * 4)
-        level = np.where((np.abs(ring - 78) < 4) & ((away > 58) | (v - 112 > (u - 96) * 0.49)), 1, level)
-        level = np.where(v > 214, 0, level)
-    elif index == 1:
-        paper, ink = 0x16122A, 0x5AD2E8
-        crest = 128 + 34 * np.sin(u / 192 * 7 + 0.6) + 12 * np.sin(u / 192 * 17)
-        level = np.where(v > crest, 0.95 - (v - crest) / 120, 0)
-    else:
-        paper, ink = 0x2A1444, 0xFF6FAE
-        level = np.clip((v - 24) / 230, 0, 0.94)
-        for x, wide, top in ((14, 44, 128), (134, 44, 104), (70, 52, 44)): level = np.where((np.abs(u - x - wide / 2) < wide / 2) & (v > top), 0, level)
-        lamp = (np.abs(u - 96) < 20) & (v > 54) & (v < 230) & (u % 10 < 5) & (v % 12 < 6) & (np.sin(u // 10 * 12.9 + v // 12 * 78.2) > -0.2)
-        level = np.where(lamp, 1, level)
-    dots = blocks(np.clip(level, 0, 1), 4 * DENSE)[..., None]
-    out = np.where(dots > 0, rgb(ink)[:3], rgb(paper)[:3])
-    border = np.minimum(np.minimum(u, w - u), np.minimum(v, h - v)) < 12
-    return opaque(np.where(border[..., None], rgb(0xEBDCE6)[:3], out))
+def end():
+    """The sawn end of the same board: long arcs and open pores, darker than the sides."""
+    shape = 64 * DENSE, 256 * DENSE
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]] / DENSE
+    ring = np.sin(np.hypot(xx - 128, yy + 160) * 0.9 + noise(shape, 12, 80) * 0.5) * 0.5 + 0.5
+    out = mix(np.zeros(shape + (3,)) + colour(0x8A7060), colour(0x75594C), ring * 0.6)
+    out *= (1 - 0.12 * np.clip(noise(shape, 0.8, 81) - 1, 0, 2))[..., None]
+    return opaque(out)
 
 
-def books():
-    image, draw, w, h = canvas("books", rgb(0x1E1326))
-    random = np.random.default_rng(16)
-    covers = [0xE97FB0, 0x6C4A94, 0xF2D9CF, 0x3F6F7C, 0xA84C86, 0xF0B27A, 0x4A3470, 0xC9A6D8, 0x8C3E6C, 0x74B6BC]
-    x = 4 * S
-    k = 0
-    while x < w - 24 * S:
-        wide, tall = random.integers(12, 25) * S, h * random.uniform(0.72, 0.98)
-        colour = np.array(rgb(covers[k % len(covers)])[:3])
-        for column in range(wide):
-            t = column / wide
-            draw.line((x + column, h - tall, x + column, h), fill=tuple((colour * (1.12 - 0.42 * t if t > 0.12 else 1.28)).clip(0, 255).astype(int)) + (255,))
-        light = tuple((colour * 0.55 + 110).clip(0, 255).astype(int)) + (255,)
-        if k % 3 == 0: draw.rectangle((x + wide * 0.2, h - tall * 0.86, x + wide * 0.8, h - tall * 0.62), fill=light)
-        elif k % 3 == 1:
-            for y in (0.86, 0.8, 0.16): draw.rectangle((x, h - tall * y, x + wide, h - tall * y + 2 * S), fill=light)
-        else: draw.ellipse((x + wide * 0.25, h - tall * 0.3, x + wide * 0.75, h - tall * 0.3 + wide * 0.5), fill=light)
-        x += wide + S
-        k += 1
-    return fit(image, "books")
+def steel():
+    """Painted steel: soft clouds, the strokes of the roller and a few fine scratches."""
+    shape = 512 * DENSE, 512 * DENSE
+    image, draw, w, h = canvas("steel")
+    random = np.random.default_rng(11)
+    for _ in range(16):
+        x, y, turn, long = random.uniform(0, w), random.uniform(0, h), random.normal(0.5, 0.6), (random.exponential(12) + 3) * S
+        draw.line((x, y, x + np.cos(turn) * long, y + np.sin(turn) * long), fill=(255, 255, 255, int(random.uniform(50, 170))), width=2)
+    out = colour(0xA9A3B8) * (1 + noise(shape, 60, 16) * 0.04 + noise(shape, 14, 17) * 0.014 + noise(shape, (0.6, 9), 18) * 0.012)[..., None]
+    return opaque(mix(out, colour(0xE4DCEC), np.asarray(fit(image.getchannel("A"), "steel")) / 255 * 0.5))
 
 
-def vent():
-    image, draw, w, h = canvas("vent", rgb(0xCFC6DA))
-    draw.rounded_rectangle((w * 0.08, h * 0.08, w * 0.92, h * 0.92), w * 0.04, fill=rgb(0x4A4058))
-    for k in range(7):
-        y = h * (0.13 + k * 0.112)
-        draw.rectangle((w * 0.12, y, w * 0.88, y + h * 0.05), fill=rgb(0xC3B9D0))
-        draw.rectangle((w * 0.12, y + h * 0.05, w * 0.88, y + h * 0.066), fill=rgb(0x7C7090))
-    for x in (0.04, 0.96):
-        for y in (0.04, 0.96): draw.ellipse((w * x - w * 0.018, h * y - h * 0.018, w * x + w * 0.018, h * y + h * 0.018), fill=rgb(0x6A5F7C))
-    return fit(image, "vent")
+def concrete():
+    """Smooth cast concrete: soft clouds and hardly any grain. The tie holes are modelled."""
+    shape = 512 * DENSE, 512 * DENSE
+    out = colour(0xA7A1B2) * (1 + noise(shape, 110, 24) * 0.04 + noise(shape, 26, 23) * 0.014 + noise(shape, (4, 30), 25) * 0.008 + noise(shape, 0.8, 26) * 0.007)[..., None]
+    return opaque(mix(out, out * colour(0x8B83A6) / 255, smooth(0.6, 1.9, noise(shape, (120, 60), 28)) * 0.12))
 
 
-def wave():
-    image, draw, w, h = canvas("wave", rgb(0x150D1E))
-    random = np.random.default_rng(4)
-    for k in range(32):
-        tall = h * (0.08 + 0.36 * abs(np.sin(k * 0.37) * np.sin(k * 0.9 + 1)) + 0.05 * random.random())
-        t = k / 31
-        colour = tuple(int(a + (b - a) * t) for a, b in zip(rgb(0xFF7DB8), rgb(0x8AD9F2)))
-        draw.rounded_rectangle((w * (0.02 + k * 0.03), h / 2 - tall, w * (0.036 + k * 0.03), h / 2 + tall), w * 0.006, fill=colour)
-    return fit(image, "wave")
-
-
-def brush():
-    """Wide soft strokes, for large quiet walls."""
-    random = np.random.default_rng(3)
-    tone = gaussian_filter(random.normal(0, 1, (256 * DENSE, 192 * DENSE)), (26 * DENSE, 5 * DENSE), mode="wrap")
-    tone = 0.88 + 0.045 * tone / tone.std()
-    return opaque(np.repeat(tone[..., None], 3, 2) * 255)
-
-
-def stripes():
-    v, _ = np.mgrid[0:128 * DENSE, 0:64 * DENSE] / DENSE
-    return opaque(np.repeat((0.8 + 0.2 * np.sin(v * np.pi / 4))[..., None], 3, 2) * 255)
+def picture(source):
+    """The framed picture, without the dark strip on its left edge."""
+    photo = Image.open(source).convert("RGB")
+    return opaque(np.asarray(photo.crop((8, 0, *photo.size)).resize((512 * DENSE,) * 2, Image.BICUBIC)).astype(float))
 
 
 # The GitHub mark as GitHub publishes it, 98 by 96. Its shape must not be changed.
@@ -448,14 +364,14 @@ def outline(path):
 
 
 def link(font):
-    """The sign at the door: where the source is. Its letters glow in the dark."""
+    """The sign at the door: where the source is, in letters that can be read from the sofa. They glow in the dark."""
     _, _, w, h = canvas("link")
     ink = Image.new("L", (w, h), 0)
     pen = ImageDraw.Draw(ink)
-    size = h * 0.40 / 96
-    pen.polygon([(w / 2 + (x - 48.854) * size, h * 0.14 + y * size) for x, y in outline(MARK)], fill=255)
-    letters = ImageFont.truetype(font, int(w * 0.082))
-    pen.text((w / 2, h * 0.76), "github.com/y0f/asoyon", font=letters, fill=255, anchor="mm", stroke_width=w // 420)
+    size, left = h * 0.56 / 96, h * 0.25
+    pen.polygon([(left + x * size, h * 0.22 + y * size) for x, y in outline(MARK)], fill=255)
+    letters = ImageFont.truetype(font, int(h * 0.33))
+    for line, y in (("github.com/", 0.32), ("y0f/asoyon", 0.68)): pen.text((left + 98 * size + h * 0.2, h * y), line, font=letters, fill=255, anchor="lm", stroke_width=int(h * 0.004))
     ink = np.asarray(fit(ink, "link"))[..., None] / 255
     return opaque(np.array(rgb(0x1D1328)[:3]) * (1 - ink) + np.array(rgb(0xFFEAF3)[:3]) * ink, 255 - 255 * ink[..., 0])
 
@@ -471,14 +387,12 @@ def code():
     return opaque(out)
 
 
-def paint(svg, font):
+def paint(photo, font):
     atlas = Image.new("RGBA", (SIZE * DENSE,) * 2, (255, 255, 255, 255))
-    parts = {"rug": rug, "logo": lambda: logo(svg), "leaf": lambda: leaf("leaf"), "blade": lambda: leaf("blade"), "fabric": fabric, "quilt": quilt,
-             "books": books, "vent": vent, "wave": wave, "brush": brush, "stripes": stripes, "link": lambda: link(font), "code": code, "white": lambda: Image.new("RGBA", (64 * DENSE,) * 2, (255,) * 4),
-             "phosphor": lambda: Image.new("RGBA", (64 * DENSE,) * 2, (255, 255, 255, 0))}
+    parts = {"picture": lambda: picture(photo), "link": lambda: link(font),
+             "white": lambda: Image.new("RGBA", (64 * DENSE,) * 2, (255,) * 4), "phosphor": lambda: Image.new("RGBA", (64 * DENSE,) * 2, (255, 255, 255, 0))}
+    for part in (steel, concrete, leaf, fabric, wool, wood, end, code, ramen, hotel, bowl): parts[part.__name__] = part
     for i in range(8): parts["front%d" % i] = lambda i=i: front(i)
-    for i in range(3): parts["print%d" % i] = lambda i=i: picture(i)
-    for i in SIGNS: parts["sign%d" % i] = lambda i=i: sign(i)
     for name, (x, y, w, h) in PLACES.items():
         part = parts[name]()
         assert part.size == (w * DENSE, h * DENSE), name
@@ -487,4 +401,4 @@ def paint(svg, font):
 
 
 if __name__ == "__main__":
-    paint(sys.argv[2], sys.argv[3]).save(sys.argv[1])
+    paint(*sys.argv[2:4]).save(sys.argv[1])

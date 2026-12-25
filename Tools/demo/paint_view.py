@@ -1,7 +1,7 @@
 # asoyon by y0f (jonathan), https://github.com/y0f/asoyon
 # Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-"""Paints the far view of the demo room: a low sky of clouds lit by the city, a veiled moon and the skyline across the bay.
+"""Paints the far view of the demo room: a low sky of clouds lit by the city, a small moon behind them and the skyline across the bay.
 
 python paint_view.py <Far View.png> [scale]     (needs numpy, scipy and pillow)
 200 degrees wide and from 5 degrees below the horizon to 45 above it, 40.96 pixels per degree. Night.shader reads it by direction.
@@ -9,16 +9,14 @@ python paint_view.py <Far View.png> [scale]     (needs numpy, scipy and pillow)
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
-
-from paint_parts import LETTERS
 
 WIDE, HIGH = 8192, 2048
 LEFT, BOTTOM, SPAN, RISE = -100.0, -5.0, 200.0, 50.0
-MOON = (14.0, 9.2, 4.6)
+MOON = (14.0, 9.6, 1.9)
 SHORE = -4.3
-HAZE = 0x35316A, 0x8C3A78  # away from the moon and towards it; City.cginc has the same colours
+HAZE = 0x2A2A4C, 0x5E3658  # away from the moon and towards it; City.cginc has the same colours
 
 
 def rgb(value):
@@ -65,8 +63,8 @@ class Picture:
 
     def sky(self):
         near = np.exp(-((self.A - MOON[0]) / 34) ** 2)
-        warm = ramp(self.el, [(-5, 0x8C3A78), (0, 0x84386F), (5, 0x6E2F68), (11, 0x4F255B), (18, 0x351B49), (27, 0x211336), (36, 0x150D26), (45, 0x0D081A)])
-        cool = ramp(self.el, [(-5, 0x35316A), (0, 0x322E66), (5, 0x2A285B), (11, 0x20204C), (18, 0x18183C), (27, 0x10102C), (36, 0x0B0B20), (45, 0x080716)])
+        warm = ramp(self.el, [(-5, 0x5E3658), (0, 0x583352), (5, 0x482C4C), (11, 0x352340), (18, 0x251A33), (27, 0x171224), (36, 0x0F0B1A), (45, 0x090711)])
+        cool = ramp(self.el, [(-5, 0x2A2A4C), (0, 0x272849), (5, 0x212240), (11, 0x1A1B35), (18, 0x131428), (27, 0x0D0D1D), (36, 0x090914), (45, 0x06060E)])
         self.pixels = mix(cool[:, None, :] * np.ones((1, self.w, 1), np.float32), warm[:, None, :], near)
         wash = self.noise(26, 3, 0.35, 3) - 0.5
         self.pixels *= 1 + 0.22 * wash[..., None]
@@ -87,21 +85,18 @@ class Picture:
     def moon(self):
         a, e, r = MOON
         away = np.hypot(self.A - a, self.E - e)
-        self.pixels += (np.exp(-np.maximum(away - r, 0) / 2.6) * 0.20)[..., None] * rgb(0xFFA0B8) + (np.exp(-np.maximum(away - r, 0) / 11) * 0.09)[..., None] * rgb(0xFF6F9C)
+        self.pixels += (np.exp(-np.maximum(away - r, 0) / 2.6) * 0.16)[..., None] * rgb(0xE8B0C0) + (np.exp(-np.maximum(away - r, 0) / 11) * 0.06)[..., None] * rgb(0xD88CA8)
         inside = smooth(r + 0.06, r - 0.06, away)
         seas = smooth(0.47, 0.6, self.noise(3.4, 12, 0.9, 3))
-        face = ramp(self.el, [(e - r, 0xC04A86), (e - r * 0.2, 0xEE8FAE), (e + r, 0xFFD9CC)])[:, None, :] * np.ones((1, self.w, 1), np.float32)
-        face = mix(face, face * rgb(0xF3B6D4), seas * 0.55)
-        # A brighter edge on the upper left.
-        edge = smooth(r * 0.72, r, away) * smooth(-0.2, 0.9, ((self.E - e) - (self.A - a) * 0.6) / r)
-        face = mix(face, rgb(0xFFEFE2), edge * 0.5)
+        face = ramp(self.el, [(e - r, 0x9A6C86), (e + r, 0xCDB4B4)])[:, None, :] * np.ones((1, self.w, 1), np.float32)
+        face = mix(face, face * rgb(0xD8C0D0), seas * 0.55)
         self.pixels = mix(self.pixels, face, inside)
 
     def clouds(self):
-        """Rain clouds in long torn sheets, lit from below by the city and open around the moon."""
+        """Rain clouds in long torn sheets, lit from below by the city. They thin out a little before the moon."""
         for seed, size, squash, low, high, strong in [(9, 34, 0.24, 0.47, 0.66, 0.85), (10, 19, 0.20, 0.50, 0.64, 0.75), (11, 11, 0.16, 0.54, 0.68, 0.6)]:
             sheet = self.noise(size, seed, squash, 6)
-            gap = 1 - 0.55 * np.exp(-(((self.A - MOON[0]) / 9) ** 2 + ((self.E - MOON[1] - 1) / 5) ** 2))
+            gap = 1 - 0.3 * np.exp(-(((self.A - MOON[0]) / 6) ** 2 + ((self.E - MOON[1] - 1) / 3) ** 2))
             cover = smooth(low, high, sheet) * smooth(3, 12, self.E) * strong * gap
             # The underside is where the sheet grows thicker upwards.
             under = np.clip(np.gradient(gaussian_filter(sheet, 0.12 * self.ppd), axis=0) * -self.ppd * size * squash * 0.55, 0, 1)
@@ -123,7 +118,7 @@ class Picture:
     # Five rows, each darker and crisper than the one behind it, with haze between them. The far ones are the tall ones.
     def skyline(self):
         self.lights = np.zeros((self.h, self.w, 3), np.float32)
-        rows = [(41, 0x5E3A78, 3.6, 5.0, 17, 0.12, 0.45), (42, 0x49306C, 2.7, 3.6, 13, 0.28, 0.5), (43, 0x34245A, 1.9, 2.6, 9, 0.5, 0.5), (44, 0x221A44, 1.35, 1.7, 5.6, 0.75, 0.42), (45, 0x130F2B, 1.0, 0.9, 3.0, 1.0, 0)]
+        rows = [(41, 0x443256, 3.6, 5.0, 17, 0.12, 0.45), (42, 0x36294B, 2.7, 3.6, 13, 0.28, 0.5), (43, 0x271F40, 1.9, 2.6, 9, 0.5, 0.5), (44, 0x1A1732, 1.35, 1.7, 5.6, 0.75, 0.42), (45, 0x100D22, 1.0, 0.9, 3.0, 1.0, 0)]
         for seed, tone, width, low, tall, clear, fog in rows:
             random = np.random.default_rng(seed)
             # The quarters: where a row stands high and where it leaves a gap.
@@ -136,9 +131,8 @@ class Picture:
                 high = low * random.uniform(0.4, 1) + tall * min(crowd, 1.15) * random.uniform(0.25, 1) ** 1.5
                 self.tower(random, a, a + wide, SHORE + high, tone, clear)
                 a += wide * random.uniform(0.8, 1.5 if random.random() < 0.8 else 3)
-            if seed == 42: self.giants(0x33225A, 0.42)
+            if seed == 42: self.giants(0x271E40, 0.42)
             if fog: self.fog(seed + 20, SHORE + 3 + tall * 0.55, fog)
-        self.signs()
 
     def giants(self, tone, clear):
         """The few buildings that give the quarter its outline."""
@@ -211,26 +205,6 @@ class Picture:
                 mast = top + random.uniform(0.7, 1.7)
                 self.tower(random, a0 + (a1 - a0) * part - 0.03, a0 + (a1 - a0) * part + 0.03, mast, tone, clear, top - 0.02, False, False)
             self.stripe(a0 + (a1 - a0) * 0.42 - 0.05, a0 + (a1 - a0) * 0.42 + 0.05, mast, 0.09, rgb(0xFF4B5C) * (0.4 + 0.6 * clear))
-
-    def signs(self):
-        """Tall panels with real words, and screens that are too far to read. Each stands once."""
-        ink = lambda value, strong=1.0: rgb(value) * strong
-        boards = [(-88, 4.6, "HOTEL", 0xFF4F9E, 0.41), (-63.5, 6.8, "NOODLES", 0x54D8F0, 0.46), (-50, 1.9, "BAR", 0xFFB45A, 0.35), (-31, 7.6, "CINEMA", 0xFF4F9E, 0.54), (-9.5, 2.4, "ROOMS", 0xFFB45A, 0.32),
-                  (24.5, 3.0, "LOANS", 0x54D8F0, 0.38), (38.5, 7.4, "ARCADE", 0xFF4F9E, 0.51), (54, 2.2, "BATHS", 0x54D8F0, 0.35), (65, 5.6, "RADIO", 0xDDF23E, 0.41), (89, 3.6, "TEA", 0xFFB45A, 0.41)]
-        random = np.random.default_rng(47)
-        for a, top, words, tone, size in boards:
-            dark, tall = 0x150C26, size * 1.32
-            self.tower(random, a - 1.1, a + 1.4, top + 0.5, 0x1B1438, 0.8)
-            self.tower(random, a - size * 0.85, a + size * 0.85, top, dark, 1, top - tall * len(words) - size * 0.5, False, False)
-            x0, x1, y0, y1 = self.box(a - size * 0.85, a + size * 0.85, top, top - tall * len(words) - size * 0.5)
-            text = Image.new("L", ((x1 - x0) * 4, (y1 - y0) * 4), 0)
-            pen = ImageDraw.Draw(text)
-            for k, letter in enumerate(words):
-                x, y, wide, high = (x1 - x0) * 1.12, (size * 0.36 + k * tall) * self.ppd * 4, (x1 - x0) * 1.76, size * self.ppd * 4
-                for stroke in LETTERS[letter]: pen.line([(x + p * wide, y + q * high) for p, q in stroke], fill=255, width=max(int(size * self.ppd * 0.5), 2), joint="curve")
-            shine = np.asarray(text.resize((x1 - x0, y1 - y0), Image.LANCZOS)) / 255
-            self.pixels[y0:y1, x0:x1] = mix(self.pixels[y0:y1, x0:x1], ink(tone) * 0.65 + 0.35, shine.astype(np.float32))
-            self.lights[y0:y1, x0:x1] = np.maximum(self.lights[y0:y1, x0:x1], shine[..., None] * ink(tone, 0.9))
 
     def beams(self):
         """Search lights that fade into the clouds."""

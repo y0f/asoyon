@@ -1,7 +1,7 @@
 // asoyon by y0f (jonathan), https://github.com/y0f/asoyon
 // Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Window panes with a reflection of the room, two bands of light and rain drops.
+// Window panes with a reflection of the room and rain drops.
 Shader "asoyon Demo/Glass"
 {
     Properties
@@ -120,27 +120,37 @@ Shader "asoyon Demo/Glass"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float2 at = i.world.zy;
                 float pixel = max(length(fwidth(at)) * 0.6, 0.0004);
-                float4 wet = Standing(at, 0.03, 0.55, 0.005, pixel) + Running(at, 0.19, pixel);
+                float4 wet = Standing(at, 0.03, 0.3, 0.0042, pixel) + Running(at, 0.19, pixel);
                 #ifndef SHADER_API_MOBILE
-                wet += Standing(at + 0.037, 0.012, 0.5, 0.0018, pixel) + Running(at + 0.07, 0.31, pixel);
+                wet += Standing(at + 0.037, 0.012, 0.5, 0.0018, pixel);
                 #endif
 
                 float3 view = normalize(i.world - _WorldSpaceCameraPos);
+                // Almost clear before the moon, where a drop looks like dirt.
+                wet.xy *= 1 - 0.85 * smoothstep(0.9970, 0.9988, dot(view, float3(-0.9567, 0.1668, 0.2385)));
                 float3 hit = RoomHit(i.world, float3(-view.x, view.y, view.z));
                 float grazing = 1 - saturate(abs(view.x));
-                float3 room = lerp(texCUBElod(_Room, float4(hit, 1.5)).rgb, texCUBElod(_RoomDark, float4(hit, 1.5)).rgb, _Udon_AsoDemoDark) * (0.05 + 0.35 * grazing * grazing * grazing);
+                float3 room = 0;
+                [branch] if (_Udon_AsoDemoDark < 1) room = texCUBElod(_Room, float4(hit, 0.5)).rgb * (1 - _Udon_AsoDemoDark);
+                [branch] if (_Udon_AsoDemoDark > 0) room += texCUBElod(_RoomDark, float4(hit, 0.5)).rgb * _Udon_AsoDemoDark;
+                room *= 0.015 + 0.3 * grazing * grazing * grazing;
 
-                float slant = at.x * 0.8 + at.y * 0.62;
-                float band = smoothstep(0, 0.03, frac(slant * 0.23) - 0.55) * smoothstep(0, 0.03, 0.72 - frac(slant * 0.23)) + 0.6 * smoothstep(0, 0.02, frac(slant * 0.23) - 0.76) * smoothstep(0, 0.02, 0.80 - frac(slant * 0.23));
-                float3 color = room + wet.x * float3(1, 0.62, 0.80) * 0.75 + band * float3(1, 0.55, 0.78) * 0.022 * saturate(at.y / 2.5);
+                float3 color = room + wet.x * float3(1, 0.62, 0.80) * 0.75;
                 float cover = saturate(wet.y);
                 // Each drop is a lens that shows the far view upside down.
                 [branch] if (cover > 0.01)
                 {
                     float3 through = normalize(float3(view.x, view.y - wet.w * 0.55, view.z - wet.z * 0.7));
                     float2 far = float2(atan2(through.z, -through.x), asin(through.y)) * 57.29578;
-                    float lens = saturate(wet.y / 0.16) * 0.8;
-                    color += tex2Dlod(_View, float4(far.x / 200 + 0.5, saturate((far.y + 5) / 50), 0, 3)).rgb * lens * 0.85;
+                    float lens = saturate(wet.y / 0.16) * 0.5;
+                    float3 seen = tex2Dlod(_View, float4(far.x / 200 + 0.5, saturate((far.y + 5) / 50), 0, 3)).rgb;
+                    // Under black light a drop splits what it shows into colours, like a prism.
+                    [branch] if (_Udon_AsoDemoTrip > 0)
+                    {
+                        float3 split = Palette(wet.z * 0.35 + wet.w * 0.2 + at.x * 0.3 - _Time.y * 0.02);
+                        seen = lerp(seen, (seen + dot(seen, 0.6)) * split * 1.6, 0.8 * _Udon_AsoDemoTrip);
+                    }
+                    color += seen * lens * 1.25;
                     cover = max(cover, lens);
                 }
                 return fixed4(color, cover);

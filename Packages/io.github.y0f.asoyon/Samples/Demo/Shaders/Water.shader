@@ -20,6 +20,7 @@ Shader "asoyon Demo/Water"
             #pragma fragment frag
             #pragma target 3.0
             #include "City.cginc"
+            #include "Dark.cginc"
 
             sampler2D _View;
 
@@ -54,19 +55,22 @@ Shader "asoyon Demo/Water"
                 float near = max(down - 4.3, 0);
                 // The logarithm makes the ripples wider towards the viewer.
                 float row = log2(down) * 26;
-                float sway = sin(turn * 0.9 + _Time.y * 0.23 + row * 0.31) * 1.7;
+                // Black light stirs the water: the mirrored lights turn in slow eddies.
+                float stir = _Udon_AsoDemoTrip;
+                float sway = sin(turn * 0.9 + _Time.y * 0.23 + row * 0.31) * 1.7 + stir * 3 * sin(turn * 0.21 + row * 0.17 - _Time.y * 0.08) * sin(row * 0.23 + _Time.y * 0.06);
                 float ripple = sin(row * 2.1 + sway + _Time.y * 0.9);
                 float small = sin(row * 5.3 - sway * 1.6 + turn * 1.9 - _Time.y * 1.3);
                 float calm = saturate(near * 0.8);
-                float2 at = float2(turn + (ripple * 0.30 + small * 0.14) * calm, -4.2 + near * 0.95 + (ripple + small * 0.6) * 0.55 * calm);
+                float2 at = float2(turn + (ripple * 0.30 + small * 0.14 + stir * 1.6 * sin(sway * 0.7 + row * 0.4)) * calm, -4.2 + near * 0.95 + (ripple + small * 0.6) * (0.55 + 0.5 * stir) * calm);
                 float3 seen = tex2Dbias(_View, float4(at.x / 200 + 0.5, (at.y + 5) / 50, 0, 1.4)).rgb;
-                float3 deep = lerp(Srgb(22, 16, 50), Srgb(52, 23, 70), Moonward(dir));
+                float3 deep = lerp(Srgb(17, 16, 36), Srgb(36, 22, 48), Moonward(dir));
                 float3 color = lerp(deep, seen, 0.55 - 0.25 * saturate(near / 14)) + seen * seen * 0.3;
+                color += Palette(turn * 0.006 + row * 0.01 - _Time.y * 0.011) * dot(seen, 0.5) * (0.5 + 0.5 * ripple) * (0.03 + 0.45 * stir);
 
                 float aside = abs(turn - 14 + (ripple * 0.7 + small * 0.5) * calm);
-                float road = smoothstep(2.0 + near * 0.32, 0.4, aside);
+                float road = smoothstep(1.4 + near * 0.24, 0.3, aside);
                 float dash = smoothstep(0.05, 0.75, ripple * 0.65 + small * 0.55 + 0.25);
-                color += Srgb(255, 196, 210) * road * (0.16 + 0.75 * dash);
+                color += Srgb(214, 178, 190) * road * (0.08 + 0.4 * dash);
                 color = lerp(color, HazeColour(dir), 0.5 * exp(-near * 0.9));
                 return fixed4(color, 1);
             }

@@ -27,10 +27,6 @@ Material:
         m_Texture: {fileID: 2800000, guid: 247b9a2187da7d24c9b0e8771cb20dc7, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _Parts:
-        m_Texture: {fileID: 2800000, guid: f18914ddb07e47e585157d9cb77f68a2, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Baked: 9

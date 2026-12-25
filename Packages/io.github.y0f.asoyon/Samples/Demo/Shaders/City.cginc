@@ -18,5 +18,5 @@ float Moonward(float3 dir)
 
 float3 HazeColour(float3 dir)
 {
-    return lerp(Srgb(53, 49, 106), Srgb(140, 58, 120), Moonward(dir));
+    return lerp(Srgb(42, 42, 76), Srgb(94, 54, 88), Moonward(dir));
 }

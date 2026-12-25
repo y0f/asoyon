@@ -26,10 +26,7 @@ namespace Asoyon.Editor
         // The part of the atlas on each side of the shapes added next.
         public Rect Skin = AsoDemoAtlas.White;
 
-        // Without edges the panels added next get no highlight along their border.
-        public bool Edges = true;
-
-        // Extra texture coordinates for the shaders of the lamps, the city and the halos.
+        // Extra texture coordinates for the shaders of the lamps, the city and the halos. In the room: what a surface does under black light, and how strongly.
         public Vector4 Kind;
 
         public static Color32 Paint(uint rgb, float alpha = 0.1f)
@@ -57,7 +54,7 @@ namespace Asoyon.Editor
         public void Panel(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 color, Vector2? repeat = null)
         {
             Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
-            Vector2 size = Edges ? new Vector2((d - a).magnitude, (b - a).magnitude) : Vector2.zero;
+            Vector2 size = new Vector2((d - a).magnitude, (b - a).magnitude);
             int first = vertices.Count;
             int i = 0;
             foreach (Vector3 corner in new[] { a, b, c, d })
@@ -92,15 +89,12 @@ namespace Asoyon.Editor
                 float x = corner == 0 || corner == 1 ? -1f : 1f, y = corner == 0 || corner == 3 ? -1f : 1f;
                 return back + turn * new Vector3(x * (size.x / 2f - inset), y * (size.y / 2f - inset), -off);
             }
-            bool before = Edges;
-            Edges = false;
             for (int i = 0; i < 4; i++)
             {
                 int next = (i + 1) % 4;
                 Panel(P(i, 0f, 0f), P(next, 0f, 0f), P(next, 0f, deep - bevel), P(i, 0f, deep - bevel), color);
                 Panel(P(i, 0f, deep - bevel), P(next, 0f, deep - bevel), P(next, bevel, deep), P(i, bevel, deep), color);
             }
-            Edges = before;
         }
 
         public void Slab(Vector3 back, Quaternion turn, Vector2 size, float deep, Color32 color, float bevel = 0.006f)
@@ -109,65 +103,81 @@ namespace Asoyon.Editor
             Card(back + turn * Vector3.back * deep, turn, size - Vector2.one * bevel * 2f, Skin, color);
         }
 
-        // A box with sloped edges.
-        public void Bevel(Vector3 center, Vector3 size, float bevel, Color32 color)
+        // A box with sloped edges. The normals of the faces run on over the slopes, so the edges look round, and a little lighter, as if worn.
+        // With a grain the picture is wood: it runs along the axis with that number at its real size, and mirrors where it ends.
+        public void Bevel(Vector3 center, Vector3 size, float bevel, Color32 color, int grain = -1, float worn = 1.3f)
         {
             Vector3 half = size / 2f;
-            Vector3 P(int axis, Vector3 sign)
+            Color32 edge = Shade(color, worn);
+            Rect skin = Skin;
+            Vector3 Out(int axis, float side)
             {
-                Vector3 reach = half - Vector3.one * bevel;
-                reach[axis] = half[axis];
-                return center + Vector3.Scale(reach, sign);
+                Vector3 normal = Vector3.zero;
+                normal[axis] = side;
+                return normal;
             }
-            Vector3 Sign(int axis, int u, int v, float a, float b, float c)
+            int Corner(int axis, Vector3 sign, Color32 tone)
             {
-                Vector3 sign = Vector3.zero;
-                sign[axis] = a;
-                sign[u] = b;
-                sign[v] = c;
-                return sign;
-            }
-            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                bool turned = Vector3.Dot(Vector3.Cross(b - a, c - a), (a + c) / 2f - center) < 0f;
-                if (turned) Panel(d, c, b, a, color);
-                else Panel(a, b, c, d, color);
-            }
-            for (int axis = 0; axis < 3; axis++)
-            {
+                Vector3 place = half - Vector3.one * bevel;
+                place[axis] = half[axis];
+                place = Vector3.Scale(place, sign);
                 int u = (axis + 1) % 3, v = (axis + 2) % 3;
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    Quad(P(axis, Sign(axis, u, v, side, -1f, -1f)), P(axis, Sign(axis, u, v, side, -1f, 1f)), P(axis, Sign(axis, u, v, side, 1f, 1f)), P(axis, Sign(axis, u, v, side, 1f, -1f)));
-                    foreach (float other in new[] { -1f, 1f })
-                    {
-                        Vector3 low = Sign(axis, u, v, side, other, -1f), high = Sign(axis, u, v, side, other, 1f);
-                        Quad(P(axis, low), P(axis, high), P(u, high), P(u, low));
-                    }
-                }
+                if (v != grain && (u == grain || (grain < 0 ? u == 1 : size[u] > size[v]))) (u, v) = (v, u);
+                Vector2 picture = new Vector2((place[u] + half[u]) / size[u], (place[v] + half[v]) / size[v]);
+                if (grain == axis) (picture, Skin) = (new Vector2(picture.y * Mathf.Min(size[v] * 2f, 1f), picture.x * Mathf.Min(size[u] * 8f, 1f)), AsoDemoAtlas.EndGrain);
+                else if (grain >= 0) picture = new Vector2(Mathf.PingPong((place[u] + half[u]) / AsoDemoAtlas.WoodWide, 1f), Mathf.PingPong((place[v] + half[v]) / AsoDemoAtlas.WoodLong, 1f));
+                int point = Point(center + place, Out(axis, sign[axis]), tone, picture, Vector4.zero);
+                Skin = skin;
+                return point;
             }
-            foreach (float x in new[] { -1f, 1f })
+            // The parts of a side, cut where the picture turns back.
+            IEnumerable<(float, float)> Runs(int axis)
             {
-                foreach (float y in new[] { -1f, 1f })
+                List<float> cuts = new List<float> { -1f };
+                float span = axis == grain ? AsoDemoAtlas.WoodLong : AsoDemoAtlas.WoodWide;
+                if (grain >= 0) for (float at = span; at < size[axis] - bevel; at += span) cuts.Add((at - half[axis]) / (half[axis] - bevel));
+                cuts.Add(1f);
+                return cuts.Zip(cuts.Skip(1), (from, to) => (from, to));
+            }
+            foreach (float a in new[] { -1f, 1f })
+            {
+                foreach (float b in new[] { -1f, 1f })
                 {
-                    foreach (float z in new[] { -1f, 1f })
+                    foreach (float c in new[] { -1f, 1f })
                     {
-                        Vector3 sign = new Vector3(x, y, z), normal = sign.normalized;
-                        int first = vertices.Count;
-                        for (int axis = 0; axis < 3; axis++) Point(P(axis, sign), normal, color, Vector2.one * 0.5f, Vector4.zero);
-                        Face(first, first + 1, first + 2);
+                        Vector3 sign = new Vector3(a, b, c);
+                        Face(Corner(0, sign, edge), Corner(1, sign, edge), Corner(2, sign, edge));
+                    }
+                    for (int axis = 0; axis < 3; axis++)
+                    {
+                        int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                        foreach ((float from, float to) in Runs(v))
+                        {
+                            Vector3 low = Vector3.zero, high = Vector3.zero;
+                            low[axis] = high[axis] = a;
+                            low[u] = high[u] = b;
+                            low[v] = from;
+                            high[v] = to;
+                            Side(Corner(axis, low, edge), Corner(axis, high, edge), Corner(u, high, edge), Corner(u, low, edge));
+                        }
+                    }
+                }
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                    Vector3 At(float x, float y)
+                    {
+                        Vector3 sign = Out(axis, a);
+                        sign[u] = x;
+                        sign[v] = y;
+                        return sign;
+                    }
+                    foreach ((float left, float right) in Runs(u))
+                    {
+                        foreach ((float low, float high) in Runs(v)) Side(Corner(axis, At(left, low), color), Corner(axis, At(left, high), color), Corner(axis, At(right, high), color), Corner(axis, At(right, low), color));
                     }
                 }
             }
-        }
-
-        // A line of light that has the same width from every side.
-        public void Wire(Vector3 from, Vector3 to, float width, Color32 color)
-        {
-            Vector3 along = (to - from) / 2f;
-            Vector3 across = Vector3.Cross(along, Mathf.Abs(along.normalized.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
-            FlatGlow((from + to) / 2f, along * 1.12f, across * width, color);
-            FlatGlow((from + to) / 2f, along * 1.12f, Vector3.Cross(along.normalized, across) * width, color);
         }
 
         // Visible from its -z side.
@@ -181,81 +191,25 @@ namespace Asoyon.Editor
         }
 
         // The shader turns the disc to the viewer, so all corners are at the center.
-        public void Halo(Vector3 center, float radius, Color32 color, float speed = 0f, float phase = 0f)
+        // A night light stays on in the dark, and a sign stays on dimmed.
+        public void Halo(Vector3 center, float radius, Color32 color, float speed = 0f, float phase = 0f, bool night = false, bool sign = false)
         {
-            Kind = new Vector4(0f, radius, speed, phase);
-            Corners(center, Vector3.zero, Vector3.zero, color);
+            Kind = new Vector4(sign ? 3f : night ? 2f : 0f, radius, speed, phase);
+            Corners(center, color);
         }
 
         public void Rain(Vector3 center, float length, Color32 color, float speed, float phase)
         {
-            Kind = new Vector4(2f, length, speed, phase);
-            Corners(center, Vector3.zero, Vector3.zero, color);
+            Kind = new Vector4(1f, length, speed, phase);
+            Corners(center, color);
         }
 
-        public void FlatGlow(Vector3 center, Vector3 right, Vector3 up, Color32 color)
-        {
-            Kind = new Vector4(1f, 0f, 0f, 0f);
-            Corners(center, right, up, color);
-        }
-
-        // Only shows in the dark.
-        public void Phosphor(Vector3 center, Vector3 right, Vector3 up, float strength)
-        {
-            Kind = new Vector4(4f, 0f, 0f, 0f);
-            Corners(center, right, up, Paint(0x7ce6bf, strength));
-        }
-
-        // A level line of the same paint, with mitred corners.
-        public void PhosphorLine(IList<Vector3> path, float width, float strength)
-        {
-            Kind = new Vector4(4f, 0f, 0f, 0f);
-            Color32 color = Paint(0x7ce6bf, strength);
-            for (int i = 0; i < path.Count; i++)
-            {
-                Vector3 before = (path[Mathf.Max(i, 1)] - path[Mathf.Max(i, 1) - 1]).normalized, after = i < path.Count - 1 ? (path[i + 1] - path[i]).normalized : before;
-                Vector3 along = (before + after).normalized;
-                Vector3 across = Vector3.Cross(Vector3.up, along) * width / 2f / Vector3.Dot(along, before);
-                foreach (int side in new[] { -1, 1 }) pictures[Point(path[i] + across * side, Vector3.up, color, Vector2.zero, Vector4.zero)] = new Vector2(0f, side);
-                int n = vertices.Count;
-                if (i > 0) Side(n - 4, n - 3, n - 1, n - 2);
-            }
-        }
-
-        // The clock from 0 to 1 decides when the picture fails. With 0 it never does.
-        public void Sign(Vector3 center, Quaternion turn, Vector2 size, Rect picture, Color32 color, float clock)
-        {
-            Kind = new Vector4(3f, picture.width, 0f, clock);
-            Card(center, turn, size, picture, color);
-        }
-
-        public void Hologram(Vector3 center, Quaternion turn, Vector2 size, Rect picture, Color32 color, float lines, float clock)
-        {
-            Kind = new Vector4(5f, picture.width, lines, clock);
-            Card(center, turn, size, picture, color);
-        }
-
-        // A disc that covers its way again and again.
-        public void Traveller(Vector3 center, Vector3 way, float radius, Color32 color, float speed, float phase)
-        {
-            Kind = new Vector4(6f, radius, speed, phase);
-            Corners(center, Vector3.zero, Vector3.zero, color, way);
-        }
-
-        // For the shader of the lamps.
-        public void Display(Vector3 center, Quaternion turn, Vector2 size, Rect picture, Color32 color, float lines, float clock)
-        {
-            Kind = new Vector4(1f, picture.width, lines, clock);
-            Card(center, turn, size, picture, color);
-            Kind = Vector4.zero;
-        }
-
-        private void Corners(Vector3 center, Vector3 right, Vector3 up, Color32 color, Vector3 way = default)
+        private void Corners(Vector3 center, Color32 color)
         {
             int first = vertices.Count;
             foreach (Vector2 corner in new[] { new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, 1f), new Vector2(1f, -1f) })
             {
-                pictures[Point(center + right * corner.x + up * corner.y, Vector3.up, color, Vector2.zero, new Vector4(way.x, way.y, way.z, 0f))] = corner;
+                pictures[Point(center, Vector3.up, color, Vector2.zero, Vector4.zero)] = corner;
             }
             triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
         }
@@ -276,7 +230,8 @@ namespace Asoyon.Editor
             }
         }
 
-        public void Tube(IList<Vector3> path, float radius, Color32 color, int sides = 6)
+        // With an end radius the tube grows thinner or thicker along its way.
+        public void Tube(IList<Vector3> path, float radius, Color32 color, int sides = 6, float? end = null)
         {
             int first = vertices.Count;
             Vector3 across = Vector3.zero;
@@ -286,11 +241,12 @@ namespace Asoyon.Editor
                 // Carried along the path, because a new axis at each point would twist the tube shut.
                 across = (i == 0 ? Vector3.Cross(along, Mathf.Abs(along.y) > 0.9f ? Vector3.right : Vector3.up) : Vector3.ProjectOnPlane(across, along)).normalized;
                 Vector3 other = Vector3.Cross(along, across);
+                float thick = Mathf.Lerp(radius, end ?? radius, (float)i / (path.Count - 1));
                 for (int s = 0; s <= sides; s++)
                 {
                     float angle = s * Mathf.PI * 2f / sides;
                     Vector3 normal = across * Mathf.Cos(angle) + other * Mathf.Sin(angle);
-                    Point(path[i] + normal * radius, normal, color, new Vector2((float)s / sides, 0.5f), Vector4.zero);
+                    Point(path[i] + normal * thick, normal, color, new Vector2((float)s / sides, 0.5f), Vector4.zero);
                 }
             }
             for (int i = 0; i < path.Count - 1; i++)
@@ -309,36 +265,211 @@ namespace Asoyon.Editor
             return Enumerable.Range(0, steps + 1).Select(i => (float)i / steps).Select(t => Vector3.Lerp(from, to, t) + Vector3.down * slack * 4f * t * (1f - t)).ToArray();
         }
 
-        public void Soft(Vector3 center, Vector3 size, float radius, Color32 color, bool pictured = false)
+        // A cushion with round edges. Its crown is how far the two faces on that axis swell in the middle.
+        public void Soft(Vector3 center, Vector3 size, float radius, Color32 color, int crowned = -1, float crown = 0f, string without = "")
         {
-            // With pictured, the picture covers the front and the back, and its rim the sides.
             const int Steps = 3;
-            Vector3 half = size / 2f;
-            Vector3 inner = Vector3.Max(half - Vector3.one * radius, Vector3.zero);
+            Vector3 half = size / 2f, inner = half - Vector3.one * radius;
             for (int face = 0; face < 6; face++)
             {
-                int axis = face / 2, u = (axis + 1) % 3, v = (axis + 2) % 3, first = vertices.Count, line = 2 * Steps + 2;
+                if (without.Contains("rludbf"[face])) continue;
+                int axis = face / 2, u = (axis + 1) % 3, v = (axis + 2) % 3, first = vertices.Count;
+                float side = face % 2 == 0 ? 1f : -1f, swell = axis == crowned ? crown : 0f;
+                // Where each row stands on the flat part, from -1 to 1, and how far it leans over the edge.
+                int flat = swell > 0f ? 6 : 2, line = 2 * Steps + flat + 1;
+                (float at, float lean) Row(int i)
+                {
+                    if (i < Steps) return (-1f, Mathf.Tan(Mathf.PI / 4f * ((float)i / Steps - 1f)));
+                    return i > Steps + flat ? (1f, Mathf.Tan(Mathf.PI / 4f * (i - Steps - flat) / Steps)) : ((i - Steps) * 2f / flat - 1f, 0f);
+                }
                 for (int i = 0; i < line; i++)
                 {
                     for (int j = 0; j < line; j++)
                     {
-                        Vector3 corner = Vector3.zero, outward = Vector3.zero;
-                        corner[axis] = face % 2 == 0 ? inner[axis] : -inner[axis];
-                        corner[u] = i <= Steps ? -inner[u] : inner[u];
-                        corner[v] = j <= Steps ? -inner[v] : inner[v];
-                        outward[axis] = face % 2 == 0 ? 1f : -1f;
-                        outward[u] = Mathf.Tan(Mathf.PI / 4f * (i <= Steps ? (float)i / Steps - 1f : (float)(i - Steps - 1) / Steps));
-                        outward[v] = Mathf.Tan(Mathf.PI / 4f * (j <= Steps ? (float)j / Steps - 1f : (float)(j - Steps - 1) / Steps));
+                        (float a, float leanA) = Row(i);
+                        (float b, float leanB) = Row(j);
+                        float fallA = 1f - a * a, fallB = 1f - b * b;
+                        Vector3 outward = Vector3.zero, place = Vector3.zero;
+                        outward[axis] = side;
+                        outward[u] = leanA;
+                        outward[v] = leanB;
                         outward.Normalize();
-                        Vector3 reach = half - inner;
-                        Vector3 place = corner + Vector3.Scale(outward, reach);
-                        Point(center + place, outward, color, pictured ? new Vector2(place.x / size.x + 0.5f, place.y / size.y + 0.5f) : new Vector2(place[u] / size[u] + 0.5f, place[v] / size[v] + 0.5f), Vector4.zero);
+                        place[axis] = side * (inner[axis] + swell * fallA * fallA * fallB * fallB);
+                        place[u] = a * inner[u];
+                        place[v] = b * inner[v];
+                        place += outward * radius;
+                        outward[u] += swell * 4f * a * fallA * fallB * fallB / inner[u];
+                        outward[v] += swell * 4f * b * fallB * fallA * fallA / inner[v];
+                        // Mirrored in the middle, which doubles the size of the weave in the picture.
+                        Point(center + place, outward, color, new Vector2(Mathf.Abs(place[u]) / half[u], Mathf.Abs(place[v]) / half[v]), Vector4.zero);
                     }
                 }
                 for (int i = 0; i < line - 1; i++)
                 {
                     for (int j = 0; j < line - 1; j++) Side(first + i * line + j, first + i * line + j + 1, first + (i + 1) * line + j + 1, first + (i + 1) * line + j);
                 }
+            }
+        }
+
+        // The piping on the edge of such a cushion, around its face on the axis.
+        public void Piping(Vector3 center, Vector3 size, float radius, int axis, float side, Color32 color)
+        {
+            const int Steps = 6;
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            Vector3 inner = size / 2f - Vector3.one * radius;
+            Tube(Enumerable.Range(0, 4 * Steps + 5).Select(i =>
+            {
+                int corner = i / (Steps + 1) % 4;
+                float angle = (corner + i % (Steps + 1) / (float)Steps) * Mathf.PI / 2f;
+                Vector3 place = Vector3.zero;
+                place[axis] = side * (inner[axis] + radius * 0.72f);
+                place[u] = (corner == 0 || corner == 3 ? 1f : -1f) * inner[u] + Mathf.Cos(angle) * radius * 0.72f;
+                place[v] = (corner < 2 ? 1f : -1f) * inner[v] + Mathf.Sin(angle) * radius * 0.72f;
+                return center + place;
+            }).ToArray(), 0.0055f, color, 6);
+        }
+
+        // A stuffed cushion with round corners. It is fullest below the middle, where the filling has sunk, and flat where it rests.
+        // The seam runs around its outline and is returned as a path for piping.
+        public Vector3[] Pillow(float size, float thick, Color32 color)
+        {
+            const int Steps = 14;
+            Vector3 At(float x, float y, float side)
+            {
+                // Corners that are round, not pointed: the square is pulled towards a circle there.
+                float round = 1f - 0.2f * x * x * y * y, low = 0.5f - 0.5f * y;
+                float full = Mathf.Pow(Mathf.Max((1f - x * x * x * x) * (1f - y * y * y * y), 0f), 0.5f);
+                float fold = 0.035f * Mathf.Sin(7f * (x - y) + side) * Mathf.Pow(Mathf.Abs(x * y), 1.5f) + 0.03f * Mathf.Sin(3f * x + 2f * y + side);
+                float wide = 1f + 0.07f * low * (1f - x * x), tall = 1f - 0.06f * low * low;
+                return new Vector3(x * round * wide * size / 2f, y * round * tall * size / 2f, side * full * (1f + fold + 0.22f * low) * thick / 2f);
+            }
+            float Row(int i) { return Mathf.Sin(Mathf.PI / 2f * (2f * i / Steps - 1f)); }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                int first = vertices.Count;
+                for (int i = 0; i <= Steps; i++)
+                {
+                    for (int j = 0; j <= Steps; j++)
+                    {
+                        float x = Row(i), y = Row(j), nearX = Mathf.Clamp(x, -0.97f, 0.97f), nearY = Mathf.Clamp(y, -0.97f, 0.97f);
+                        Vector3 normal = Vector3.Cross(At(nearX + 0.02f, nearY, side) - At(nearX - 0.02f, nearY, side), At(nearX, nearY + 0.02f, side) - At(nearX, nearY - 0.02f, side)) * side;
+                        float seam = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+                        Point(At(x, y, side), normal, Shade(color, Mathf.Lerp(1.08f, 0.72f, Mathf.Pow(seam, 6f))), new Vector2(Mathf.Abs(x), Mathf.Abs(y)), Vector4.zero);
+                    }
+                }
+                for (int i = 0; i < Steps; i++)
+                {
+                    for (int j = 0; j < Steps; j++)
+                    {
+                        int a = first + i * (Steps + 1) + j;
+                        Side(a, a + 1, a + Steps + 2, a + Steps + 1);
+                    }
+                }
+            }
+            List<Vector3> seamed = new List<Vector3>();
+            for (int i = 0; i <= 4 * Steps; i++)
+            {
+                int edge = i / Steps % 4;
+                float along = Row(i % Steps);
+                seamed.Add(At(edge == 0 ? along : edge == 1 ? 1f : edge == 2 ? -along : -1f, edge == 0 ? -1f : edge == 1 ? along : edge == 2 ? 1f : -along, 0f));
+            }
+            return seamed.ToArray();
+        }
+
+        // A round sheet with its picture seen from above. As wood it has two halves of veneer that mirror each other.
+        public void Disc(Vector3 center, float radius, Color32 color, int sides, bool wood = false)
+        {
+            for (int half = 0; half < (wood ? 2 : 1); half++)
+            {
+                Vector2 Picture(Vector2 at) { return wood ? new Vector2(Mathf.Abs(at.x) * radius / AsoDemoAtlas.WoodWide, at.y * radius / AsoDemoAtlas.WoodLong + 0.5f) : at / 2f + Vector2.one * 0.5f; }
+                int middle = Point(center, Vector3.up, color, Picture(Vector2.zero), Vector4.zero);
+                for (int s = 0; s <= (wood ? sides / 2 : sides); s++)
+                {
+                    float angle = s * Mathf.PI * 2f / sides + (wood ? (half - 0.5f) * Mathf.PI : 0f);
+                    Vector2 at = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    Point(center + new Vector3(at.x, 0f, at.y) * radius, Vector3.up, color, Picture(at), Vector4.zero);
+                    if (s > 0) Face(middle, middle + s, middle + s + 1);
+                }
+            }
+        }
+
+        // The soft shadow below a small round thing on a plain surface: its colour runs out into that of the surface.
+        public void Pool(Vector3 center, float inner, float outer, Color32 surface)
+        {
+            const int Sides = 20;
+            int first = vertices.Count;
+            foreach ((float radius, float light) in new[] { (inner * 0.9f, 0.12f), (Mathf.Lerp(inner, outer, 0.22f), 0.35f), (Mathf.Lerp(inner, outer, 0.55f), 0.75f), (outer, 1f) })
+            {
+                for (int s = 0; s <= Sides; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / Sides;
+                    Point(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius, Vector3.up, Shade(surface, light), Vector2.one / 2f, Vector4.zero);
+                    int n = vertices.Count - 1;
+                    if (n - first > Sides && s > 0) Side(n - Sides - 2, n - Sides - 1, n, n - 1);
+                }
+            }
+        }
+
+        // A sheet with a round hole in the middle, visible from its -z side.
+        public void Hole(Vector3 center, Quaternion turn, Vector2 size, float radius, Color32 color, int sides)
+        {
+            int first = vertices.Count;
+            for (int s = 0; s <= sides; s++)
+            {
+                float angle = (s + 0.5f) * Mathf.PI * 2f / sides;
+                Vector2 way = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                // With a number of sides that divides by 8 the corners of the sheet lie between two points, so the points go to the corner.
+                Vector2 rim = way / Mathf.Max(Mathf.Abs(way.x), Mathf.Abs(way.y));
+                if (s % (sides / 4) == sides / 8 || s % (sides / 4) == sides / 8 - 1) rim = new Vector2(Mathf.Sign(way.x), Mathf.Sign(way.y));
+                foreach (Vector2 at in new[] { way * radius, Vector2.Scale(rim, size / 2f) }) Point(center + turn * new Vector3(at.x, at.y, 0f), turn * Vector3.back, color, new Vector2(at.x / size.x + 0.5f, at.y / size.y + 0.5f), Vector4.zero);
+                if (s > 0) Side(first + 2 * s - 2, first + 2 * s - 1, first + 2 * s + 1, first + 2 * s);
+            }
+        }
+
+        // A rim around a rectangle on the ground, its corners cut to meet. The outline holds (inset, height) points from the outside in.
+        public void Frame(Vector2 size, Color32 color, params Vector2[] outline)
+        {
+            Vector3 At(int corner, Vector2 point)
+            {
+                float x = corner == 0 || corner == 3 ? -1f : 1f, z = corner < 2 ? -1f : 1f;
+                return new Vector3(x * (size.x / 2f - point.x), point.y, z * (size.y / 2f - point.x));
+            }
+            for (int corner = 0; corner < 4; corner++)
+            {
+                int next = (corner + 1) % 4;
+                for (int i = 0; i < outline.Length - 1; i++) Panel(At(corner, outline[i]), At(corner, outline[i + 1]), At(next, outline[i + 1]), At(next, outline[i]), color);
+            }
+        }
+
+        // A plate with round corners, visible from its -z side: a face, a sloped edge and a side.
+        public void Pad(Vector3 center, Quaternion turn, Vector2 size, float corner, float deep, float bevel, Color32 color)
+        {
+            const int Steps = 6;
+            int around = 4 * (Steps + 1);
+            Vector3 back = turn * Vector3.back;
+            (Vector2 at, Vector2 way) Edge(int i)
+            {
+                int quarter = i / (Steps + 1) % 4;
+                float angle = (quarter + i % (Steps + 1) / (float)Steps) * Mathf.PI / 2f;
+                Vector2 way = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                return (new Vector2((quarter == 0 || quarter == 3 ? 1f : -1f) * (size.x / 2f - corner), (quarter < 2 ? 1f : -1f) * (size.y / 2f - corner)) + way * corner, way);
+            }
+            Vector2 Share(Vector2 at) { return new Vector2(at.x / size.x + 0.5f, at.y / size.y + 0.5f); }
+            int middle = Point(center + back * deep, back, color, Vector2.one / 2f, Vector4.zero), first = vertices.Count;
+            for (int i = 0; i <= around; i++)
+            {
+                (Vector2 at, Vector2 way) = Edge(i % around);
+                Vector3 outward = turn * new Vector3(way.x, way.y, 0f);
+                Vector2 inner = at - way * bevel;
+                Point(center + turn * new Vector3(inner.x, inner.y, -deep), back, color, Share(inner), Vector4.zero);
+                Point(center + turn * new Vector3(inner.x, inner.y, -deep), (back + outward * 0.4f).normalized, color, Share(inner), Vector4.zero);
+                Point(center + turn * new Vector3(at.x, at.y, bevel - deep), outward, color, Share(at), Vector4.zero);
+                Point(center + turn * new Vector3(at.x, at.y, 0f), outward, color, Share(at), Vector4.zero);
+                if (i == 0) continue;
+                int a = first + 4 * (i - 1), b = a + 4;
+                Face(middle, a, b);
+                Side(a + 1, b + 1, b + 2, a + 2);
+                Side(a + 2, b + 2, b + 3, a + 3);
             }
         }
 
@@ -359,6 +490,12 @@ namespace Asoyon.Editor
         // The outline holds (radius, height) points. A doubled point makes a hard edge.
         public void Lathe(Vector3 foot, Color32 color, int sides, params Vector2[] outline)
         {
+            Lathe(foot, color, sides, outline, null);
+        }
+
+        // With tones each point of the outline has its own share of the colour.
+        public void Lathe(Vector3 foot, Color32 color, int sides, Vector2[] outline, float[] tones)
+        {
             int first = vertices.Count;
             for (int i = 0; i < outline.Length; i++)
             {
@@ -369,7 +506,7 @@ namespace Asoyon.Editor
                 {
                     float angle = s * Mathf.PI * 2f / sides;
                     Vector3 outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                    Point(foot + outward * outline[i].x + Vector3.up * outline[i].y, outward * along.y - Vector3.up * along.x, color, new Vector2((float)s / sides, (float)i / (outline.Length - 1)), Vector4.zero);
+                    Point(foot + outward * outline[i].x + Vector3.up * outline[i].y, outward * along.y - Vector3.up * along.x, tones == null ? color : Shade(color, tones[i]), new Vector2((float)s / sides, (float)i / (outline.Length - 1)), Vector4.zero);
                 }
             }
             for (int i = 0; i < outline.Length - 1; i++)
@@ -382,11 +519,6 @@ namespace Asoyon.Editor
                     if (outline[i + 1].x > 0f) Face(a + 1, b, b + 1);
                 }
             }
-        }
-
-        public void Cylinder(Vector3 foot, float radius, float height, Color32 color, int sides = 20)
-        {
-            Lathe(foot, color, sides, new Vector2(0f, 0f), new Vector2(radius, 0f), new Vector2(radius, 0f), new Vector2(radius, height), new Vector2(radius, height), new Vector2(0f, height));
         }
 
         public void Ball(Vector3 center, Vector2 radius, Color32 color, int sides = 20, int rings = 10)
@@ -402,7 +534,7 @@ namespace Asoyon.Editor
 
         public void Ring(Vector3 center, float radius, float thickness, Color32 color, int sides = 32)
         {
-            const int Around = 8;
+            const int Around = 6;
             int first = vertices.Count;
             for (int s = 0; s < sides; s++)
             {
@@ -426,14 +558,14 @@ namespace Asoyon.Editor
         }
 
         // Folded along the middle and visible from both sides.
-        public void Leaf(Vector3 foot, float turn, float length, float lean, float width, Color32 color, bool broad)
+        public void Leaf(Vector3 foot, float turn, float length, float lean, float width, Color32 color)
         {
             int steps = length > 0.5f ? 11 : 6;
             Rect before = Skin;
-            Skin = broad ? AsoDemoAtlas.Leaf : AsoDemoAtlas.Blade;
+            Skin = AsoDemoAtlas.Leaf;
             Quaternion around = Quaternion.Euler(0f, turn, 0f);
             Vector3 outward = around * Vector3.forward, across = around * Vector3.right;
-            float stem = broad ? 0.32f : 0f;
+            const float Stem = 0.32f;
             for (int side = -1; side <= 1; side += 2)
             {
                 int first = vertices.Count;
@@ -444,8 +576,8 @@ namespace Asoyon.Editor
                     Vector3 along = outward * Mathf.Sin(bend) + Vector3.up * Mathf.Cos(bend);
                     if (i > 0) spine += along * length / steps;
                     Vector3 up = (Vector3.up * Mathf.Sin(bend) - outward * Mathf.Cos(bend)) * side;
-                    float blade = Mathf.Clamp01((t - stem) / (1f - stem));
-                    float half = i == steps ? 0f : Mathf.Max(width * (broad ? Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(blade, 0.62f)), 0.8f) : Mathf.Sin(Mathf.PI * (0.16f + 0.84f * blade))) / 2f, Mathf.Min(0.006f, width * 0.06f));
+                    float blade = Mathf.Clamp01((t - Stem) / (1f - Stem));
+                    float half = i == steps ? 0f : Mathf.Max(width * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(blade, 0.62f)), 0.8f) / 2f, Mathf.Min(0.006f, width * 0.06f));
                     Vector3 fold = up * side * half * 0.42f;
                     Color32 tone = Shade(color, 0.7f + 0.45f * t);
                     Point(spine - across * half + fold, up - across * side * 0.35f, tone, new Vector2(0.02f, t), Vector4.zero);
@@ -462,6 +594,68 @@ namespace Asoyon.Editor
             Skin = before;
         }
 
+        // Hands the triangles that face straight up to one mesh and all others to another.
+        public void Split(AsoDemoMesh level, AsoDemoMesh rest)
+        {
+            for (int i = 0; i < triangles.Count; i += 3)
+            {
+                bool flat = Enumerable.Range(i, 3).All(corner => normals[triangles[corner]].y > 0.999f);
+                AsoDemoMesh to = flat ? level : rest;
+                foreach (int corner in triangles.GetRange(i, 3))
+                {
+                    to.triangles.Add(to.vertices.Count);
+                    to.vertices.Add(vertices[corner]);
+                    to.normals.Add(normals[corner]);
+                    to.colors.Add(colors[corner]);
+                    to.pictures.Add(pictures[corner]);
+                    to.kinds.Add(to.Kind);
+                    to.faces.Add(faces[corner]);
+                }
+            }
+        }
+
+        public AsoDemoMesh Add(AsoDemoMesh other)
+        {
+            int first = vertices.Count;
+            vertices.AddRange(other.vertices);
+            normals.AddRange(other.normals);
+            colors.AddRange(other.colors);
+            pictures.AddRange(other.pictures);
+            kinds.AddRange(other.kinds);
+            faces.AddRange(other.faces);
+            triangles.AddRange(other.triangles.Select(index => index + first));
+            return this;
+        }
+
+        // Drops each triangle that turns its back on every place in the box where an eye can be.
+        public AsoDemoMesh Seen(Bounds eyes)
+        {
+            List<int> kept = new List<int>();
+            for (int i = 0; i < triangles.Count; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]], front = Vector3.Cross(vertices[triangles[i + 1]] - a, vertices[triangles[i + 2]] - a);
+                Vector3 nearest = eyes.center + Vector3.Scale(eyes.extents, new Vector3(Mathf.Sign(front.x), Mathf.Sign(front.y), Mathf.Sign(front.z)));
+                if (Vector3.Dot(front, nearest - a) > 0f) kept.AddRange(triangles.GetRange(i, 3));
+            }
+            int[] used = kept.Distinct().OrderBy(index => index).ToArray();
+            Dictionary<int, int> now = Enumerable.Range(0, used.Length).ToDictionary(i => used[i]);
+            void Keep<T>(List<T> list)
+            {
+                T[] rest = used.Select(index => list[index]).ToArray();
+                list.Clear();
+                list.AddRange(rest);
+            }
+            Keep(vertices);
+            Keep(normals);
+            Keep(colors);
+            Keep(pictures);
+            Keep(kinds);
+            Keep(faces);
+            triangles.Clear();
+            triangles.AddRange(kept.Select(index => now[index]));
+            return this;
+        }
+
         public Mesh Make(string name, AsoDemoSkin skin)
         {
             Mesh mesh = new Mesh { name = name };
@@ -471,8 +665,9 @@ namespace Asoyon.Editor
             mesh.SetColors(colors);
             mesh.SetUVs(0, pictures);
             // The second channel of the lamps belongs to the light map.
-            if (skin != AsoDemoSkin.Room) mesh.SetUVs(skin == AsoDemoSkin.Glow ? 3 : 1, kinds);
-            mesh.SetUVs(2, faces);
+            if (skin == AsoDemoSkin.Room) mesh.SetUVs(2, kinds.ConvertAll(kind => (Vector2)kind));
+            else mesh.SetUVs(skin == AsoDemoSkin.Glow ? 3 : 1, kinds);
+            if (skin == AsoDemoSkin.City) mesh.SetUVs(2, faces);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             return mesh;

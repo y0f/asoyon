@@ -52,7 +52,7 @@ namespace Asoyon.Tests
             Running a = new Running(DemoRoot);
             yield return Until(() => a.Plays && a.Title == "Big Buck Bunny", 20, "the first film");
             Scene scene = SceneManager.GetActiveScene();
-            yield return Until(() => AsoSceneProcessor.InScene<TMP_Text>(scene).Count(line => line.isActiveAndEnabled && line.text.StartsWith("These lines come from a subtitle file")) >= 2, 10, "subtitles on both screens");
+            yield return Until(() => AsoSceneProcessor.InScene<TMP_Text>(scene).Any(line => line.isActiveAndEnabled && line.text.StartsWith("These lines come from a subtitle file")), 10, "subtitles on the screen");
             yield return AsoShellRig.Wait(0.5);
             CustomRenderTexture output = (CustomRenderTexture)a.Get<AsoOutput>("outputTexture");
             Assert.IsTrue(output.useMipMap);
@@ -61,16 +61,25 @@ namespace Asoyon.Tests
             Assert.IsNotNull(Shader.GetGlobalTexture("_Udon_VideoTex"), "avatars have a picture");
 
             UdonBehaviour lamp = Item(scene, "Light Switch"), sign = Item(scene, "Link");
-            Assert.AreEqual(0f, Shader.GetGlobalFloat("_Udon_AsoDemoDark"), "a room starts lit");
-            lamp.Interact();
-            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoDark") == 1f, 5, "the dark");
+            // Both are 0 under black light, so a room looks the same before its script runs.
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_Udon_AsoDemoLit"), "a room starts dark");
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_Udon_AsoDemoPlain"), "and under black light");
             Assert.AreEqual("Lights on", lamp.InteractionText);
+            lamp.Interact();
+            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoLit") == 1f, 5, "the light");
+            Assert.AreEqual("Lights off", lamp.InteractionText);
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_Udon_AsoDemoPlain"), "a lit room has no black light");
+            lamp.Interact();
+            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoLit") == 0f, 5, "the dark");
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_Udon_AsoDemoPlain"), "a dark room for a film has no black light");
+            Assert.AreEqual("Black light", lamp.InteractionText);
             lamp.Interact();
             yield return AsoShellRig.Wait(0.3);
             lamp.Interact();
-            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoDark") == 1f, 5, "the dark, after a change of mind");
+            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoLit") == 1f && Shader.GetGlobalFloat("_Udon_AsoDemoPlain") == 1f, 5, "the light, when the next press comes during the fade");
             lamp.Interact();
-            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoDark") == 0f, 5, "the light");
+            lamp.Interact();
+            yield return Until(() => Shader.GetGlobalFloat("_Udon_AsoDemoLit") == 0f && Shader.GetGlobalFloat("_Udon_AsoDemoPlain") == 0f, 5, "the black light");
 
             GameObject panel = sign.transform.Find("Panel").gameObject;
             sign.Interact();

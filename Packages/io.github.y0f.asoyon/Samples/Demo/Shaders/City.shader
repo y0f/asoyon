@@ -1,14 +1,12 @@
 // asoyon by y0f (jonathan), https://github.com/y0f/asoyon
 // Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// uv1.x is the kind of a face: 0 and up the number of a house front, -1 a part of the atlas, -2 a road, -3 a sign,
-// -4 a wall of lights that shows slow waves in blocks.
+// uv1.x is the kind of a face: 0 and up the number of a house front, -1 a part of the atlas, -2 a road, -3 a sign.
 Shader "asoyon Demo/City"
 {
     Properties
     {
         [NoScaleOffset] _Atlas ("Atlas", 2D) = "white" {}
-        [NoScaleOffset] _Parts ("Parts", 2D) = "black" {}
     }
 
     SubShader
@@ -22,7 +20,9 @@ Shader "asoyon Demo/City"
             #pragma fragment frag
             #pragma target 3.0
             #include "City.cginc"
-            #include "Glitch.cginc"
+            #include "Dark.cginc"
+
+            sampler2D _Atlas;
 
             struct appdata
             {
@@ -31,8 +31,7 @@ Shader "asoyon Demo/City"
                 // Alpha: brightness of the edges.
                 fixed4 color : COLOR;
                 float2 uv : TEXCOORD0;
-                // Kind, seed, share of lit windows, strength of the light. For a sign the seed is its clock and the share the width
-                // of its picture in the atlas. For a wall of lights the share is the number of blocks per metre.
+                // Kind, seed, share of lit windows, strength of the light.
                 float4 kind : TEXCOORD1;
                 // Position on the face and size of the face, in metres.
                 float4 face : TEXCOORD2;
@@ -48,7 +47,6 @@ Shader "asoyon Demo/City"
                 float4 face : TEXCOORD2;
                 half3 light : TEXCOORD3;
                 half4 haze : TEXCOORD4;
-                nointerpolation float2 burst : TEXCOORD5;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -65,13 +63,12 @@ Shader "asoyon Demo/City"
                 o.uv = v.uv;
                 o.kind = v.kind;
                 o.face = v.face;
-                o.burst = v.kind.x < -2.5 ? Burst(v.kind.y) : 0;
 
                 // Pink moonlight, cyan from the other side, street light from below.
                 float moon = saturate(dot(n, float3(-0.80, 0.42, 0.42)) * 0.75 + 0.25);
                 float other = saturate(dot(n, float3(0.35, 0.1, -0.93)));
                 float street = exp(-(world.y + 75) / 26);
-                o.light = Srgb(74, 54, 112) + Srgb(255, 128, 184) * moon * moon * 1.1 + Srgb(70, 170, 205) * other * 0.55 + Srgb(255, 92, 160) * street * 0.7;
+                o.light = Srgb(62, 56, 100) + Srgb(214, 138, 184) * moon * moon + Srgb(70, 150, 185) * other * 0.5 + Srgb(214, 104, 150) * street * 0.5;
 
                 float3 to = world - _WorldSpaceCameraPos;
                 float far = length(to);
@@ -81,6 +78,13 @@ Shader "asoyon Demo/City"
                 o.haze.a = saturate(1 - (1 - veil) * (1 - saturate(low)));
                 o.haze.rgb = HazeColour(to) * lerp(0.5, 1, saturate(far / 420));
                 return o;
+            }
+
+            float Hash(float2 p)
+            {
+                float3 q = frac(float3(p.xyx) * 0.1031);
+                q += dot(q, q.yzx + 33.33);
+                return frac((q.x + q.y) * q.z);
             }
 
             // Red tail lights on one side, white headlights on the other.
@@ -102,17 +106,6 @@ Shader "asoyon Demo/City"
                 // The wet road spreads the light around each car.
                 float wet = smoothstep(0, 0.8, t) * smoothstep(1, 0.9, t) * there * (0.6 + 0.4 * sin(at.x * 0.7 + at.y * 9));
                 return Srgb(38, 25, 58) + paint * ((stroke * 1.7 + 0.12) * line_ + wet * 0.16) + Srgb(255, 150, 200) * edge * 0.8;
-            }
-
-            float3 Lights(float4 face, float2 pixel, float4 kind, float2 burst, float3 color)
-            {
-                float2 cell = face.xy * kind.z;
-                cell.x += Tear(floor(cell.y / 3), burst) * face.z * kind.z;
-                float2 wide = pixel * kind.z, at = (floor(cell) + 0.5) / (face.w * kind.z) * 5;
-                float slow = _Time.y * 0.35 + kind.y * 40;
-                float wave = 0.5 + 0.27 * sin(at.x * 1.3 + 1.7 * sin(at.y * 0.9 + slow * 0.6) + slow) + 0.23 * sin(at.y * 2.1 - slow * 0.8 + at.x * 0.6);
-                float share = saturate(wave * wave * 1.35 - 0.2), lit = Dither(share, cell, max(wide.x, wide.y));
-                return Srgb(16, 10, 28) + lerp(color, 1, 0.15 * share) * lit * kind.w;
             }
 
             fixed4 frag(v2f i) : SV_Target
@@ -140,17 +133,21 @@ Shader "asoyon Demo/City"
                 }
                 else [branch] if (i.kind.x > -1.5) color = tex2Dgrad(_Atlas, i.uv, slope.xy, slope.zw).rgb * i.color.rgb * lerp(i.light, 1, i.kind.w);
                 else [branch] if (i.kind.x > -2.5) color = Road(i.uv);
-                else [branch] if (i.kind.x < -3.5) color = Lights(i.face, pixel, i.kind, i.burst, i.color.rgb);
                 else
                 {
-                    float4 tube = Torn(i.uv, slope, i.face, i.kind.z, i.burst);
-                    color = Srgb(34, 20, 50) + i.color.rgb * tube.a * i.kind.w + tube.rgb * 0.45;
+                    float4 tube = tex2Dgrad(_Atlas, i.uv, slope.xy, slope.zw);
+                    // Under black light the signs change colour with the room.
+                    float3 gas = lerp(i.color.rgb, Palette(i.color.b * 0.4 + i.uv.y * 0.6 - _Time.y * 0.022) * 1.2, 0.75 * _Udon_AsoDemoTrip);
+                    color = Srgb(34, 20, 50) + gas * tube.a * i.kind.w + tube.rgb * 0.45;
                 }
 
                 // Highlight on the edges, at least a pixel wide and dimmed instead of thinner.
-                float2 border = min(i.face.xy, i.face.zw - i.face.xy);
-                float2 line_ = saturate((0.16 - border) / pixel + 0.5) * saturate(0.32 / pixel);
-                color += max(line_.x, line_.y) * i.color.a * i.light * 0.65;
+                [branch] if (i.color.a > 0)
+                {
+                    float2 border = min(i.face.xy, i.face.zw - i.face.xy);
+                    float2 line_ = saturate((0.16 - border) / pixel + 0.5) * saturate(0.32 / pixel);
+                    color += max(line_.x, line_.y) * i.color.a * i.light * 0.65;
+                }
                 return fixed4(lerp(color, i.haze.rgb, i.haze.a), 1);
             }
             ENDCG

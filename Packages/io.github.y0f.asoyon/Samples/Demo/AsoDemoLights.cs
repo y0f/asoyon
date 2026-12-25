@@ -7,27 +7,35 @@ using VRC.SDKBase;
 
 namespace Asoyon.Demo
 {
-    // The light switch, local to each player. The shaders read _Udon_AsoDemoDark.
+    // The light switch, local to each player: black light, lit, dark for a film. The room starts under black light,
+    // which is what the shaders show while _Udon_AsoDemoLit and _Udon_AsoDemoPlain are both 0.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoDemoLights : UdonSharpBehaviour
     {
         private const float Seconds = 1.8f;
+        private const int BlackLight = 0;
+        private const int Lit = 1;
+        private const int Dark = 2;
 
-        private bool dark;
+        private int state;
         private bool fading;
-        private float shade;
-        private int property;
+        private float lamps;
+        private float plain;
+        private int litProperty;
+        private int plainProperty;
 
         private void Start()
         {
-            property = VRCShader.PropertyToID("_Udon_AsoDemoDark");
-            VRCShader.SetGlobalFloat(property, 0f);
+            litProperty = VRCShader.PropertyToID("_Udon_AsoDemoLit");
+            plainProperty = VRCShader.PropertyToID("_Udon_AsoDemoPlain");
+            VRCShader.SetGlobalFloat(litProperty, 0f);
+            VRCShader.SetGlobalFloat(plainProperty, 0f);
         }
 
         public override void Interact()
         {
-            dark = !dark;
-            InteractionText = dark ? "Lights on" : "Lights off";
+            state = (state + 1) % 3;
+            InteractionText = state == BlackLight ? "Lights on" : state == Lit ? "Lights off" : "Black light";
             if (fading) return;
             fading = true;
             _Fade();
@@ -35,10 +43,12 @@ namespace Asoyon.Demo
 
         public void _Fade()
         {
-            float goal = dark ? 1f : 0f;
-            shade = Mathf.MoveTowards(shade, goal, Time.deltaTime / Seconds);
-            VRCShader.SetGlobalFloat(property, Mathf.SmoothStep(0f, 1f, shade));
-            fading = shade != goal;
+            float lit = state == Lit ? 1f : 0f, without = state == BlackLight ? 0f : 1f;
+            lamps = Mathf.MoveTowards(lamps, lit, Time.deltaTime / Seconds);
+            plain = Mathf.MoveTowards(plain, without, Time.deltaTime / Seconds);
+            VRCShader.SetGlobalFloat(litProperty, Mathf.SmoothStep(0f, 1f, lamps));
+            VRCShader.SetGlobalFloat(plainProperty, Mathf.SmoothStep(0f, 1f, plain));
+            fading = lamps != lit || plain != without;
             if (fading) SendCustomEventDelayedFrames(nameof(_Fade), 1);
         }
     }

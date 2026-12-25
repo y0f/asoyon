@@ -62,3 +62,5 @@ For the queue, set **Per person** on the tab **Playback** to limit how many vide
 ## How far this goes
 
 Every request is checked by the client that keeps the state of the player, not only by the buttons. This holds against people who use the normal VRChat client. It does not protect against modified clients.
+
+**Host change** on the tab Permissions sets when another client may take over keeping that state. With **Open** it may at any time. With **Strict** it may only when the current one has left or is away.

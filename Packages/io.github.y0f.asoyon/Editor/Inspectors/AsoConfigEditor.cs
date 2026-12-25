@@ -332,7 +332,7 @@ namespace Asoyon.Editor
             Field("allowlistNames", "Allowlist", "VRChat display names, exactly as shown in game. They always have full control");
             Field("grantTier", "Who can give control", "People at this level can hand control to others in the instance. Below the level that can unlock, that control ends when the player is locked");
             Field("rollCallTier", "Who can check viewers", "People at this level can ask every viewer whether the video plays for them");
-            Field("transferRule", "Host change", "Open recovers fastest when the host leaves. Strict only accepts the next host in line");
+            Field("transferRule", "Host change", "Open lets another viewer take over as host at any time. Strict only when the host has left or is away");
 
             AsoGui.Section("Allowed links");
             Field("domainFilterMode", "Filter", "Off accepts every link. Allow List accepts only the sites below, Block List refuses them");

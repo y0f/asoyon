@@ -956,6 +956,18 @@ namespace Asoyon.Tests.Sim
             Assert.AreEqual(violated, After(20) != null);
         }
 
+        [TestCase(3, 130.0, true)]
+        [TestCase(4, 130.0, false)]
+        [TestCase(4, 160.0, true)]
+        public void I20_AWaitForASlotMayLastOnePeriodLongerForEveryGrantLostBeyondThree(int lost, double waited, bool violated)
+        {
+            Probes.SetI(b, AsoK.I_LOCAL, AsoK.L_WAIT_SLOT);
+            b.User(1);
+            b.Trace.DroppedGrants += lost;
+            world.Run(waited);
+            Assert.AreEqual(violated, After(20) != null);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void I20_CountsOnlyTheTimeAClientWasAwake(bool freeze)
@@ -984,6 +996,38 @@ namespace Asoyon.Tests.Sim
             Probes.SetI(b, AsoK.I_FOLLOW_SHARED, 0);
             Probes.Do(b, k => k.Emit(AsoK.CMD_SEND_REPORT));
             Assert.IsNotNull(After(21));
+        }
+
+        [TestCase(AsoK.REP_ENDED, false, false, Description = "cleared before a new start while the client slept, and nothing plays")]
+        [TestCase(AsoK.REP_FAILED, false, false)]
+        [TestCase(AsoK.REP_ENDED, true, true, Description = "the report came after the clearing")]
+        [TestCase(AsoK.REP_READY, false, true, Description = "a ready client answers the discontinuity of the new start")]
+        public void I24_ATallyTheAuthorityClearedItselfIsOwedAgainLikeALostReport(int state, bool arrivedAfter, bool violated)
+        {
+            Authority(a);
+            Probes.SetI(a, AsoK.I_MEDIA_ID, 7);
+            Probes.SetI(a, AsoK.I_AUTH_SEQ, 9);
+            Probes.SetI(a, AsoK.I_PHASE, AsoK.PHASE_ENDED);
+            Roster(a, 0, a.Id, 0, AsoK.REP_NONE);
+            Roster(a, 1, b.Id, 0, state);
+            Tally(1, state, 5);
+            Probes.SetI(b, AsoK.I_REPORT_MEDIA_ID, 7);
+            Probes.SetI(b, AsoK.I_REPORT_STATE, state);
+            Probes.SetI(b, AsoK.I_REPORT_VALUE, 5);
+            Probes.SetI(b, AsoK.I_KNOWN_AUTH_SEQ, 9);
+            SimReport report = new SimReport { At = world.Now, MediaId = 7, AppliedMediaId = 7, State = state, Value = 5, AuthSeq = 9 };
+            report.ArrivedAt = a.Id;
+            report.ArrivedSeq = 9;
+            report.ArrivedTime = world.Now;
+            b.Trace.Reports.Add(report);
+            a.User(1);
+            b.User(1);
+            Assert.IsNull(After(24, true));
+            world.Run(1.0);
+            Tally(1, AsoK.REP_NONE, 0);
+            a.User(1);
+            if (arrivedAfter) report.ArrivedTime = world.Now + 0.1;
+            Assert.AreEqual(violated, After(24, true) != null);
         }
 
         [Test]
@@ -1194,6 +1238,28 @@ namespace Asoyon.Tests.Sim
             Probes.SetD(b, AsoK.D_LOCAL_DURATION, b.Backend.Time() + left + 0.25);
             b.Backend.Pause();
             world.Run(0.9);
+            Assert.AreEqual(violated, After(7, true) != null);
+        }
+
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(2, true)]
+        public void I07_ADecoderThatStandsAtTheEndOfARepeatedFileIsStartedAgainWithinTwoTicks(int ticks, bool violated)
+        {
+            Playing(b);
+            world.Run(6.0);
+            Anchor(b);
+            Probes.SetI(b, AsoK.I_FLAGS, AsoK.REPEAT_ONE << AsoK.F_REPEAT_SHIFT);
+            b.Backend.SetLoop(true);
+            // Its end event was lost: the decoder stands at the end, and the shared position is a second into the next pass.
+            double end = b.Backend.Time() + 0.1;
+            Probes.SetD(b, AsoK.D_DURATION, end);
+            Probes.SetD(b, AsoK.D_LOCAL_DURATION, end);
+            b.Backend.Pause();
+            world.Run(1.0);
+            Probes.SetD(b, AsoK.D_NOW_LOCAL, b.NowLocal);
+            Probes.SetD(b, AsoK.D_NOW_SERVER, b.NowServer());
+            for (int i = 0; i < ticks; i++) b.Local(AsoK.EV_TIMER, AsoK.T_TICK);
             Assert.AreEqual(violated, After(7, true) != null);
         }
 

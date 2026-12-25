@@ -232,6 +232,7 @@ namespace Asoyon.Tests.Sim
                 if (DropsLocal(ev, i0))
                 {
                     Trace.DroppedLocal++;
+                    if (ev == AsoK.EV_SLOT_GRANTED) Trace.DroppedGrants++;
                     if (tick)
                     {
                         Trace.DroppedTicks++;
@@ -621,6 +622,7 @@ namespace Asoyon.Tests.Sim
                 if (!r.IsAuthority) return;
                 sent.ArrivedAt = r.Id;
                 sent.ArrivedSeq = r.I(AsoK.I_AUTH_SEQ);
+                sent.ArrivedTime = World.Now;
             });
         }
 

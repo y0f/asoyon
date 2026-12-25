@@ -36,14 +36,15 @@ namespace Asoyon.Tests.Sim
 
         private sealed class Sample
         {
-            public int Role, MediaId, Phase, Flags, Local, EarlyTicks, FailStreak, Rev, QRev, HRev, Rouses, EntryId, QPlayingId, KnownSeq, Serials;
+            public int Role, MediaId, Phase, Flags, Local, EarlyTicks, EndTicks, FailStreak, Rev, QRev, HRev, Rouses, EntryId, QPlayingId, KnownSeq, Serials;
             public bool Confirmed, Parked;
             // The longest tick interval since the local state began, and the ticks the simulator had dropped by then.
             public double SlowestTick, TickNow;
-            public int DroppedTicks;
+            public int DroppedTicks, DroppedGrants;
             public double Duration, AbStart, AbEnd, AnchorServer, StartDelay, LocalSince, EmptySince, SkipCap, ParkedSince, KnownSince;
-            // The roster of an authority as the step left it: player ids, and each tally state or -1 for a suspended player.
-            public int[] Ids, Tallies;
+            // The roster of an authority as the step left it: player ids, each tally state or -1 for a suspended player,
+            // and the states whether suspended or not.
+            public int[] Ids, Tallies, States;
             public int[] Queue;
             public int SentEntries;
             // Whether the client knew before the step that the entry of its core was started.
@@ -65,6 +66,8 @@ namespace Asoyon.Tests.Sim
         private readonly Dictionary<int, Dictionary<int, int>> skips = new Dictionary<int, Dictionary<int, int>>();
         private readonly Dictionary<int, HashSet<string>> applied = new Dictionary<int, HashSet<string>>();
         private readonly HashSet<int> missed = new HashSet<int>();
+        // When an authority last cleared the tally of a client by itself, by authority and client.
+        private readonly Dictionary<long, double> forgot = new Dictionary<long, double>();
         private List<SimViolation> all = new List<SimViolation>();
 
         public SimChecker(SimWorld world)
@@ -132,13 +135,16 @@ namespace Asoyon.Tests.Sim
             now.SlowestTick = Math.Max(c.TickInterval, had ? prev.TickNow : 0.0);
             now.TickNow = c.TickInterval;
             now.DroppedTicks = c.Trace.DroppedTicks;
+            now.DroppedGrants = c.Trace.DroppedGrants;
             if (had && prev.Local == now.Local)
             {
                 now.LocalSince = Math.Max(prev.LocalSince, c.LastAwakeLocal);
                 now.SlowestTick = Math.Max(prev.SlowestTick, c.TickInterval);
                 now.DroppedTicks = prev.DroppedTicks;
+                now.DroppedGrants = prev.DroppedGrants;
             }
             if (now.Role == AsoK.R_AUTHORITY) Roster(c, now);
+            if (now.Role == AsoK.R_AUTHORITY && had && prev.States != null) Forgotten(c, now, prev);
             // Another writer's copy replaced its own and may lack a request it applied, so that request may be applied again.
             if (HoldsAnothersWrite(c))
             {
@@ -253,12 +259,31 @@ namespace Asoyon.Tests.Sim
             int count = c.I(AsoK.I_ROSTER_COUNT);
             now.Ids = new int[count];
             now.Tallies = new int[count];
+            now.States = new int[count];
             for (int i = 0; i < count; i++)
             {
                 now.Ids[i] = roster[i * AsoK.RS_STRIDE + AsoK.RS_ID];
                 bool suspended = (roster[i * AsoK.RS_STRIDE + AsoK.RS_FLAGS] & AsoK.RF_SUSPENDED) != 0;
-                now.Tallies[i] = suspended ? -1 : roster[i * AsoK.RS_STRIDE + AsoK.RS_TALLY_STATE];
+                now.States[i] = roster[i * AsoK.RS_STRIDE + AsoK.RS_TALLY_STATE];
+                now.Tallies[i] = suspended ? -1 : now.States[i];
             }
+        }
+
+        // The authority clears tallies by itself before a new start, on a resume and for new media. A report of the client is not that.
+        private void Forgotten(SimClient c, Sample now, Sample prev)
+        {
+            int reporter = c.LastCauseEv == AsoK.EV_NET_REPORT ? c.LastCauseArg : 0;
+            for (int i = 0; i < now.Ids.Length; i++)
+            {
+                int at = Array.IndexOf(prev.Ids, now.Ids[i]);
+                if (at < 0 || now.Ids[i] == reporter || prev.States[at] == AsoK.REP_NONE || now.States[i] != AsoK.REP_NONE) continue;
+                forgot[Pair(c.Id, now.Ids[i])] = world.Now;
+            }
+        }
+
+        private static long Pair(int authority, int client)
+        {
+            return ((long)authority << 32) | (uint)client;
         }
 
         // Counts the new media that skips against one media caused, not the skips answered RES_OK.
@@ -323,7 +348,10 @@ namespace Asoyon.Tests.Sim
                 Fail(stepped, 20, c, "L_LOADING for " + held);
             if (now.Local == AsoK.L_RETRY_WAIT && held > AsoRetry.BACKOFF_MAX * (1.0 + AsoRetry.BACKOFF_JITTER) + watch)
                 Fail(stepped, 20, c, "L_RETRY_WAIT for " + held);
-            if (now.Local == AsoK.L_WAIT_SLOT && held > 4.0 * Cfg(AsoK.CD_SLOT_WATCHDOG)) Fail(stepped, 20, c, "L_WAIT_SLOT for " + held);
+            // The watchdog asks again SLOT_WATCHDOG after a grant that never came, so the limit stands for three lost grants.
+            // Each grant event the simulator dropped beyond those allows one more period.
+            int periods = Math.Max(4, 1 + c.Trace.DroppedGrants - now.DroppedGrants);
+            if (now.Local == AsoK.L_WAIT_SLOT && held > periods * Cfg(AsoK.CD_SLOT_WATCHDOG)) Fail(stepped, 20, c, "L_WAIT_SLOT for " + held);
 
             bool following = c.Follows && (now.Flags & AsoK.F_PAUSED) == 0;
             double loop = AsoSync.LoopLength(c.Bag);
@@ -343,10 +371,19 @@ namespace Asoyon.Tests.Sim
                 Fail(stepped, 18, c, "parked in L_ENDED for " + parked + " inside a loop of " + loop);
 
             bool tickStep = c.LastCauseEv == AsoK.EV_TIMER && c.LastCauseArg == AsoK.T_TICK;
+            now.EndTicks = !StandsAtEnd(c) ? 0 : (prev == null ? 0 : prev.EndTicks) + (tickStep ? 1 : 0);
             if (!tickStep) return;
             bool early = now.Local == AsoK.L_PLAYING && c.Follows && c.I(AsoK.I_LOCAL_LIVE) == 0 && AsoSync.LocalDelay(c.Bag) > 0.05;
             now.EarlyTicks = early ? (prev == null || prev.Rouses != now.Rouses ? 0 : prev.EarlyTicks) + 1 : 0;
             if (now.EarlyTicks > 1) Fail(stepped, 7, c, "playing before the start for more than one tick");
+        }
+
+        // The decoder stopped at the end of its file while the kernel takes it to play.
+        private bool StandsAtEnd(SimClient c)
+        {
+            double localDuration = c.D(AsoK.D_LOCAL_DURATION);
+            return c.LocalState == AsoK.L_PLAYING && c.Backend.IsReady && !c.Backend.IsPlaying
+                && localDuration > 0.0 && c.Backend.Time() >= localDuration - Cfg(AsoK.CD_END_EPS);
         }
 
         private void TrackStarts(SimClient c, Sample now, Sample prev)
@@ -565,6 +602,10 @@ namespace Asoyon.Tests.Sim
             double target = AsoSync.LocalTarget(c.Bag) + (c.NowLocal - c.D(AsoK.D_NOW_LOCAL)) * speed;
             // When the file ends between two ticks, the kernel sees only in the next one that the decoder stopped or wrapped.
             if (c.D(AsoK.D_LOCAL_DURATION) > 0.0 && target >= c.D(AsoK.D_LOCAL_DURATION) - Cfg(AsoK.CD_END_EPS)) return;
+            // A backend without a loop of its own ends every pass of a repeated file with an event. When that is lost, the kernel
+            // starts the pass itself once two ticks have sampled the decoder at its end (AsoSync.LocalPlayback): until then it is no error.
+            Sample seen;
+            if (AsoSync.NativeLoop(c.Bag) && StandsAtEnd(c) && samples.TryGetValue(c.Id, out seen) && seen.EndTicks < 2) return;
             double err = Math.Abs(AsoSync.Err(c.Bag, c.Backend.Time(), target));
             double allowed = c.D(AsoK.D_TOL) + c.Backend.LandingError + world.Profile.ClockOffsetMax * 2.0 + 0.05;
             if (err > allowed) Fail(all, 7, c, "position off by " + err + ", allowed " + allowed);
@@ -591,8 +632,16 @@ namespace Asoyon.Tests.Sim
             }
             if (last.ArrivedAt == auth.Id && last.ArrivedSeq == epoch)
             {
-                Fail(all, 24, c, text + ", which the authority received");
-                return;
+                // A tally the authority cleared by itself after the report came is owed again like a lost report. Not by a ready
+                // client: that answers every discontinuity it applies, and each of these clearings comes with one.
+                double forgotAt;
+                bool forgotten = state == AsoK.REP_NONE && c.I(AsoK.I_REPORT_STATE) != AsoK.REP_READY
+                    && forgot.TryGetValue(Pair(auth.Id, c.Id), out forgotAt) && forgotAt >= last.ArrivedTime;
+                if (!forgotten)
+                {
+                    Fail(all, 24, c, text + ", which the authority received");
+                    return;
+                }
             }
             double refresh = 1.25 * Cfg(AsoK.CD_REPORT_REFRESH) + Cfg(AsoK.CD_REPORT_JITTER) + tick + SLACK;
             if (Wanted(auth.Phase) && world.Now - last.At > refresh) Fail(all, 24, c, text + ", and it was not refreshed");

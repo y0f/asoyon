@@ -83,6 +83,7 @@ namespace Asoyon.Tests.Sim
         public int AuthSeq;
         public int ArrivedAt;
         public int ArrivedSeq;
+        public double ArrivedTime;
     }
 
     public sealed class SimRaise
@@ -122,6 +123,7 @@ namespace Asoyon.Tests.Sim
         public int RequestsReceived;
         public int DroppedLocal;
         public int DroppedTicks;
+        public int DroppedGrants;
         public double LastTick;
         // When a lost tick last left more than LOCAL_GAP since the previous one: the client steps back as after a freeze.
         public double LastTickGap = double.NegativeInfinity;

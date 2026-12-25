@@ -118,6 +118,7 @@ namespace Asoyon.Editor
             foreach (AsoFinding finding in shown) Draw(finding);
             if (findings.Count == 0) AsoGui.Note(HasPlayer() ? "All good. The scene is ready to build." : "This scene has no asoyon player. Add one with GameObject > asoyon > Video Player.", MessageType.Info);
             else if (shown.Length == 0) AsoGui.Help("Nothing to show with these filters.");
+            AsoGui.Credit();
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndScrollView();
         }

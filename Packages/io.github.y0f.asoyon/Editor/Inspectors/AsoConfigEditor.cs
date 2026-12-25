@@ -77,6 +77,7 @@ namespace Asoyon.Editor
                 default: Advanced(); break;
             }
             serializedObject.ApplyModifiedProperties();
+            AsoGui.Credit();
         }
 
         // The rules walk the whole scene, so run them once a second instead of every repaint.

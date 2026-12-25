@@ -15,6 +15,7 @@ namespace Asoyon.Editor
         private static GUIStyle box;
         private static GUIStyle detailed;
         private static GUIStyle foldout;
+        private static GUIStyle credit;
         private static bool dark;
 
         // Rebuilt when the editor skin changes, because a style keeps the colours it was made with.
@@ -30,6 +31,9 @@ namespace Asoyon.Editor
             title = new GUIStyle(EditorStyles.boldLabel) { fontSize = 14 };
             box = new GUIStyle(EditorStyles.helpBox) { padding = new RectOffset(6, 6, 6, 6) };
             foldout = new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold };
+            credit = new GUIStyle(EditorStyles.miniLabel);
+            color.a = 0.5f;
+            credit.normal.textColor = credit.hover.textColor = credit.active.textColor = color;
         }
 
         public static GUIStyle HelpStyle
@@ -121,6 +125,15 @@ namespace Asoyon.Editor
             bool now = EditorGUI.Foldout(EditorGUILayout.GetControlRect(), open, label, true, foldout);
             if (now != open) SessionState.SetBool(key, now);
             return now;
+        }
+
+        // The last line of every asoyon inspector and window.
+        public static void Credit()
+        {
+            Styles();
+            GUILayout.Space(4);
+            if (GUILayout.Button(new GUIContent(AsoAssets.Credit, AsoAssets.Home), credit, GUILayout.ExpandWidth(false))) Application.OpenURL(AsoAssets.Home);
+            EditorGUIUtility.AddCursorRect(GUILayoutUtility.GetLastRect(), MouseCursor.Link);
         }
 
         public static void ObjectRow(Component item, string detail)

@@ -56,6 +56,7 @@ namespace Asoyon.Editor
             {
                 foreach (AsoScreen lit in targets) AsoIntegrationSetup.LightVolumes.CreateAreaLight(lit);
             }
+            AsoGui.Credit();
         }
 
         public static void Link(SerializedObject data, Component item, AsoConfig reference)

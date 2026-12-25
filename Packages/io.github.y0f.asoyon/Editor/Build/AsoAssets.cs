@@ -11,6 +11,8 @@ namespace Asoyon.Editor
     public static class AsoAssets
     {
         public const string Pkg = "Packages/io.github.y0f.asoyon";
+        public const string Home = "https://github.com/y0f/asoyon";
+        public const string Credit = "asoyon by y0f (jonathan)";
 
         public static string Version => UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(AsoAssets).Assembly).version;
 

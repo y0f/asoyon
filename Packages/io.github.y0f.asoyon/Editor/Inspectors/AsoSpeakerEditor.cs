@@ -30,6 +30,7 @@ namespace Asoyon.Editor
             AsoGui.Field(serializedObject, "audioLinkRole", "Role", "Main and Right feed lights and shaders. Tap is an extra, nearly silent source that keeps lights moving when a viewer mutes");
             if (speaker.audioLinkRole == AsoAudioLinkRole.Tap) Tap(speaker);
             serializedObject.ApplyModifiedProperties();
+            AsoGui.Credit();
         }
 
         private static void Tap(AsoSpeaker speaker)

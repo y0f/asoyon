@@ -61,9 +61,9 @@ namespace Asoyon.Editor
             if (behaviour is AsoLoadScheduler scheduler)
             {
                 if (Application.isPlaying) EditorGUILayout.LabelField("Loads waiting", scheduler.PendingCount.ToString());
-                return;
             }
-            if (config != null && !Application.isPlaying) Baked(behaviour);
+            else if (config != null && !Application.isPlaying) Baked(behaviour);
+            AsoGui.Credit();
         }
 
         public static string TitleOf(Type type)

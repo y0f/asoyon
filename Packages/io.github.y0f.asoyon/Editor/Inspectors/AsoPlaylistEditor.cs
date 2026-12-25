@@ -54,6 +54,7 @@ namespace Asoyon.Editor
 
             Buttons();
             if (AsoGui.Foldout("Asoyon.MobileTemplate", "Make links for Quest and phones")) Template();
+            AsoGui.Credit();
         }
 
         public void Open(int index)

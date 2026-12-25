@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Asoyon.Editor;
 using NUnit.Framework;
 using UdonSharp;
@@ -138,6 +139,23 @@ namespace Asoyon.Tests
             {
                 SessionState.EraseBool("Asoyon.Baked");
             }
+        }
+
+        [Test]
+        public void EveryInspectorAndWindowShowsTheCredit()
+        {
+            string[] drawn = Directory.GetFiles(AsoAssets.Pkg + "/Editor", "*.cs", SearchOption.AllDirectories)
+                .Where(path => Regex.IsMatch(File.ReadAllText(path), @"void (OnInspectorGUI|OnGUI)\(\)")).ToArray();
+            Assert.GreaterOrEqual(drawn.Length, 9);
+            foreach (string path in drawn) StringAssert.Contains("AsoGui.Credit();", File.ReadAllText(path), path);
+        }
+
+        [Test]
+        public void TheCreditNamesTheAuthorOfThePackage()
+        {
+            UnityEditor.PackageManager.PackageInfo package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(AsoAssets.Pkg);
+            Assert.AreEqual(package.displayName + " by " + package.author.name, AsoAssets.Credit);
+            StringAssert.StartsWith(AsoAssets.Home, package.documentationUrl);
         }
 
         [Test]

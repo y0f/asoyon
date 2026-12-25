@@ -26,7 +26,7 @@ namespace Asoyon.Editor
         public const string ScenePath = Folder + "/Demo.unity";
 
         public const string AtlasPath = Folder + "/Atlas.png";
-        private const string Address = "https://github.com/y0f/asoyon";
+        private const string Address = AsoAssets.Home;
         private const string ReflectionPath = Folder + "/Reflection.png";
         private const string DarkPath = Folder + "/Reflection Dark.png";
         private const int ReflectionSize = 1024;

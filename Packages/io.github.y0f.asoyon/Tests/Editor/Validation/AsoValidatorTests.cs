@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -84,6 +85,46 @@ namespace Asoyon.Tests
             rig.List(AsoValidatorRig.Entry("http://vimeo.com/1"));
             LogAssert.ignoreFailingMessages = true;
             Assert.IsFalse(Request(VRCSDKRequestedBuildType.Scene, BuildTarget.Android));
+        }
+
+        private static List<string> Lines(VRCSDKRequestedBuildType type)
+        {
+            List<string> lines = new List<string>();
+            Application.LogCallback keep = (text, stack, kind) =>
+            {
+                if (kind == LogType.Log && text.StartsWith("[asoyon]")) lines.Add(text);
+            };
+            IVRCSDKBuildRequestedCallback callback = new AsoValidator();
+            Application.logMessageReceived += keep;
+            try
+            {
+                callback.OnBuildRequested(type, BuildTarget.StandaloneWindows64);
+            }
+            finally
+            {
+                Application.logMessageReceived -= keep;
+            }
+            return lines;
+        }
+
+        [Test]
+        public void ABuildNamesThePlayerOnce()
+        {
+            string version = Regex.Match(File.ReadAllText(AsoAssets.Pkg + "/package.json"), "\"version\": \"([^\"]+)\"").Groups[1].Value;
+            Assert.IsNotEmpty(version);
+            // Two players, and whatever the check says about them, still give one line.
+            rig.Scene.Add();
+            LogAssert.ignoreFailingMessages = true;
+            CollectionAssert.AreEqual(new[] { "[asoyon] asoyon by y0f (jonathan), version " + version + ", https://github.com/y0f/asoyon" }, Lines(VRCSDKRequestedBuildType.Scene));
+        }
+
+        [Test]
+        public void OnlyABuildOfASceneWithAPlayerNamesIt()
+        {
+            Assert.IsEmpty(Lines(VRCSDKRequestedBuildType.Avatar));
+            LogAssert.ignoreFailingMessages = true;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Assert.IsEmpty(Lines(VRCSDKRequestedBuildType.Scene));
         }
 
         [Test]

@@ -88,7 +88,11 @@ namespace Asoyon.Editor
             using (EditorGUILayout.ScrollViewScope view = new EditorGUILayout.ScrollViewScope(scroll))
             {
                 scroll = view.scrollPosition;
-                using (new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(10, 10, 8, 10) })) Draw();
+                using (new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(10, 10, 8, 10) }))
+                {
+                    Draw();
+                    AsoGui.Credit();
+                }
             }
         }
 

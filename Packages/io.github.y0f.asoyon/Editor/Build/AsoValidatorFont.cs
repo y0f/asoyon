@@ -179,6 +179,7 @@ namespace Asoyon.Editor
                 if (GUILayout.Button("Make the font", GUILayout.Width(140), GUILayout.Height(24))) Make();
             }
             if (outcome != null) AsoGui.Note(outcome, level);
+            AsoGui.Credit();
             EditorGUILayout.EndVertical();
         }
 

@@ -771,8 +771,8 @@ namespace Asoyon.Editor
                 }
                 GUILayout.Label((lists.Length == 1 ? "1 playlist, " : lists.Length + " playlists, ") + (videos == 1 ? "1 video" : videos + " videos") + (table.Filtered ? ", " + table.Shown + " shown" : ""), EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
-                if (repeats == 0 || importing) return;
-                if (GUILayout.Button(new GUIContent(repeats == 1 ? "Select 1 repeat" : "Select " + repeats + " repeats", "Videos that an earlier video of the same playlist already plays. Press Delete to remove them"), EditorStyles.toolbarButton)) SelectRepeats();
+                if (repeats > 0 && !importing && GUILayout.Button(new GUIContent(repeats == 1 ? "Select 1 repeat" : "Select " + repeats + " repeats", "Videos that an earlier video of the same playlist already plays. Press Delete to remove them"), EditorStyles.toolbarButton)) SelectRepeats();
+                AsoGui.Credit();
             }
         }
 

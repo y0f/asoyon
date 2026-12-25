@@ -35,7 +35,9 @@ namespace Asoyon.Editor
         private static bool Allow(VRCSDKRequestedBuildType type, BuildTarget target)
         {
             if (type != VRCSDKRequestedBuildType.Scene) return true;
-            List<AsoFinding> findings = AsoValidatorRules.Check(EditorSceneManager.GetActiveScene(), target);
+            AsoValidatorScene scene = new AsoValidatorScene(EditorSceneManager.GetActiveScene(), target);
+            if (scene.Players.Count > 0) Debug.Log("[asoyon] " + AsoAssets.Credit + ", version " + AsoAssets.Version + ", " + AsoAssets.Home);
+            List<AsoFinding> findings = AsoValidatorRules.Check(scene);
             foreach (AsoFinding finding in findings)
             {
                 string line = "[asoyon] " + finding.Code + ": " + finding.Message + "\n" + AsoValidatorCodes.Page(finding.Code);

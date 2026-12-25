@@ -125,6 +125,7 @@
   "ui.state.waitslot": "รอโหลด",
   "ui.state.loading": "กำลังโหลด",
   "ui.state.retry": "โหลดไม่ได้ ลองใหม่ใน {0} วิ",
+  "ui.state.retryin": "ลองใหม่ใน {0} วิ",
   "ui.state.hold": "กำลังรอคนอื่น",
   "ui.state.buffering": "กำลังบัฟเฟอร์",
   "ui.state.paused": "หยุดชั่วคราว",

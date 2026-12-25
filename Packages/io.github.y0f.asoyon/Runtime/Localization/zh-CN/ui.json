@@ -125,6 +125,7 @@
   "ui.state.waitslot": "等待加载",
   "ui.state.loading": "正在加载",
   "ui.state.retry": "加载失败，{0} 秒后重试",
+  "ui.state.retryin": "{0} 秒后重试",
   "ui.state.hold": "正在等待其他人",
   "ui.state.buffering": "正在缓冲",
   "ui.state.paused": "已暂停",

@@ -704,6 +704,62 @@ namespace Asoyon.Tests
             }
         }
 
+        [TestCase(AsoK.L_WAIT_SLOT)]
+        [TestCase(AsoK.L_LOADING)]
+        public void AReloadForEveryoneDuringARetryTakesTheFailureBack(int local)
+        {
+            SyncRig r = Client(local, 100.0, 0.0);
+            r.I[AsoK.I_REPORT_STATE] = AsoK.REP_FAILED;
+            r.I[AsoK.I_REPORT_VALUE] = AsoK.FAIL_PLAYER;
+            r.I[AsoK.I_RELOAD_SEQ] = 5;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            Assert.AreEqual(local, r.Local, "the load goes on");
+            r.ExpectReport(AsoK.REP_TRYING);
+        }
+
+        [TestCase(AsoK.L_RETRY_WAIT, AsoK.L_WAIT_SLOT)]
+        [TestCase(AsoK.L_WAIT_SLOT, AsoK.L_WAIT_SLOT)]
+        [TestCase(AsoK.L_LOADING, AsoK.L_LOADING)]
+        public void TheSameLinkAsNewMediaDoesNotInheritTheFailure(int local, int then)
+        {
+            SyncRig r = Client(local, 100.0, 0.0);
+            r.I[AsoK.I_REPORT_STATE] = AsoK.REP_FAILED;
+            r.I[AsoK.I_REPORT_VALUE] = AsoK.FAIL_PLAYER;
+            r.I[AsoK.I_MEDIA_ID]++;
+            r.I[AsoK.I_WAIT_PRIO] = AsoK.PRIO_RETRY;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            Assert.AreEqual(then, r.Local);
+            r.ExpectReport(AsoK.REP_TRYING);
+            Assert.AreEqual(r.I[AsoK.I_MEDIA_ID], r.I[AsoK.I_REPORT_MEDIA_ID]);
+            if (then == AsoK.L_WAIT_SLOT) r.ExpectI(AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_ACTIVE);
+        }
+
+        [TestCase(AsoK.L_RETRY_WAIT, AsoK.PHASE_FAILED)]
+        [TestCase(AsoK.L_WAIT_SLOT, AsoK.PHASE_FAILED)]
+        [TestCase(AsoK.L_RETRY_WAIT, AsoK.PHASE_ENDED)]
+        public void AClientThatGaveUpKeepsItsErrorWhenTheMediaIsOver(int local, int phase)
+        {
+            SyncRig r = Client(local, 100.0, 0.0);
+            r.I[AsoK.I_REPORT_STATE] = AsoK.REP_FAILED;
+            r.I[AsoK.I_LOCAL_FAIL_CLASS] = AsoK.FAIL_PLAYER;
+            r.I[AsoK.I_PHASE] = phase;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            Assert.AreEqual(AsoK.L_STOPPED, r.Local);
+            Assert.AreEqual(AsoK.FAIL_PLAYER, r.I[AsoK.I_LOCAL_FAIL_CLASS]);
+            Assert.AreEqual(AsoK.OUT_ERROR, r.I[AsoK.I_OUT_STATE]);
+            Assert.AreEqual(0, r.I[AsoK.I_TIMER_ARMED + AsoK.T_RETRY]);
+        }
+
+        [Test]
+        public void ALoadThatFailsAfterTheMediaIsOverIsNotTriedOn()
+        {
+            SyncRig r = Client(AsoK.L_LOADING, 100.0, 0.0);
+            r.I[AsoK.I_ATTEMPT] = AsoRetry.VOD_ATTEMPTS;
+            r.I[AsoK.I_PHASE] = AsoK.PHASE_FAILED;
+            AsoLoad.Fail(r.Bag, AsoK.FAIL_TIMEOUT);
+            Assert.AreEqual(AsoK.L_STOPPED, r.Local);
+        }
+
         // Each loads the same media again: a reload, a stall, an error and another backend for everyone.
         [TestCase(0)]
         [TestCase(1)]

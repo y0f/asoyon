@@ -35,6 +35,14 @@ To use your own pictures for standby, loading and errors, open **Pictures for wa
 
 Add the second player with **GameObject > asoyon** and not with Ctrl+D. The menu gives it textures of its own. After a copy, the check offers **Make own copies**.
 
+## A player per room
+
+In a world with several rooms, a viewer needs to load only the video of the room they are in. Give the room an object with a collider, turn on **Is Trigger** and add the component **Aso Area**. With more than one player in the scene, set its **Player**.
+
+A viewer outside loads nothing and sees the standby picture. On entering, the video joins at the shared position. The queue goes on without the viewers outside, and nobody waits for them. While everyone is outside, a video whose length is not known yet waits, and it starts when the first viewer enters.
+
+A player can have several areas, and an area can have several colliders: a viewer who touches any of them loads the video. An area that is switched off counts as empty. An area without a collider that has **Is Trigger** on stops the build with [ASO0017](codes.md#aso0017).
+
 ## More than one control panel
 
 Drag the prefab `Controls` from `Packages/io.github.y0f.asoyon/Runtime/Prefabs/Parts` into the scene. With several players in the scene, set the **Player** of its component **Aso UI**.

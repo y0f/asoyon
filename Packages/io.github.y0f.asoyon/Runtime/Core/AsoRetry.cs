@@ -5,6 +5,9 @@ namespace Asoyon.Core
     {
         public const int VOD_ATTEMPTS = 4;
         public const int LIVE_ATTEMPTS = 10;
+        // The attempts a file repeats after its plan. Each waits BACKOFF_MAX.
+        public const int VOD_SLOW_FIRST = 6;
+        public const int VOD_SLOW_LAST = 8;
         public const int RATE_LIMITED_FREE = 6;
         public const int STALL_MAX = 2;
         public const int STALL_STEP_MAX = 5;
@@ -36,7 +39,7 @@ namespace Asoyon.Core
             }
             if (failClass < AsoK.FAIL_RATE_LIMITED || failClass > AsoK.FAIL_STREAM_END) failClass = AsoK.FAIL_UNKNOWN;
 
-            if (failClass == AsoK.FAIL_RATE_LIMITED && rateLimitedRun < RATE_LIMITED_FREE)
+            if (failClass == AsoK.FAIL_RATE_LIMITED && rateLimitedRun < RATE_LIMITED_FREE && (liveOrMaybeLive || a <= VOD_ATTEMPTS))
             {
                 return Retry(failClass, a, 0, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
             }
@@ -59,14 +62,21 @@ namespace Asoyon.Core
             {
                 if (a == 1 && otherBackendCanPlay) return Retry(failClass, 2, 1, false, hasAlt, true);
                 if (a <= 2 && hasAlt) return Retry(failClass, 3, 2, false, true, otherBackendCanPlay);
-                return Stop(failClass);
+                return KeepTrying(failClass, a, hasAlt, otherBackendCanPlay);
             }
 
             if (a < max) return Retry(failClass, a + 1, a, liveOrMaybeLive, hasAlt, otherBackendCanPlay);
-            if (!liveOrMaybeLive) return Stop(failClass);
+            if (!liveOrMaybeLive) return KeepTrying(failClass, a, hasAlt, otherBackendCanPlay);
             // A stream can come back at any time. The attempt alternates past the limit, so the alternate keeps its turn.
             int next = a == max + 1 ? max + 2 : max + 1;
             return GivenUp(Retry(AsoK.FAIL_STREAM_OFFLINE, next, next - 1, true, hasAlt, false), a == max);
+        }
+
+        // The fault can be this viewer's alone and pass while the others still watch. The other backend and the alternate keep their turns.
+        private static int KeepTrying(int failClass, int attempt, bool hasAlt, bool otherBackendCanPlay)
+        {
+            int next = attempt >= VOD_SLOW_FIRST && attempt < VOD_SLOW_LAST ? attempt + 1 : VOD_SLOW_FIRST;
+            return GivenUp(Retry(failClass, next, next - 1, false, hasAlt, otherBackendCanPlay), attempt <= VOD_ATTEMPTS);
         }
 
         // The client goes on by itself, but the instance need not wait for it.
@@ -186,11 +196,11 @@ namespace Asoyon.Core
             {
                 if (hasAlt && nextAttempt % 2 == 0) plan |= AsoK.PLAN_USE_ALT;
             }
-            else if (nextAttempt == 2)
+            else if (nextAttempt % VOD_ATTEMPTS == 2)
             {
                 if (otherBackendCanPlay) plan |= AsoK.PLAN_OTHER_BACKEND;
             }
-            else if (nextAttempt == 3)
+            else if (nextAttempt % VOD_ATTEMPTS == 3)
             {
                 if (hasAlt) plan |= AsoK.PLAN_USE_ALT;
             }

@@ -17,6 +17,8 @@ namespace Asoyon.Core
         private const double CORE_OUTSTANDING_MAX = 2.0;
         private const double CORE_RETRY = 1.0;
         private const double STAGE_STALE = 5.0;
+        // Longer than an instance lasts, and exact in the float it is sent as.
+        public const double START_HELD = 1000000000.0;
         private const double TIMER_PAD = 0.02;
 
         public static int Precheck(object[] bag, int kind, int[] argI, double[] argD, object[] argO, int callerId, int callerFlags)
@@ -913,6 +915,20 @@ namespace Asoyon.Core
             bd[AsoK.D_ANCHOR_SERVER] = bd[AsoK.D_NOW_SERVER];
             bd[AsoK.D_START_DELAY] = ((double[])bag[AsoK.BAG_CFG_D])[AsoK.CD_START_MAX_WAIT];
             Touch(bag);
+        }
+
+        // With every viewer away nobody can load, so the start gets no deadline: one write instead of one every few seconds.
+        public static void HoldStart(object[] bag)
+        {
+            double[] bd = (double[])bag[AsoK.BAG_D];
+            bd[AsoK.D_ANCHOR_SERVER] = bd[AsoK.D_NOW_SERVER];
+            bd[AsoK.D_START_DELAY] = START_HELD;
+            Touch(bag);
+        }
+
+        public static bool StartHeld(object[] bag)
+        {
+            return ((double[])bag[AsoK.BAG_D])[AsoK.D_START_DELAY] >= START_HELD / 2.0;
         }
 
         public static void Reanchor(object[] bag)

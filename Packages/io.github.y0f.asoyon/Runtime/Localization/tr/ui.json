@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Yükleme bekleniyor",
   "ui.state.loading": "Yükleniyor",
   "ui.state.retry": "Yüklenmedi, {0} sn sonra yeniden denenecek",
+  "ui.state.retryin": "{0} sn sonra yeniden denenecek",
   "ui.state.hold": "Diğerleri bekleniyor",
   "ui.state.buffering": "Arabelleğe alınıyor",
   "ui.state.paused": "Duraklatıldı",

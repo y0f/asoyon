@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Đang chờ tải",
   "ui.state.loading": "Đang tải",
   "ui.state.retry": "Không tải được, thử lại sau {0} giây",
+  "ui.state.retryin": "Thử lại sau {0} giây",
   "ui.state.hold": "Đang chờ những người khác",
   "ui.state.buffering": "Đang đệm",
   "ui.state.paused": "Đã tạm dừng",

@@ -24,6 +24,8 @@ namespace Asoyon
 
         // The scheduler writes this program variable before it sends _AsoLoadSlotGranted.
         public int asoGrantBackendKey;
+        // The Aso Areas of this player that the local viewer stands in.
+        [NonSerialized] public int areasInside;
 
         private object[] _bag;
         private int[] _bagI;

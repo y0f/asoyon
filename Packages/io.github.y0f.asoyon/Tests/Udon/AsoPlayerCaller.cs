@@ -47,6 +47,7 @@ namespace Asoyon.Tests
                 case "get_SharedPosition": result = player.SharedPosition; break;
                 case "get_UserOffset": result = player.UserOffset; break;
                 case "get_FollowsShared": result = player.FollowsShared; break;
+                case "get_LocalLoading": result = player.LocalLoading; break;
                 case "get_LocalPaused": result = player.LocalPaused; break;
                 case "get_UrlChoice": result = player.UrlChoice; break;
                 case "get_LocalBackend": result = player.LocalBackend; break;
@@ -129,6 +130,7 @@ namespace Asoyon.Tests
                 case "SetLocalVariant": player.SetLocalVariant((int)args[0], (bool)args[1]); break;
                 case "SetUrlChoice": player.SetUrlChoice((int)args[0]); break;
                 case "SetFollowShared": player.SetFollowShared((bool)args[0]); break;
+                case "SetLocalLoading": player.SetLocalLoading((bool)args[0]); break;
                 case "LocalSetPaused": player.LocalSetPaused((bool)args[0]); break;
                 case "LocalSeek": player.LocalSeek((float)args[0]); break;
                 case "_AddListener": player._AddListener((AsoListener)args[0]); break;

@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Menunggu giliran memuat",
   "ui.state.loading": "Memuat",
   "ui.state.retry": "Tidak termuat, coba lagi dalam {0} dtk",
+  "ui.state.retryin": "Coba lagi dalam {0} dtk",
   "ui.state.hold": "Menunggu yang lain",
   "ui.state.buffering": "Buffering",
   "ui.state.paused": "Dijeda",

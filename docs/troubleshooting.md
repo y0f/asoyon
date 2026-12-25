@@ -18,7 +18,7 @@ The controls name the reason:
 | This did not play for anyone. A host can start it again. | Ask someone who may play videos to press **Reload** |
 | The server did not answer. Press Reload. | Press **Reload**. If it stays, the site is slow or blocks VRChat |
 
-**Reload** loads the video again for you. **Reload for all** under **Host** in the settings does it for everyone. When the video failed for everyone, **Reload** also starts it again for everyone.
+When a video plays for others and not for you, the player keeps trying about once a minute. The controls then show the reason from the table, followed by **Trying again in ... s**. **Reload** loads the video again for you at once. **Reload for all** under **Host** in the settings does it for everyone. When the video failed for everyone, **Reload** also starts it again for everyone.
 
 ## It plays for some people only
 
@@ -28,7 +28,7 @@ If only Quest and phone viewers fail, add a **Mobile link** and check that both 
 
 ## Picture and sound are not in step
 
-Press **Resync** (F7 on desktop). If one device is always early or late, set **Sync offset** in the settings, up to 5 seconds either way. Live streams have no shared time, so viewers can be some seconds apart.
+Press **Resync** (F7 on desktop). For a live stream it loads the stream again for you. If one device is always early or late, set **Sync offset** in the settings, up to 5 seconds either way. Live streams have no shared time, so viewers can be some seconds apart.
 
 ## The buttons are grey
 

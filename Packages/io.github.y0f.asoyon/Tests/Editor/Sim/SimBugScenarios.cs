@@ -473,7 +473,7 @@ namespace Asoyon.Tests.Sim
             Start(2);
             W.Media[A] = SimMedia.Dead(videoError);
             Auth.PlayUrl(A);
-            Until(() => All(AsoK.L_STOPPED) || Auth.Phase == AsoK.PHASE_FAILED, 400.0, "the retry plan ends");
+            Until(() => W.Clients.TrueForAll(c => c.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED) || Auth.Phase == AsoK.PHASE_FAILED, 400.0, "the retry plan ends");
             foreach (SimClient c in W.Clients) Assert.AreNotEqual(AsoK.FAIL_NONE, c.I(AsoK.I_LOCAL_FAIL_CLASS));
             Holds(6, 20);
         }

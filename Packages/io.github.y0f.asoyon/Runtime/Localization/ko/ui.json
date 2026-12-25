@@ -125,6 +125,7 @@
   "ui.state.waitslot": "불러오기 대기 중",
   "ui.state.loading": "불러오는 중",
   "ui.state.retry": "불러오지 못함, {0}초 후 다시 시도",
+  "ui.state.retryin": "{0}초 후 다시 시도",
   "ui.state.hold": "다른 사람을 기다리는 중",
   "ui.state.buffering": "버퍼링 중",
   "ui.state.paused": "일시정지됨",

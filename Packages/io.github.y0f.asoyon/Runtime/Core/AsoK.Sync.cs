@@ -12,6 +12,7 @@ namespace Asoyon.Core
         public const int USER_FOLLOW = 7;
         public const int USER_LOCAL_PAUSE = 8;
         public const int USER_LOCAL_SEEK = 9;
+        public const int USER_AWAY = 10;
 
         public const int I_LOCAL = 64;
         public const int I_APPLIED_MEDIA_ID = 65;
@@ -41,6 +42,7 @@ namespace Asoyon.Core
         public const int I_SEEN_TITLE = 89;
         public const int I_SEEN_SUBS = 90;
         public const int I_LEAD_LEARNED = 91;
+        public const int I_AWAY = 92;
 
         public const int D_NOW_SERVER = 16;
         public const int D_NOW_LOCAL = 17;

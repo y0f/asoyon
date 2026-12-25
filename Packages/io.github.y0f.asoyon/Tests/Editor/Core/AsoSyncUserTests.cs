@@ -134,14 +134,67 @@ namespace Asoyon.Tests
             r.ExpectI(AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_USER);
         }
 
-        [TestCase(AsoK.L_NONE)]
-        [TestCase(AsoK.L_STOPPED)]
-        public void AViewerChoiceDoesNotStartALoadByItself(int local)
+        [Test]
+        public void AViewerChoiceDoesNotStartALoadByItself()
+        {
+            SyncRig r = Client(AsoK.L_NONE);
+            User(r, AsoK.USER_BACKEND, AsoK.BACKEND_UNITY, 0.0);
+            Assert.AreEqual(AsoK.L_NONE, r.Local);
+            r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+        }
+
+        [TestCase(AsoK.USER_BACKEND, AsoK.BACKEND_UNITY, AsoK.L_STOPPED)]
+        [TestCase(AsoK.USER_URL_CHOICE, AsoK.URL_ALT, AsoK.L_STOPPED)]
+        [TestCase(AsoK.USER_BACKEND, AsoK.BACKEND_UNITY, AsoK.L_RETRY_WAIT)]
+        public void AViewerChoiceAfterAFailureLoadsWithAWholePlan(int kind, int intValue, int local)
         {
             SyncRig r = Client(local);
-            User(r, AsoK.USER_BACKEND, AsoK.BACKEND_UNITY, 0.0);
-            Assert.AreEqual(local, r.Local);
+            r.I[AsoK.I_ATTEMPT] = 4;
+            User(r, kind, intValue, 0.0);
+            Assert.AreEqual(AsoK.L_WAIT_SLOT, r.Local);
+            Assert.AreEqual(1, r.I[AsoK.I_ATTEMPT]);
+            r.ExpectI(AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_USER);
+        }
+
+        [TestCase(AsoK.L_PLAYING, 1, 0, true)]
+        [TestCase(AsoK.L_PLAYING, 0, 0, false, Description = "a viewer who does not follow")]
+        [TestCase(AsoK.L_HOLD, 1, AsoK.F_PAUSED, false, Description = "the resume loads it at the live edge anyway")]
+        [TestCase(AsoK.L_LOADING, 1, 0, false, Description = "a load is already under way")]
+        public void ResyncOfAStreamLoadsItAgain(int local, int follow, int flags, bool loads)
+        {
+            SyncRig r = Client(local);
+            r.I[AsoK.I_FLAGS] |= flags;
+            r.D[AsoK.D_DURATION] = -1.0;
+            r.I[AsoK.I_FOLLOW_SHARED] = follow;
+            User(r, AsoK.USER_RESYNC, 0, 0.0);
+            if (loads) r.ExpectI(AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_USER);
+            else r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+        }
+
+        [TestCase(AsoK.L_WAIT_SLOT)]
+        [TestCase(AsoK.L_LOADING)]
+        [TestCase(AsoK.L_PLAYING)]
+        [TestCase(AsoK.L_RETRY_WAIT)]
+        [TestCase(AsoK.L_STOPPED)]
+        public void AViewerWhoGoesAwayUnloadsAndLoadsAgainOnTheReturn(int local)
+        {
+            SyncRig r = Client(local);
+            User(r, AsoK.USER_AWAY, 1, 0.0);
+            Assert.AreEqual(AsoK.L_NONE, r.Local);
+            Assert.AreEqual(AsoK.OUT_STANDBY, r.I[AsoK.I_OUT_STATE]);
+            Assert.AreEqual(AsoK.REP_AWAY, r.I[AsoK.I_REPORT_STATE]);
+            r.Expect(AsoK.CMD_LOAD_CANCEL);
+            r.Expect(AsoK.CMD_BACKEND_STOP);
             r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+            foreach (int kind in new[] { AsoK.USER_RELOAD, AsoK.USER_RESYNC, AsoK.USER_BACKEND })
+            {
+                User(r, kind, 1, 0.0);
+                Assert.AreEqual(AsoK.L_NONE, r.Local, "kind " + kind);
+                r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+            }
+            User(r, AsoK.USER_AWAY, 0, 0.0);
+            Assert.AreEqual(AsoK.L_WAIT_SLOT, r.Local);
+            Assert.AreEqual(AsoK.REP_TRYING, r.I[AsoK.I_REPORT_STATE]);
         }
 
         [TestCase(AsoK.L_PLAYING, 0)]

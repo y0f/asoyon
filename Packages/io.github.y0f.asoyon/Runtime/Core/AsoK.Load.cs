@@ -8,6 +8,7 @@ namespace Asoyon.Core
         public const int REP_READY = 2;
         public const int REP_FAILED = 3;
         public const int REP_ENDED = 4;
+        public const int REP_AWAY = 5;
 
         public const int SLOT_READY = 0;
         public const int SLOT_ERROR = 1;

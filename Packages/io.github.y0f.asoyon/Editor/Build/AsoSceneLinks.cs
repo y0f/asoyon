@@ -20,12 +20,13 @@ namespace Asoyon.Editor
             public readonly List<AsoOverlay> Overlays = new List<AsoOverlay>();
             public readonly List<AsoListener> Listeners = new List<AsoListener>();
             public readonly List<AsoGraphBridge> Bridges = new List<AsoGraphBridge>();
+            public readonly List<AsoArea> Areas = new List<AsoArea>();
             public readonly List<AsoLocalizedText> Texts = new List<AsoLocalizedText>();
 
             // Behaviours that serve this player but are not part of it.
             public IEnumerable<UdonSharpBehaviour> Receivers()
             {
-                return Panels.Cast<UdonSharpBehaviour>().Concat(Shortcuts).Concat(Overlays).Concat(Bridges);
+                return Panels.Cast<UdonSharpBehaviour>().Concat(Shortcuts).Concat(Overlays).Concat(Bridges).Concat(Areas);
             }
         }
 
@@ -48,6 +49,7 @@ namespace Asoyon.Editor
             Collect(scene, links => links.Shortcuts, shortcuts => Config(shortcuts.player) ?? OfPanel(shortcuts));
             Collect(scene, links => links.Overlays, overlay => Config(overlay.player) ?? OfPanel(overlay));
             Collect(scene, links => links.Bridges, bridge => Config(bridge.player));
+            Collect(scene, links => links.Areas, area => Config(area.player));
             Collect(scene, links => links.Texts, OfPanel);
 
             foreach (AsoPlayerParts parts in players)

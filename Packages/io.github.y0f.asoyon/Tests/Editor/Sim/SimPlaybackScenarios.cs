@@ -467,12 +467,12 @@ namespace Asoyon.Tests.Sim
             double cap = AsoGate.SkipCap(Auth.Bag);
             SimClient trying = Viewer;
             trying.Backend.Overrides[LONG] = new SimMedia { Outcomes = new[] { SimMedia.TIMEOUT } };
-            // The skip follows within a tick of the last client stopping, so poll often enough to see the stop first.
+            // The skip follows within a tick of the last client giving up, so poll often enough to see that first.
             bool gaveUp = false;
             while (W.Now - from < cap - 5.0 && !gaveUp)
             {
                 Run(0.1);
-                gaveUp = trying.LocalState == AsoK.L_STOPPED;
+                gaveUp = trying.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED;
                 if (!gaveUp) NoAdvance(media, next, "skipped " + (W.Now - from) + " s after the error");
             }
             Until(() => Auth.I(AsoK.I_ENTRY_ID) == next, cap + 60.0, "skipped once nobody can play it");
@@ -1035,16 +1035,236 @@ namespace Asoyon.Tests.Sim
             Assert.AreEqual(AsoK.REP_READY, silent.Trace.Reports[silent.Trace.Reports.Count - 1].State, "the second player did report; nothing arrived");
         }
 
+        [TestCase(SimMedia.ERR_PLAYER)]
+        [TestCase(SimMedia.ERR_INVALID_URL)]
+        public void ViewerWhoseFileFailsPlaysItOnceItWorksAgain(int videoError)
+        {
+            Start(3);
+            int media = PlayAll(LONG), next = Queued(B);
+            SimClient viewer = Viewer;
+            viewer.Backend.Overrides[LONG] = SimMedia.Dead(videoError);
+            viewer.Backend.Fail(videoError);
+            Until(() => viewer.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED, 100.0, "the viewer gives up");
+            Run(150.0);
+            NoAdvance(media, next, "the others watch");
+            Assert.AreEqual(AsoK.REP_FAILED, viewer.I(AsoK.I_REPORT_STATE));
+            viewer.Backend.Overrides.Remove(LONG);
+            Until(() => viewer.LocalState == AsoK.L_PLAYING, 85.0, "the next try plays");
+            NoAdvance(media, next);
+            Holds(6, 8, 20);
+        }
+
+        [Test]
+        public void RetriesEndWithTheMediaTheyAreFor()
+        {
+            Start(3);
+            W.Media[A] = SimMedia.Dead(SimMedia.ERR_PLAYER);
+            Auth.PlayUrl(A);
+            Until(() => Auth.Phase == AsoK.PHASE_FAILED, 200.0, "nobody can play it and nothing is next");
+            Run(5.0);
+            double from = W.Now;
+            Run(200.0);
+            Assert.AreEqual(0, Loads(from));
+            Holds(6, 20);
+        }
+
+        [Test]
+        public void TheSameLinkTwiceIsTriedTwice()
+        {
+            Start(1);
+            W.Media[A] = SimMedia.Dead(SimMedia.ERR_PLAYER);
+            Auth.PlayUrl(A);
+            int next = Queued(A);
+            Until(() => Auth.I(AsoK.I_ENTRY_ID) == next, 200.0, "the first entry is skipped");
+            double from = W.Now;
+            Until(() => Auth.Phase == AsoK.PHASE_FAILED, 200.0, "the second fails too");
+            Assert.AreEqual(AsoRetry.VOD_ATTEMPTS, Loads(from));
+            Assert.AreEqual(AsoK.L_STOPPED, Auth.LocalState);
+        }
+
+        [Test]
+        public void ResyncOfAStreamReloadsItForThatViewerOnly()
+        {
+            Start(3);
+            PlayAll(LIVE);
+            SimClient viewer = Viewer;
+            double from = W.Now;
+            viewer.User(AsoK.USER_RESYNC);
+            Until(() => viewer.Backend.LoadsSince(from) == 1 && AllOn(LIVE), 20.0, "the stream plays again");
+            Assert.AreEqual(1, Loads(from));
+        }
+
+        [Test]
+        public void ViewerWhoJoinsOutsideLoadsNothingUntilTheReturn()
+        {
+            Start(2);
+            int media = PlayAll(LONG), next = Queued(B);
+            SimClient joiner = W.Join();
+            joiner.User(AsoK.USER_AWAY, 1);
+            Run(60.0);
+            Assert.AreEqual(0, joiner.Backend.LoadsSince(0.0));
+            Assert.AreEqual(new[] { 2, 2 }, new[] { Tallies()[0], Tallies()[1] });
+            joiner.User(AsoK.USER_AWAY, 0);
+            Until(() => AllOn(LONG), 20.0, "the joiner plays");
+            Run(5.0);
+            Assert.AreEqual(Auth.Backend.Time(), joiner.Backend.Time(), 0.5);
+            Assert.AreEqual(3, Tallies()[0]);
+            NoAdvance(media, next);
+            Holds(6, 8);
+        }
+
+        [Test]
+        public void OwnerOutsideKeepsTheClockAndTheQueue()
+        {
+            Start(3);
+            SimClient owner = Auth;
+            owner.User(AsoK.USER_AWAY, 1);
+            Run(1.0);
+            owner.PlayUrl(A);
+            Until(() => Viewers.TrueForAll(c => c.LocalState == AsoK.L_PLAYING), 15.0, "the start does not wait for the owner");
+            int next = Queued(B);
+            Until(() => owner.I(AsoK.I_ENTRY_ID) == next, 400.0, "the queue moves on");
+            Until(() => Viewers.TrueForAll(c => c.LocalState == AsoK.L_PLAYING), 15.0, "the next video plays");
+            Assert.AreEqual(0, owner.Backend.LoadsSince(0.0));
+            Assert.AreSame(owner, Auth);
+            Holds(5, 8);
+        }
+
+        [Test]
+        public void EveryoneOutsideAtTheEndMovesTheQueueOn()
+        {
+            Start(3);
+            PlayAll(A);
+            int next = Queued(LONG);
+            Run(10.0);
+            foreach (SimClient c in W.Clients) c.User(AsoK.USER_AWAY, 1);
+            Run(AsoK.DEF_FAIL_SKIP_CAP / 2.0);
+            Until(() => Auth.I(AsoK.I_ENTRY_ID) == next, 400.0, "the clock ends the video");
+            double from = W.Now;
+            Run(AsoK.DEF_FAIL_SKIP_CAP + 60.0);
+            Assert.AreEqual(next, Auth.I(AsoK.I_ENTRY_ID), "nobody failed, so nothing is skipped");
+            Assert.AreEqual(0, Loads(from));
+            Viewer.User(AsoK.USER_AWAY, 0);
+            Until(() => Viewer.LocalState == AsoK.L_PLAYING, 20.0, "it starts for the first who enters");
+            Assert.AreEqual(next, Auth.I(AsoK.I_ENTRY_ID));
+            Holds(5, 8);
+        }
+
+        [Test]
+        public void TheNextOwnerOutsideEndsTheVideoToo()
+        {
+            Start(3);
+            PlayAll(A);
+            int next = Queued(LONG);
+            Run(10.0);
+            foreach (SimClient c in W.Clients) c.User(AsoK.USER_AWAY, 1);
+            Run(2.0);
+            SimClient viewer = Viewer;
+            W.Leave(Auth);
+            Until(() => viewer.I(AsoK.I_ENTRY_ID) == next, 400.0, "the clock ends the video");
+            Run(5.0);
+            Assert.AreEqual(0, Tallies()[0]);
+            Holds(5, 8);
+        }
+
+        // The next video starts LOADING with nobody to load it.
+        private int HeldWithEveryoneOutside()
+        {
+            Start(3);
+            PlayAll(A);
+            int next = Queued(LONG);
+            Run(10.0);
+            foreach (SimClient c in W.Clients) c.User(AsoK.USER_AWAY, 1);
+            Until(() => Auth.I(AsoK.I_ENTRY_ID) == next, 400.0, "the clock ends the video");
+            Until(() => AsoAuthority.StartHeld(Auth.Bag), 2.0 * AsoK.DEF_START_MAX_WAIT, "the start is held");
+            Run(5.0);
+            return next;
+        }
+
+        private void StaysHeld(int next, double seconds)
+        {
+            SimClient auth = Auth;
+            int writes = auth.Trace.SerialCount(AsoK.SYNC_CORE);
+            Run(seconds);
+            Assert.AreSame(auth, Auth);
+            Assert.AreEqual(writes, auth.Trace.SerialCount(AsoK.SYNC_CORE), "the held start is not written again");
+            Assert.AreEqual(next, auth.I(AsoK.I_ENTRY_ID));
+            Assert.AreEqual(AsoK.PHASE_LOADING, auth.Phase);
+            Assert.IsTrue(Flag(auth, AsoK.F_START_PENDING));
+        }
+
+        private void StartsFor(SimClient viewer, int next)
+        {
+            viewer.User(AsoK.USER_AWAY, 0);
+            Until(() => viewer.LocalState == AsoK.L_PLAYING, 20.0, "it starts for the first who enters");
+            Assert.AreEqual(next, Auth.I(AsoK.I_ENTRY_ID));
+            Assert.IsFalse(Flag(Auth, AsoK.F_START_PENDING));
+            Assert.Less(viewer.Backend.Time(), 5.0, "it starts at the beginning");
+            Run(5.0);
+            Assert.AreEqual(AsoSync.RawPosition(Auth.Bag), viewer.Backend.Time(), 0.5);
+        }
+
+        [Test]
+        public void EveryoneOutsideHoldsTheNextStartWithoutWriting()
+        {
+            int next = HeldWithEveryoneOutside();
+            StaysHeld(next, 3600.0);
+            StartsFor(Viewer, next);
+            Holds(5, 7, 8);
+        }
+
+        [Test]
+        public void HeldStartBeginsForTheOwnerToo()
+        {
+            int next = HeldWithEveryoneOutside();
+            StartsFor(Auth, next);
+            Holds(5, 7, 8);
+        }
+
+        [Test]
+        public void NextOwnerKeepsTheStartHeld()
+        {
+            int next = HeldWithEveryoneOutside();
+            W.Leave(Auth);
+            Until(() => W.Authority() != null && W.Authority().I(AsoK.I_CONFIRMED) != 0, 60.0, "a viewer acts as authority");
+            Run(3.0 * AsoK.DEF_START_MAX_WAIT);
+            Assert.IsTrue(AsoAuthority.StartHeld(Auth.Bag));
+            StaysHeld(next, 3600.0);
+            StartsFor(Viewer, next);
+            Holds(5, 7, 8);
+        }
+
+        [Test]
+        public void QuickLeaveAndReturnJoinsAtTheSharedPosition()
+        {
+            Start(3);
+            int media = PlayAll(LONG), next = Queued(B);
+            Run(30.0);
+            SimClient viewer = Viewer;
+            for (int i = 0; i < 3; i++)
+            {
+                viewer.User(AsoK.USER_AWAY, 1);
+                Run(0.3);
+                viewer.User(AsoK.USER_AWAY, 0);
+                Run(0.3);
+            }
+            Until(() => AllOn(LONG), 30.0, "the viewer is back");
+            Run(5.0);
+            Assert.AreEqual(Auth.Backend.Time(), viewer.Backend.Time(), 0.5);
+            NoAdvance(media, next);
+            Holds(6, 8);
+        }
+
         [Test]
         public void OneLostFailedReportIsRepeated()
         {
             Start(3);
             SimClient auth = Auth;
             int lost = 0;
-            auth.EventFault = name => name == "NetReport" && Viewers.TrueForAll(c => c.LocalState == AsoK.L_STOPPED) && lost++ < 2 ? -1.0 : 0.0;
+            auth.EventFault = name => name == "NetReport" && Viewers.TrueForAll(c => c.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED) && lost++ < 2 ? -1.0 : 0.0;
             auth.PlayUrl(DEAD);
             int next = Queued(A);
-            Until(() => Viewers.TrueForAll(c => c.LocalState == AsoK.L_STOPPED), 100.0, "the viewers hard-stop");
+            Until(() => Viewers.TrueForAll(c => c.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED), 100.0, "the viewers give up");
             double stopped = W.Now;
             Until(() => Auth.I(AsoK.I_ENTRY_ID) == next, AsoK.DEF_FAIL_SKIP_CAP + 60.0, "the playlist continues");
             Assert.Greater(W.Now - stopped, 0.0);

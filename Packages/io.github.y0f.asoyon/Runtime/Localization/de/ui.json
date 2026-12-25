@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Warten auf das Laden",
   "ui.state.loading": "Wird geladen",
   "ui.state.retry": "Nicht geladen, neuer Versuch in {0} s",
+  "ui.state.retryin": "Neuer Versuch in {0} s",
   "ui.state.hold": "Warten auf die anderen",
   "ui.state.buffering": "Wird gepuffert",
   "ui.state.paused": "Pausiert",

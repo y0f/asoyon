@@ -125,6 +125,7 @@
   "ui.state.waitslot": "読み込み待ち",
   "ui.state.loading": "読み込み中",
   "ui.state.retry": "読み込めませんでした。{0}秒後に再試行",
+  "ui.state.retryin": "{0}秒後に再試行",
   "ui.state.hold": "ほかの人を待っています",
   "ui.state.buffering": "バッファ中",
   "ui.state.paused": "一時停止中",

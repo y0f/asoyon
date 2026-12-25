@@ -15,6 +15,8 @@ All notable changes to this package are listed here. The format follows [Keep a 
 - A lock, and a permission level for every action.
 - Several screens and speakers, 3D and 360 video, and a shared video texture.
 - The playlist editor, with imports from YouTube and from files.
+- Areas for worlds with several rooms: viewers outside do not load the video.
+- A video that failed for one viewer is tried again about once a minute while the others watch.
 - Set-up for AudioLink, LTCGI, VRC Light Volumes and VRSL.
 - Listeners, hooks, link filters and an Udon Graph bridge for your own scripts.
 - A check of the scene before every build, and page links such as YouTube in the editor's play mode.

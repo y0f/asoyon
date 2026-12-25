@@ -172,7 +172,8 @@ namespace Asoyon.Core
             int[] bi = BI(bag);
             double[] bd = BD(bag);
             int mediaId = bi[AsoK.I_MEDIA_ID];
-            bool wantLoad = mediaId != 0 && Active(bi[AsoK.I_PHASE]);
+            bool away = bi[AsoK.I_AWAY] != 0;
+            bool wantLoad = mediaId != 0 && Active(bi[AsoK.I_PHASE]) && !away;
             // The authority starts the successor in the step in which the media ended, so the phase never shows the end.
             bool playedOut = bi[AsoK.I_LOCAL] == AsoK.L_ENDED && bi[AsoK.I_FOLLOW_SHARED] != 0 && Active(bi[AsoK.I_SEEN_PHASE])
                 && !SeenLoop(bag);
@@ -219,8 +220,11 @@ namespace Asoyon.Core
                 bi[AsoK.I_APPLIED_MEDIA_ID] = mediaId;
                 if (bi[AsoK.I_LOAD_MEDIA_ID] != 0) bi[AsoK.I_LOAD_MEDIA_ID] = mediaId;
                 ResetMedia(bag);
-                if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED) SetLocal(bag, AsoK.L_NONE);
+                bool failed = bi[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED;
+                if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED || (failed && Waiting(bi[AsoK.I_LOCAL]))) SetLocal(bag, AsoK.L_NONE);
                 AsoLoad.RekeyReport(bag);
+                // The new media has its own plan. With the old failure it would be skipped before it was tried.
+                if (failed && bi[AsoK.I_LOCAL] == AsoK.L_LOADING) AsoLoad.SetReport(bag, AsoK.REP_TRYING, 0);
                 forced = true;
                 if (playedOut) Raise(bag, AsoK.RAISE_END, 0, 0, 0.0);
                 Raise(bag, AsoK.RAISE_MEDIA_CHANGED, mediaId, 0, 0.0);
@@ -240,10 +244,14 @@ namespace Asoyon.Core
                     else AsoLoad.SendReport(bag);
                 }
                 else if (wantLoad && ReloadHelps(bag)) AsoLoad.Reload(bag, AsoK.PRIO_ACTIVE);
+                // A load that is already under way counts as the new try, and the failure before it no longer stands.
+                else if (wantLoad && bi[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED) AsoLoad.SetReport(bag, AsoK.REP_TRYING, 0);
             }
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.STOPPED_LATCH)) if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED) SetLocal(bag, AsoK.L_NONE);
 #endif
+
+            if (away && mediaId != 0) AsoLoad.SetReport(bag, AsoK.REP_AWAY, 0);
 
             int local = bi[AsoK.I_LOCAL];
             if (wantLoad && local == AsoK.L_NONE)
@@ -251,12 +259,14 @@ namespace Asoyon.Core
                 AsoLoad.BeginLoad(bag);
                 return;
             }
-            if (!wantLoad && (local == AsoK.L_WAIT_SLOT || local == AsoK.L_RETRY_WAIT))
+            if (!wantLoad && Waiting(local))
             {
                 Emit(bag, AsoK.CMD_LOAD_CANCEL, bi[AsoK.I_ACTIVE_BACKEND], 0, 0.0);
                 AsoKernel.CancelTimer(bag, AsoK.T_RETRY);
-                SetLocal(bag, AsoK.L_NONE);
-                local = AsoK.L_NONE;
+                // A client that gave up shows its error until the next media.
+                if (bi[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED) AsoLoad.ShowStopped(bag, bi[AsoK.I_LOCAL_FAIL_CLASS]);
+                else SetLocal(bag, AsoK.L_NONE);
+                local = bi[AsoK.I_LOCAL];
             }
             // Nothing is loaded or wanted: without this the screen keeps the loading state of a cancelled load.
             if (!wantLoad && local == AsoK.L_NONE && bi[AsoK.I_OUT_STATE] != AsoK.OUT_STANDBY) Output(bag, AsoK.OUT_STANDBY);
@@ -864,7 +874,7 @@ namespace Asoyon.Core
             int[] bi = BI(bag);
             double[] bd = BD(bag);
             int local = bi[AsoK.I_LOCAL];
-            bool wanted = bi[AsoK.I_MEDIA_ID] != 0 && Active(bi[AsoK.I_PHASE]);
+            bool wanted = bi[AsoK.I_MEDIA_ID] != 0 && Active(bi[AsoK.I_PHASE]) && bi[AsoK.I_AWAY] == 0;
             bool follow = bi[AsoK.I_FOLLOW_SHARED] != 0;
 
             if (kind == AsoK.USER_OFFSET)
@@ -875,7 +885,9 @@ namespace Asoyon.Core
             }
             else if (kind == AsoK.USER_RESYNC)
             {
-                ApplyCore(bag, true, true);
+                // A stream has no shared position to seek to. A new load starts at its live edge.
+                if (wanted && follow && Backed(local) && !Paused(bag) && AsoLoad.LocalLive(bag)) AsoLoad.Reload(bag, AsoK.PRIO_USER);
+                else ApplyCore(bag, true, true);
             }
             else if (kind == AsoK.USER_RELOAD)
             {
@@ -906,7 +918,9 @@ namespace Asoyon.Core
                         return;
                     }
                 }
-                if (wanted && local != AsoK.L_NONE && local != AsoK.L_STOPPED) AsoLoad.Reload(bag, AsoK.PRIO_USER);
+                if (!wanted || local == AsoK.L_NONE) return;
+                AsoLoad.RearmRetry(bag);
+                AsoLoad.Reload(bag, AsoK.PRIO_USER);
             }
             else if (kind == AsoK.USER_FOLLOW)
             {
@@ -921,6 +935,17 @@ namespace Asoyon.Core
                 bi[AsoK.I_LOCAL_PAUSED] = 0;
                 bd[AsoK.D_RESUME_AT] = AsoK.NO_TIME;
                 if (Backed(local)) ApplyDiscontinuity(bag, Cfg(bag, AsoK.CD_APPLY_EPS), false);
+            }
+            else if (kind == AsoK.USER_AWAY)
+            {
+                bool value = intValue != 0;
+                if (value == (bi[AsoK.I_AWAY] != 0)) return;
+                bi[AsoK.I_AWAY] = value ? 1 : 0;
+                if (value) AsoLoad.Unload(bag);
+                else AsoLoad.ClearReport(bag);
+                ApplyCore(bag, true, false);
+                // Nothing to load, but the authority must count this viewer again.
+                if (bi[AsoK.I_REPORT_STATE] == AsoK.REP_NONE) AsoLoad.SendReport(bag);
             }
             else if (kind == AsoK.USER_LOCAL_PAUSE)
             {
@@ -975,7 +1000,7 @@ namespace Asoyon.Core
             return ((int[])bag[AsoK.BAG_CFG_I])[index];
         }
 
-        private static bool Active(int phase)
+        public static bool Active(int phase)
         {
             return phase == AsoK.PHASE_LOADING || phase == AsoK.PHASE_PLAYING;
         }
@@ -983,6 +1008,11 @@ namespace Asoyon.Core
         private static bool Backed(int local)
         {
             return local == AsoK.L_HOLD || local == AsoK.L_PLAYING || local == AsoK.L_ENDED;
+        }
+
+        private static bool Waiting(int local)
+        {
+            return local == AsoK.L_WAIT_SLOT || local == AsoK.L_RETRY_WAIT;
         }
 
         private static bool Paused(object[] bag)

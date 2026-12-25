@@ -60,6 +60,19 @@ namespace Asoyon.Editor
             }
         }
 
+        public static void MakeTriggers(Collider[] colliders)
+        {
+            foreach (Collider collider in colliders)
+            {
+                Change(collider, () =>
+                {
+                    // Unity refuses a trigger on a mesh collider that is not convex.
+                    if (collider is MeshCollider mesh) mesh.convex = true;
+                    collider.isTrigger = true;
+                });
+            }
+        }
+
         public static void Open(AsoConfig config, AsoConfigTab tab)
         {
             AsoConfigEditor.Tab = tab;

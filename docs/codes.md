@@ -72,7 +72,7 @@ The player draws the video into Custom Render Textures. One of them was deleted,
 
 **Something belongs to no player.** Error. The build stops.
 
-A screen, speaker, control panel or Aso Graph Bridge does not know which player it belongs to. With one player in the scene it finds that player by itself. With more players you have to choose.
+A screen, speaker, control panel, Aso Area or Aso Graph Bridge does not know which player it belongs to. With one player in the scene it finds that player by itself. With more players you have to choose.
 
 **What to do:** Press **Select** and set the player in the inspector, or make the object a child of the player.
 
@@ -131,6 +131,16 @@ The SDK has no script for AVPro in the editor. asoyon needs a small file for it 
 During the build the number of scripts in the scene changed in a way that asoyon did not do. The world could then behave differently for some viewers.
 
 **What to do:** Build again. If it returns, look for an editor script or package that adds or removes Udon scripts during the build. If you have none, please report it.
+
+## ASO0017
+
+**An area has no trigger.** Error. The build stops.
+
+An Aso Area notices a viewer who walks into a collider on the same object that has **Is Trigger** on. This area has no collider, or only solid ones, so it would notice nobody.
+
+In a world that was built anyway, such an area keeps nobody out: the player loads the video for every viewer, as it does without areas.
+
+**What to do:** Press **Turn on Is Trigger**. If the object has no collider, add one that covers the room, such as a Box Collider, and turn on **Is Trigger**.
 
 ## ASO0019
 

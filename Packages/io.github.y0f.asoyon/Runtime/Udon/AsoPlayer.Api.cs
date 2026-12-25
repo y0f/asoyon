@@ -266,6 +266,15 @@ namespace Asoyon
             }
         }
 
+        public bool LocalLoading
+        {
+            get
+            {
+                _EnsureInit();
+                return _bagI[AsoK.I_AWAY] == 0;
+            }
+        }
+
         public bool LocalPaused
         {
             get
@@ -326,6 +335,16 @@ namespace Asoyon
             {
                 _EnsureInit();
                 return _bagI[AsoK.I_LOCAL_FAIL_CLASS];
+            }
+        }
+
+        // The attempts of the plan are used up. This viewer tries on at long intervals, and the others do not wait.
+        public bool LocalGaveUp
+        {
+            get
+            {
+                _EnsureInit();
+                return _bagI[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED;
             }
         }
 
@@ -887,6 +906,14 @@ namespace Asoyon
         {
             _EnsureInit();
             _PostUser(AsoK.USER_FOLLOW, follow ? 1 : 0, 0f);
+            _Pump();
+        }
+
+        // Off: this viewer loads nothing, and the others do not wait for them. Sync stays on, so an owner keeps the shared clock.
+        public void SetLocalLoading(bool load)
+        {
+            _EnsureInit();
+            _PostUser(AsoK.USER_AWAY, load ? 0 : 1, 0f);
             _Pump();
         }
 

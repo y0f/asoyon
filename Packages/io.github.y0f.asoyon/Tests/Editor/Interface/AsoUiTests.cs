@@ -225,12 +225,22 @@ namespace Asoyon.Tests
         {
             twin["AsoPlayer.IsLive"] = true;
             Draw();
-            foreach (int k in new[] { AsoUI.K_AB, AsoUI.K_SPEED, AsoUI.K_REPEAT, AsoUI.K_SUBTITLES, AsoUI.K_RESYNC }) Assert.IsFalse(Usable(k), "key " + k);
+            foreach (int k in new[] { AsoUI.K_AB, AsoUI.K_SPEED, AsoUI.K_REPEAT, AsoUI.K_SUBTITLES }) Assert.IsFalse(Usable(k), "key " + k);
             Assert.IsTrue(Usable(AsoUI.K_PLAY));
+            Assert.IsTrue(Usable(AsoUI.K_RESYNC));
             Assert.IsTrue(ui.liveMark[ui.Slot].activeSelf);
             Assert.AreEqual(ui.palette[AsoUI.PAL_SEL], ui.seekTrack[ui.Slot].color);
             Assert.IsFalse(ui.seekSlider[ui.Slot].interactable);
             Assert.AreEqual("", Text(AsoUI.T_DURATION));
+        }
+
+        [Test]
+        public void APausedStreamHasNothingToResync()
+        {
+            twin["AsoPlayer.IsLive"] = true;
+            twin["AsoPlayer.IsPaused"] = true;
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_RESYNC));
         }
 
         [TestCase(AsoK.ACT_PAUSE, AsoUI.K_PLAY)]
@@ -544,6 +554,17 @@ namespace Asoyon.Tests
             yield return Case("RetryWaitsForASlot", "Rate limited, retrying in 5 s", "LocalState", AsoK.L_WAIT_SLOT, "LocalFailClass", AsoK.FAIL_RATE_LIMITED, "RetrySeconds", 4.6f);
             yield return Case("OfflineAndChecking", "Stream offline, checking again in 60 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STREAM_OFFLINE, "RetrySeconds", 59.5f);
             yield return Case("KeepsStalling", "Slow connection, trying again in 11 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STALL, "RetrySeconds", 10.5f);
+            yield return Case("EarlyRetry", "Did not load, retrying in 6 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_TIMEOUT, "RetrySeconds", 5.2f);
+            yield return Case("SlowRetryNamesTheReason", "The server did not answer. Press Reload. Trying again in 55 s",
+                "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_TIMEOUT, "LocalGaveUp", true, "RetrySeconds", 54.2f);
+            yield return Case("SlowRetryOfABadLink", "This link does not work. Check it or try another. Trying again in 60 s",
+                "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_INVALID, "LocalGaveUp", true, "RetrySeconds", 59.5f);
+            yield return Case("SlowRetryWaitsForASlot", "The video player failed. Press Reload. Trying again in 5 s",
+                "LocalState", AsoK.L_WAIT_SLOT, "LocalFailClass", AsoK.FAIL_PLAYER, "LocalGaveUp", true, "RetrySeconds", 4.6f);
+            yield return Case("SlowRetryOfAStream", "Stream offline, checking again in 60 s",
+                "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STREAM_OFFLINE, "LocalGaveUp", true, "RetrySeconds", 59.5f);
+            yield return Case("SlowRetryAfterStalls", "Slow connection, trying again in 11 s",
+                "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STALL, "LocalGaveUp", true, "RetrySeconds", 10.5f);
             yield return Case("SecondAttempt", "Loading", "LocalState", AsoK.L_LOADING, "LocalFailClass", AsoK.FAIL_TIMEOUT);
             yield return Case("Blocked", "This host needs Allow Untrusted URLs", "LocalState", AsoK.L_STOPPED, "LocalFailClass", AsoK.FAIL_BLOCKED);
             yield return Case("Offline", "Stream offline. Press Reload when it is back.", "LocalState", AsoK.L_STOPPED, "LocalFailClass", AsoK.FAIL_STREAM_OFFLINE);

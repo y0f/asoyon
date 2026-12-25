@@ -43,7 +43,7 @@ Each returns a request id, or -1 when it was refused at once. `LastRefusal` then
 
 A call from inside a network event is refused and returns -1. Otherwise one player could act with the permissions of another.
 
-These methods change only the local viewer: `_Resync()`, `_ReloadLocal()`, `SetUserOffset(seconds)`, `SetFollowShared(follow)`, `Audio._SetVolume(volume)` and `Audio._SetMuted(muted)`. When the video failed for everyone, `_ReloadLocal()` calls `_ReloadForEveryone()` instead.
+These methods change only the local viewer: `_Resync()`, `_ReloadLocal()`, `SetUserOffset(seconds)`, `SetFollowShared(follow)`, `SetLocalLoading(load)`, `Audio._SetVolume(volume)` and `Audio._SetMuted(muted)`. When the video failed for everyone, `_ReloadLocal()` calls `_ReloadForEveryone()` instead. `SetLocalLoading(false)` unloads the video and loads nothing more until `SetLocalLoading(true)`, which joins at the shared position. The others do not wait for a viewer who loads nothing. An [Aso Area](screens-and-speakers.md#a-player-per-room) calls it for you.
 
 Useful properties: `UrlMain`, `Title`, `Phase`, `IsPaused`, `IsLive`, `IsLocked`, `LocalTier`, `Duration`, `SharedPosition`, `RepeatMode`, `ListIndex`, `TrackIndex`, `VideoTexture`, and `CanDo(action)` with an `AsoK.ACT_*` value. `LocalTier` is an `AsoK.TIER_*` value. Get the picture from `VideoTexture`: reading it once keeps the texture up to date from then on.
 
@@ -91,7 +91,7 @@ Place it below the player, or add it to **Listeners** on the tab **Integrations*
 | `OnAsoLoading(p)`, `OnAsoReady(p)` | This viewer's video loads, is ready |
 | `OnAsoPlay(p)`, `OnAsoPause(p)`, `OnAsoSeek(p, seconds)` | Shared playback changed |
 | `OnAsoEnd(p)`, `OnAsoStop(p)` | The video ended by itself, was stopped |
-| `OnAsoError(p, failClass)`, `OnAsoRetry(p, failClass, delay)` | This viewer's video failed, will be tried again. A stream or a slow connection is still tried again after the error. See `AsoK.FAIL_*` |
+| `OnAsoError(p, failClass)`, `OnAsoRetry(p, failClass, delay)` | This viewer's video failed, will be tried again. After the error a video is still tried again about once a minute, unless its link is blocked or cannot play on this device. See `AsoK.FAIL_*` |
 | `OnAsoLiveChanged(p, live)`, `OnAsoDurationChanged(p, seconds)`, `OnAsoTitleChanged(p, title)` | Facts about the video |
 | `OnAsoSpeedChanged(p, speed)`, `OnAsoRepeatChanged(p, mode, shuffle)`, `OnAsoABChanged(p, start, end)`, `OnAsoVideoModeChanged(p, stereo, projection)` | Shared settings |
 | `OnAsoLockChanged(p, locked)` | Locked, unlocked, or someone was given or lost control |

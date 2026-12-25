@@ -321,7 +321,7 @@ namespace Asoyon.Tests.Sim
             double watch = (2.0 + c.Trace.DroppedTicks - now.DroppedTicks) * Math.Max(now.SlowestTick, tick) + Cfg(AsoK.CD_TIMER_LATE) + SLACK;
             if (now.Local == AsoK.L_LOADING && held > Cfg(AsoK.CD_LOAD_TIMEOUT) + watch)
                 Fail(stepped, 20, c, "L_LOADING for " + held);
-            if (now.Local == AsoK.L_RETRY_WAIT && held > 60.0 + watch)
+            if (now.Local == AsoK.L_RETRY_WAIT && held > AsoRetry.BACKOFF_MAX * (1.0 + AsoRetry.BACKOFF_JITTER) + watch)
                 Fail(stepped, 20, c, "L_RETRY_WAIT for " + held);
             if (now.Local == AsoK.L_WAIT_SLOT && held > 4.0 * Cfg(AsoK.CD_SLOT_WATCHDOG)) Fail(stepped, 20, c, "L_WAIT_SLOT for " + held);
 

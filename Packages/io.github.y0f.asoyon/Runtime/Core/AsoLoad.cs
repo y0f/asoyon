@@ -64,6 +64,11 @@ namespace Asoyon.Core
             AsoKernel.Emit(bag, AsoK.CMD_RAISE, AsoK.RAISE_SWITCH_FAILED, Other(back), choice > 0 ? 1 : 0, 0.0, null);
         }
 
+        private static bool SwitchPending(int[] bagI)
+        {
+            return bagI[AsoK.I_SWITCH_BACK] != 0 && bagI[AsoK.I_SWITCH_BACK] != bagI[AsoK.I_PICKED_BACKEND];
+        }
+
         private static void SwitchBack(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
@@ -83,6 +88,22 @@ namespace Asoyon.Core
             // It played on this backend a moment ago, so a remembered failure does not count.
             AsoRetry.ForgetDead(bag, bagI[AsoK.I_URL_HASH]);
             Reload(bag, AsoK.PRIO_ACTIVE);
+        }
+
+        // A viewer away from the player loads nothing until the return.
+        public static void Unload(object[] bag)
+        {
+            int[] bagI = (int[])bag[AsoK.BAG_I];
+            KeepPosition(bag);
+            InvalidateLoad(bag);
+            AsoKernel.CancelTimer(bag, AsoK.T_HOLD);
+            AsoKernel.CancelTimer(bag, AsoK.T_WRAP);
+            AsoKernel.CancelTimer(bag, AsoK.T_RETRY);
+            AsoKernel.CancelTimer(bag, AsoK.T_SPEED);
+            RearmRetry(bag);
+            bagI[AsoK.I_SPEED_RELOAD_PENDING] = 0;
+            bagI[AsoK.I_LOCAL_FAIL_CLASS] = AsoK.FAIL_NONE;
+            SetLocal(bag, AsoK.L_NONE);
         }
 
         public static void BeginLoad(object[] bag)
@@ -171,6 +192,8 @@ namespace Asoyon.Core
             bagD[AsoK.D_LOCAL_DURATION] = 0.0;
             LatchDuration(bag);
             bagI[AsoK.I_LOCAL_FAIL_CLASS] = AsoK.FAIL_NONE;
+            // A retry after the plan may have loaded a URL that Fail had remembered as dead.
+            AsoRetry.ForgetDead(bag, AsoUrl.Hash(UrlText(bag, bagI[AsoK.I_PICKED_URL_SLOT])));
             // The retry plan of a file tries the other backend by itself.
             if (bagI[AsoK.I_SWITCH_BACK] == bagI[AsoK.I_ACTIVE_BACKEND] && bagI[AsoK.I_PICKED_BACKEND] != bagI[AsoK.I_SWITCH_BACK])
             {
@@ -300,11 +323,20 @@ namespace Asoyon.Core
             int plan = AsoRetry.Next(failClass, attempt, bagI[AsoK.I_STALL_COUNT], bagI[AsoK.I_RATE_LIMITED_RUN], live,
                 hasAlt, CanPlay(bag, Other(picked), text));
             int planClass = (plan >> AsoK.PLAN_CLASS_SHIFT) & 0xF;
-            if ((plan & AsoK.PLAN_RETRY) == 0)
+            bool stops = (plan & AsoK.PLAN_RETRY) == 0;
+            bool givenUp = stops || (plan & AsoK.PLAN_REPORT_FAILED) != 0;
+            // The media can end while a load is under way, and then no later change would end the retries.
+            if (givenUp && !AsoSync.Active(bagI[AsoK.I_PHASE])) stops = true;
+            // Not FAIL_BLOCKED: the viewer can turn on "Allow Untrusted URLs" at any time, and the world is not told.
+            if (givenUp && AsoRetry.IsPermanent(planClass) && planClass != AsoK.FAIL_BLOCKED) AsoRetry.RememberDead(bag, AsoUrl.Hash(text));
+            if (stops)
             {
-                // Not FAIL_BLOCKED: the viewer can turn on "Allow Untrusted URLs" at any time, and the world is not told.
-                if (AsoRetry.IsPermanent(planClass) && planClass != AsoK.FAIL_BLOCKED) AsoRetry.RememberDead(bag, AsoUrl.Hash(text));
                 Stop(bag, planClass);
+                return;
+            }
+            if (givenUp && !live && SwitchPending(bagI))
+            {
+                SwitchBack(bag);
                 return;
             }
 
@@ -342,7 +374,8 @@ namespace Asoyon.Core
             int[] bagI = (int[])bag[AsoK.BAG_I];
             if (bagI[AsoK.I_LOCAL] != AsoK.L_RETRY_WAIT) return;
             if (bagI[AsoK.I_RETRY_BACKEND] == AsoK.BACKEND_AUTO) Pick(bag);
-            int failClass = Blocked(bag, bagI[AsoK.I_RETRY_URL_SLOT], false);
+            // The plan goes on with a URL it has itself remembered as dead.
+            int failClass = Blocked(bag, bagI[AsoK.I_RETRY_URL_SLOT], true);
             if (failClass != AsoK.FAIL_NONE)
             {
                 Stop(bag, failClass);
@@ -535,17 +568,22 @@ namespace Asoyon.Core
         private static void Stop(object[] bag, int failClass)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];
-            if (bagI[AsoK.I_SWITCH_BACK] != 0 && bagI[AsoK.I_SWITCH_BACK] != bagI[AsoK.I_PICKED_BACKEND])
+            if (SwitchPending(bagI))
             {
                 SwitchBack(bag);
                 return;
             }
-            bagI[AsoK.I_LOCAL_FAIL_CLASS] = failClass;
-            SetLocal(bag, AsoK.L_STOPPED);
+            ShowStopped(bag, failClass);
             SetReport(bag, AsoK.REP_FAILED, failClass);
+            AsoKernel.Emit(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, failClass, 0, 0.0, null);
+        }
+
+        public static void ShowStopped(object[] bag, int failClass)
+        {
+            ((int[])bag[AsoK.BAG_I])[AsoK.I_LOCAL_FAIL_CLASS] = failClass;
+            SetLocal(bag, AsoK.L_STOPPED);
             Output(bag, failClass == AsoK.FAIL_BLOCKED ? AsoK.OUT_BLOCKED
                 : failClass == AsoK.FAIL_RATE_LIMITED ? AsoK.OUT_RATE_LIMITED : AsoK.OUT_ERROR);
-            AsoKernel.Emit(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, failClass, 0, 0.0, null);
         }
 
         private static void SetLocal(object[] bag, int state)

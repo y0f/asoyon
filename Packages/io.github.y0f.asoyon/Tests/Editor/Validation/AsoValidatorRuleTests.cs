@@ -122,6 +122,15 @@ namespace Asoyon.Tests
                 rig.Scene.Add();
                 rig.Add<MeshRenderer>().gameObject.AddComponent<AsoScreen>().config = rig.Config;
             }));
+            yield return ByHand(Right(Error("ASO0009", "an area between two players", rig =>
+            {
+                rig.Scene.Add();
+                rig.Add<BoxCollider>().gameObject.AddUdonSharpComponent<AsoArea>();
+            }), rig =>
+            {
+                rig.Scene.Add();
+                rig.Add<BoxCollider>().gameObject.AddUdonSharpComponent<AsoArea>().player = rig.Parts.Player;
+            }));
             yield return ByHand(Error("ASO0010", "another synced script", rig =>
                 UdonSharpEditorUtility.GetBackingUdonBehaviour(rig.Parts.Player.gameObject.AddUdonSharpComponent<AsoListenerSpy>()).SyncMethod = Networking.SyncType.Manual));
             yield return ByHand(Error("ASO0010", "an object sync", rig => rig.Parts.Player.gameObject.AddComponent<VRCObjectSync>()));
@@ -132,6 +141,15 @@ namespace Asoyon.Tests
             yield return Right(Warning("ASO0012", "a foreign material", rig => Direct(rig, new Material(Shader.Find("Unlit/Texture")))), rig => Direct(rig, AsoAssets.Load<Material>(AsoAssets.Screen)));
             yield return Warning("ASO0014", "off", rig => rig.Parts.Player.gameObject.SetActive(false));
             yield return ByHand(Warning("ASO0015", "no stub", rig => rig.Project = scene => scene.AVProStub = false));
+            yield return Right(Error("ASO0017", "a solid collider", rig => rig.Add<BoxCollider>().gameObject.AddUdonSharpComponent<AsoArea>()),
+                rig => rig.Add<BoxCollider>().gameObject.AddUdonSharpComponent<AsoArea>().GetComponent<Collider>().isTrigger = true);
+            yield return Error("ASO0017", "a solid mesh that is not convex", rig =>
+            {
+                MeshCollider mesh = rig.Add<MeshCollider>();
+                mesh.sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+                mesh.gameObject.AddUdonSharpComponent<AsoArea>();
+            });
+            yield return ByHand(Error("ASO0017", "no collider", rig => new GameObject("Room").AddUdonSharpComponent<AsoArea>()));
             yield return Error("ASO0019", "a test script", rig => new GameObject("Spy").AddUdonSharpComponent<AsoListenerSpy>());
 
             yield return ByHand(Right(Error("ASO0020", "an empty link", rig => rig.List(new AsoPlaylistEntry { title = "Empty" })), rig => rig.List(AsoValidatorRig.Entry("https://vimeo.com/1"))));

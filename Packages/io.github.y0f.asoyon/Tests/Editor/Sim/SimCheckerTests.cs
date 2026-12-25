@@ -932,7 +932,7 @@ namespace Asoyon.Tests.Sim
         }
 
         [TestCase(AsoK.L_LOADING, 30.0, 40.0)]
-        [TestCase(AsoK.L_RETRY_WAIT, 60.0, 70.0)]
+        [TestCase(AsoK.L_RETRY_WAIT, 75.0, 85.0)]
         [TestCase(AsoK.L_WAIT_SLOT, 110.0, 130.0)]
         public void I20_SeesALocalStateThatNeverLeaves(int local, double fine, double tooLong)
         {

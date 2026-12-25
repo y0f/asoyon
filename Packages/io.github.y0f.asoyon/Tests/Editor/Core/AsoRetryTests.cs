@@ -62,9 +62,27 @@ namespace Asoyon.Tests
             Assert.AreEqual(Plan(R | COST | OTHER, failClass, 1), AsoRetry.Next(failClass, 1, 0, 0, false, true, true));
             Assert.AreEqual(Plan(R | COST | ALT, failClass, 2), AsoRetry.Next(failClass, 2, 0, 0, false, true, true));
             Assert.AreEqual(Plan(R | COST, failClass, 3), AsoRetry.Next(failClass, 3, 0, 0, false, true, true));
-            Assert.AreEqual(Stop(failClass), AsoRetry.Next(failClass, 4, 0, 0, false, true, true));
-            Assert.AreEqual(Stop(failClass), AsoRetry.Next(failClass, 5, 0, 0, false, true, true));
-            Assert.AreEqual(Stop(failClass), AsoRetry.Next(failClass, int.MaxValue, 0, 0, false, true, true));
+        }
+
+        [TestCase(AsoK.FAIL_PLAYER)]
+        [TestCase(AsoK.FAIL_UNKNOWN)]
+        [TestCase(AsoK.FAIL_TIMEOUT)]
+        [TestCase(AsoK.FAIL_RATE_LIMITED)]
+        [TestCase(AsoK.FAIL_INVALID)]
+        public void Next_OnDemandPlan_AfterItsAttemptsItKeepsTryingEveryMinute(int failClass)
+        {
+            const int KEEP = R | COST | FAILED;
+            Assert.AreEqual(Plan(KEEP | ERROR | OTHER, failClass, 5), AsoRetry.Next(failClass, 4, 0, 6, false, true, true));
+            Assert.AreEqual(Plan(KEEP | ALT, failClass, 6), AsoRetry.Next(failClass, 6, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(KEEP, failClass, 7), AsoRetry.Next(failClass, 7, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(KEEP | OTHER, failClass, 5), AsoRetry.Next(failClass, 8, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(KEEP | OTHER, failClass, 5), AsoRetry.Next(failClass, int.MaxValue, 0, 0, false, true, true));
+            for (int attempt = AsoRetry.VOD_SLOW_FIRST; attempt <= AsoRetry.VOD_SLOW_LAST; attempt++)
+            {
+                int plan = AsoRetry.Next(failClass, attempt, 0, 0, false, false, false);
+                Assert.AreEqual(AsoRetry.BACKOFF_MAX, AsoRetry.Delay(plan, 0.0), "attempt " + attempt);
+                Assert.AreEqual(0, plan & (OTHER | ALT), "attempt " + attempt);
+            }
         }
 
         [Test]
@@ -132,7 +150,7 @@ namespace Asoyon.Tests
             }
             Assert.AreEqual(Plan(R | COST | OTHER, AsoK.FAIL_RATE_LIMITED, 1), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 1, 0, 6, false, true, true));
             Assert.AreEqual(Plan(R | COST, AsoK.FAIL_RATE_LIMITED, 3), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 3, 0, 7, false, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_RATE_LIMITED), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 4, 0, 6, false, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR | OTHER, AsoK.FAIL_RATE_LIMITED, 5), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 4, 0, 6, false, true, true));
             Assert.AreEqual(Plan(R | COST | FAILED | ERROR, AsoK.FAIL_STREAM_OFFLINE, 10), AsoRetry.Next(AsoK.FAIL_RATE_LIMITED, 10, 0, 6, true, true, true));
         }
 
@@ -171,15 +189,14 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Next_Invalid_OneAttemptOnTheOtherBackendOneWithTheAlternateThenStop()
+        public void Next_Invalid_OneAttemptOnTheOtherBackendOneWithTheAlternateThenEveryMinute()
         {
             Assert.AreEqual(Plan(R | COST | OTHER, AsoK.FAIL_INVALID, 1), AsoRetry.Next(AsoK.FAIL_INVALID, 1, 0, 0, false, true, true));
             Assert.AreEqual(Plan(R | COST | ALT, AsoK.FAIL_INVALID, 2), AsoRetry.Next(AsoK.FAIL_INVALID, 2, 0, 0, false, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_INVALID), AsoRetry.Next(AsoK.FAIL_INVALID, 3, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR | OTHER, AsoK.FAIL_INVALID, 5), AsoRetry.Next(AsoK.FAIL_INVALID, 3, 0, 0, false, true, true));
             Assert.AreEqual(Plan(R | COST | ALT, AsoK.FAIL_INVALID, 2), AsoRetry.Next(AsoK.FAIL_INVALID, 1, 0, 0, false, true, false));
-            Assert.AreEqual(Stop(AsoK.FAIL_INVALID), AsoRetry.Next(AsoK.FAIL_INVALID, 2, 0, 0, false, false, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_INVALID), AsoRetry.Next(AsoK.FAIL_INVALID, 1, 0, 0, false, false, false));
-            Assert.AreEqual(Stop(AsoK.FAIL_INVALID), AsoRetry.Next(AsoK.FAIL_INVALID, 4, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR | OTHER, AsoK.FAIL_INVALID, 5), AsoRetry.Next(AsoK.FAIL_INVALID, 2, 0, 0, false, false, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR, AsoK.FAIL_INVALID, 5), AsoRetry.Next(AsoK.FAIL_INVALID, 1, 0, 0, false, false, false));
         }
 
         [TestCase(AsoK.FAIL_INSECURE)]
@@ -199,7 +216,7 @@ namespace Asoyon.Tests
         public void Next_UnknownClass_IsTransientUnknown(int failClass)
         {
             Assert.AreEqual(Plan(R | COST | OTHER, AsoK.FAIL_UNKNOWN, 1), AsoRetry.Next(failClass, 1, 0, 0, false, true, true));
-            Assert.AreEqual(Stop(AsoK.FAIL_UNKNOWN), AsoRetry.Next(failClass, 4, 0, 0, false, true, true));
+            Assert.AreEqual(Plan(R | COST | FAILED | ERROR | OTHER, AsoK.FAIL_UNKNOWN, 5), AsoRetry.Next(failClass, 4, 0, 0, false, true, true));
         }
 
         [Test]
@@ -345,7 +362,7 @@ namespace Asoyon.Tests
             for (int attempt = 1; attempt <= AsoRetry.VOD_ATTEMPTS; attempt++)
             {
                 total += AsoK.DEF_LOAD_TIMEOUT + AsoSchedCore.INTERVAL;
-                total += AsoRetry.Delay(AsoRetry.Next(AsoK.FAIL_TIMEOUT, attempt, 0, 0, false, true, true), 1.0);
+                if (attempt < AsoRetry.VOD_ATTEMPTS) total += AsoRetry.Delay(AsoRetry.Next(AsoK.FAIL_TIMEOUT, attempt, 0, 0, false, true, true), 1.0);
             }
             Assert.AreEqual(total, AsoRetry.PlanSeconds(AsoK.DEF_LOAD_TIMEOUT, AsoSchedCore.INTERVAL), 1e-9);
         }

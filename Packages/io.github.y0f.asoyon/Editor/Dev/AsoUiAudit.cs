@@ -158,6 +158,9 @@ namespace Asoyon.Editor
                 With("AsoPlayer.LocalState", AsoK.L_STOPPED);
                 twin["AsoPlayer.RetrySeconds"] = 28f;
                 With("AsoPlayer.LocalState", AsoK.L_RETRY_WAIT);
+                twin["AsoPlayer.LocalGaveUp"] = true;
+                With("AsoPlayer.LocalState", AsoK.L_RETRY_WAIT);
+                twin["AsoPlayer.LocalGaveUp"] = false;
             }
             twin["AsoPlayer.LocalFailClass"] = AsoK.FAIL_NONE;
             foreach (int state in new[] { AsoK.L_WAIT_SLOT, AsoK.L_LOADING, AsoK.L_HOLD })

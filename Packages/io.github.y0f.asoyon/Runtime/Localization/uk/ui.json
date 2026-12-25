@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Очікування завантаження",
   "ui.state.loading": "Завантаження",
   "ui.state.retry": "Не завантажилося, повтор через {0} с",
+  "ui.state.retryin": "Повтор через {0} с",
   "ui.state.hold": "Чекаємо на інших",
   "ui.state.buffering": "Буферизація",
   "ui.state.paused": "Пауза",

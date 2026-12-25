@@ -26,6 +26,7 @@ namespace Asoyon.Editor
             new[] { "ASO0014", "The player is switched off" },
             new[] { "ASO0015", "Speed does not work on AVPro" },
             new[] { "ASO0016", "The build changed the scripts of the scene" },
+            new[] { "ASO0017", "An area has no trigger" },
             new[] { "ASO0019", "A test script is in the scene" },
             new[] { "ASO0020", "A link is empty" },
             new[] { "ASO0021", "A link is too long" },

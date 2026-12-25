@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Czeka na wczytanie",
   "ui.state.loading": "Wczytywanie",
   "ui.state.retry": "Nie wczytano, ponowna próba za {0} s",
+  "ui.state.retryin": "Ponowna próba za {0} s",
   "ui.state.hold": "Czekanie na innych",
   "ui.state.buffering": "Buforowanie",
   "ui.state.paused": "Wstrzymano",

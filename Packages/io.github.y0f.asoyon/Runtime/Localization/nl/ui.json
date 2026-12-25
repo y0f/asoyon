@@ -125,6 +125,7 @@
   "ui.state.waitslot": "Wacht op laden",
   "ui.state.loading": "Laden",
   "ui.state.retry": "Niet geladen, nieuwe poging over {0} s",
+  "ui.state.retryin": "Nieuwe poging over {0} s",
   "ui.state.hold": "Wachten op de anderen",
   "ui.state.buffering": "Bufferen",
   "ui.state.paused": "Gepauzeerd",

@@ -101,7 +101,7 @@ namespace Asoyon.Tests.Sim
             Ok(Auth, Auth.SetPaused(true));
             W.Media[LONG] = SimMedia.Dead(SimMedia.ERR_PLAYER);
             foreach (SimClient c in W.Clients) c.Backend.Fail(SimMedia.ERR_PLAYER);
-            Until(() => All(AsoK.L_STOPPED), 200.0, "every client gave up");
+            Until(() => W.Clients.TrueForAll(c => c.I(AsoK.I_REPORT_STATE) == AsoK.REP_FAILED), 200.0, "every client gave up");
             Run(AsoK.DEF_FAIL_SKIP_CAP + 60.0);
             NoAdvance(media, next, "no advance while paused");
             if (recovers) W.Media[LONG] = SimMedia.File(600.0);

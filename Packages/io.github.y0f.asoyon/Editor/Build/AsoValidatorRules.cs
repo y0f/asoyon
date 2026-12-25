@@ -21,7 +21,7 @@ namespace Asoyon.Editor
     {
         private static readonly Action<AsoValidatorScene>[] All =
         {
-            Parts, SyncModes, VideoComponents, SpeakersOfBackends, Schedulers, SyncObject, SwitchedOff, Strays, EmptyLines, TestScripts,
+            Parts, SyncModes, VideoComponents, SpeakersOfBackends, Schedulers, SyncObject, SwitchedOff, Strays, Areas, EmptyLines, TestScripts,
             SharedTextures, Globals, BrokenTextures, DirectMaterials,
             Links, TrackCount, SubtitleFiles, SubtitleOverlays,
             Names, Locks, Limits, Sites,
@@ -173,6 +173,7 @@ namespace Asoyon.Editor
             foreach (AsoSpeaker speaker in scene.Speakers) Stray(scene, speaker, "speaker", scene.Owner(speaker, speaker.config), speaker.config);
             foreach (AsoUI panel in scene.Behaviours.OfType<AsoUI>()) Stray(scene, panel, "control panel", scene.Owner(panel, panel.player), panel.player);
             foreach (AsoGraphBridge bridge in scene.Behaviours.OfType<AsoGraphBridge>()) Stray(scene, bridge, "graph bridge", scene.Owner(bridge, bridge.player), bridge.player);
+            foreach (AsoArea area in scene.Behaviours.OfType<AsoArea>()) Stray(scene, area, "area", scene.Owner(area, area.player), area.player);
         }
 
         private static void Stray(AsoValidatorScene scene, Component item, string kind, AsoConfig owner, Component reference)
@@ -182,6 +183,25 @@ namespace Asoyon.Editor
                 ? "The " + kind + " '" + item.name + "' belongs to a player that is not in this scene. Set its player again."
                 : "The " + kind + " '" + item.name + "' belongs to no player. Set its player.";
             scene.Error("ASO0009", AsoConfigTab.Screens, null, item, message);
+        }
+
+        private static void Areas(AsoValidatorScene scene)
+        {
+            foreach (AsoArea area in scene.Behaviours.OfType<AsoArea>())
+            {
+                Collider[] colliders = area.GetComponents<Collider>();
+                if (colliders.Any(collider => collider.isTrigger)) continue;
+                AsoConfig owner = scene.Owner(area, area.player);
+                if (colliders.Length == 0)
+                {
+                    scene.Error("ASO0017", AsoConfigTab.Screens, owner, area, "The area '" + area.name + "' has no collider, so it cannot tell who is inside. Add a collider to the same object and turn on Is Trigger.");
+                }
+                else
+                {
+                    scene.Error("ASO0017", AsoConfigTab.Screens, owner, area, "The collider of the area '" + area.name + "' is solid, so nobody can walk in and the area notices nobody. Turn on Is Trigger.",
+                        "Turn on Is Trigger", () => AsoValidatorFixes.MakeTriggers(colliders));
+                }
+            }
         }
 
         private static void EmptyLines(AsoValidatorScene scene)

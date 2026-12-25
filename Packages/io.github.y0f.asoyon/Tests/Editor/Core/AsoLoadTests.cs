@@ -928,47 +928,55 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Fail_A10_I6_OnDemandPlan_FourLoadsThenAHardStop()
+        public void Fail_A10_I6_OnDemandPlan_FourLoadsThenOneAMinute()
         {
             object[] bag = Waiting(MAIN, ALT, 0);
             int[] bagI = I(bag);
             int first = bagI[AsoK.I_PICKED_BACKEND];
             int other = first == AsoK.BACKEND_UNITY ? AsoK.BACKEND_AVPRO : AsoK.BACKEND_UNITY;
             int main = bagI[AsoK.I_PICKED_URL_SLOT];
-            int[] backends = { first, other, first, first };
-            int[] slots = { main, main, 1 - main, main };
-            int[] hashes = { AsoUrl.Hash(main == 0 ? MAIN : ALT), AsoUrl.Hash(main == 0 ? MAIN : ALT), AsoUrl.Hash(main == 0 ? ALT : MAIN), AsoUrl.Hash(main == 0 ? MAIN : ALT) };
+            int[] backends = { first, other, first, first, other, first, first, other };
+            int[] slots = { main, main, 1 - main, main, main, 1 - main, main, main };
 
-            for (int attempt = 1; attempt <= 4; attempt++)
+            for (int load = 1; load <= 7; load++)
             {
-                Assert.AreEqual(AsoK.L_WAIT_SLOT, bagI[AsoK.I_LOCAL], "attempt " + attempt);
-                Assert.AreEqual(backends[attempt - 1], bagI[AsoK.I_ACTIVE_BACKEND], "backend of attempt " + attempt);
-                Assert.AreEqual(hashes[attempt - 1], bagI[AsoK.I_URL_HASH], "hash of attempt " + attempt);
-                Assert.AreEqual(attempt == 1 ? AsoK.PRIO_ACTIVE : AsoK.PRIO_RETRY, bagI[AsoK.I_WAIT_PRIO]);
-                Assert.AreEqual(attempt == 1 ? 0 : AsoK.LOAD_IS_RETRY, bagI[AsoK.I_WAIT_FLAGS]);
+                Assert.AreEqual(AsoK.L_WAIT_SLOT, bagI[AsoK.I_LOCAL], "load " + load);
+                Assert.AreEqual(backends[load - 1], bagI[AsoK.I_ACTIVE_BACKEND], "backend of load " + load);
+                Assert.AreEqual(AsoUrl.Hash(slots[load - 1] == 0 ? MAIN : ALT), bagI[AsoK.I_URL_HASH], "hash of load " + load);
+                Assert.AreEqual(load == 1 ? AsoK.PRIO_ACTIVE : AsoK.PRIO_RETRY, bagI[AsoK.I_WAIT_PRIO]);
+                Assert.AreEqual(load == 1 ? 0 : AsoK.LOAD_IS_RETRY, bagI[AsoK.I_WAIT_FLAGS]);
                 Clear(bag);
                 Grant(bag);
-                Emitted(bag, AsoK.CMD_BACKEND_LOAD, slots[attempt - 1], bagI[AsoK.I_LOAD_SERIAL]);
-                Assert.AreEqual(attempt, bagI[AsoK.I_ATTEMPT]);
+                Emitted(bag, AsoK.CMD_BACKEND_LOAD, slots[load - 1], bagI[AsoK.I_LOAD_SERIAL]);
+                Assert.AreEqual(load < 5 ? load : load + 1, bagI[AsoK.I_ATTEMPT]);
                 Clear(bag);
                 AsoLoad.Fail(bag, AsoK.FAIL_TIMEOUT);
-                if (attempt == 4) break;
+                bool over = load >= AsoRetry.VOD_ATTEMPTS;
                 Assert.AreEqual(AsoK.L_RETRY_WAIT, bagI[AsoK.I_LOCAL]);
-                AssertReport(bag, MEDIA, AsoK.REP_TRYING, 0);
+                Assert.AreEqual(AsoK.FAIL_TIMEOUT, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
+                AssertReport(bag, MEDIA, over ? AsoK.REP_FAILED : AsoK.REP_TRYING, over ? AsoK.FAIL_TIMEOUT : 0);
+                Assert.AreEqual(load == AsoRetry.VOD_ATTEMPTS ? 1 : 0, Raised(bag, AsoK.RAISE_ERROR), "load " + load);
+                if (over) Assert.That(RetryDelay(bag), Is.InRange(60.0, 75.0), "load " + load);
                 Clear(bag);
                 AsoLoad.OnRetryTimer(bag);
-                Emitted(bag, AsoK.CMD_BACKEND_SELECT, backends[attempt]);
-                Emitted(bag, AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_RETRY, AsoK.LOAD_IS_RETRY, backends[attempt]);
+                Emitted(bag, AsoK.CMD_BACKEND_SELECT, backends[load]);
+                Emitted(bag, AsoK.CMD_LOAD_REQUEST, AsoK.PRIO_RETRY, AsoK.LOAD_IS_RETRY, backends[load]);
             }
-
-            Assert.AreEqual(AsoK.L_STOPPED, bagI[AsoK.I_LOCAL]);
-            Assert.AreEqual(AsoK.FAIL_TIMEOUT, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
-            Assert.AreEqual(AsoK.OUT_ERROR, bagI[AsoK.I_OUT_STATE]);
-            AssertReport(bag, MEDIA, AsoK.REP_FAILED, AsoK.FAIL_TIMEOUT);
             Assert.IsFalse(AsoRetry.IsKnownDead(bag, AsoUrl.Hash(MAIN)), "a timeout is not a permanent class");
-            Emitted(bag, AsoK.CMD_SLOT_RESULT, first, AsoK.SLOT_TIMEOUT);
-            Emitted(bag, AsoK.CMD_LOCAL_STATE, AsoK.L_STOPPED, AsoK.FAIL_TIMEOUT);
-            Emitted(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, AsoK.FAIL_TIMEOUT);
+        }
+
+        [Test]
+        public void Fail_HardStop_NothingLoadsUntilTheBudgetIsRearmed()
+        {
+            object[] bag = Loading(MAIN, null, 0);
+            int[] bagI = I(bag);
+            Clear(bag);
+            AsoLoad.Fail(bag, AsoK.FAIL_BLOCKED);
+            Assert.AreEqual(AsoK.L_STOPPED, bagI[AsoK.I_LOCAL]);
+            Assert.AreEqual(AsoK.OUT_BLOCKED, bagI[AsoK.I_OUT_STATE]);
+            AssertReport(bag, MEDIA, AsoK.REP_FAILED, AsoK.FAIL_BLOCKED);
+            Emitted(bag, AsoK.CMD_LOCAL_STATE, AsoK.L_STOPPED, AsoK.FAIL_BLOCKED);
+            Emitted(bag, AsoK.CMD_RAISE, AsoK.RAISE_ERROR, AsoK.FAIL_BLOCKED);
             NotEmitted(bag, AsoK.CMD_TIMER);
 
             // After the hard stop nothing issues a load until the retry budget is re-armed.
@@ -993,7 +1001,7 @@ namespace Asoyon.Tests
             bagI[AsoK.I_BACKEND_MASK] = 1 << bagI[AsoK.I_PICKED_BACKEND];
             int backend = bagI[AsoK.I_PICKED_BACKEND];
             int loads = 0;
-            while (bagI[AsoK.I_LOCAL] != AsoK.L_STOPPED)
+            while (bagI[AsoK.I_REPORT_STATE] != AsoK.REP_FAILED)
             {
                 Assert.Less(loads, 10);
                 Grant(bag);
@@ -1145,7 +1153,7 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void Fail_Invalid_OtherBackendThenAlternateThenStop()
+        public void Fail_Invalid_OtherBackendThenAlternateThenOneAMinute()
         {
             object[] bag = Waiting(MAIN, ALT, 0);
             int[] bagI = I(bag);
@@ -1162,9 +1170,14 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.U_ALT, bagI[AsoK.I_RETRY_URL_SLOT]);
             Grant(bag);
             AsoLoad.Fail(bag, AsoK.FAIL_INVALID);
-            Assert.AreEqual(AsoK.L_STOPPED, bagI[AsoK.I_LOCAL]);
-            Assert.AreEqual(AsoK.FAIL_INVALID, bagI[AsoK.I_LOCAL_FAIL_CLASS]);
+            Assert.AreEqual(AsoK.L_RETRY_WAIT, bagI[AsoK.I_LOCAL]);
+            AssertReport(bag, MEDIA, AsoK.REP_FAILED, AsoK.FAIL_INVALID);
             Assert.IsTrue(AsoRetry.IsKnownDead(bag, AsoUrl.Hash(MAIN)));
+            AsoLoad.OnRetryTimer(bag);
+            Assert.AreEqual(AsoK.L_WAIT_SLOT, bagI[AsoK.I_LOCAL], "its own retry ignores the dead mark");
+            Grant(bag);
+            AsoLoad.OnBackendReady(bag, bagI[AsoK.I_LOAD_SERIAL], 16, 9);
+            Assert.IsFalse(AsoRetry.IsKnownDead(bag, AsoUrl.Hash(MAIN)), "it plays after all");
         }
 
         [TestCase(AsoK.FAIL_BLOCKED)]
@@ -1211,7 +1224,7 @@ namespace Asoyon.Tests
             bagI[AsoK.I_URL_CHOICE] = AsoK.URL_MAIN;
             AsoLoad.BeginLoad(bag);
             int loads = 0;
-            while (bagI[AsoK.I_LOCAL] != AsoK.L_STOPPED)
+            while (bagI[AsoK.I_REPORT_STATE] != AsoK.REP_FAILED)
             {
                 Assert.Less(loads, 10);
                 Assert.AreEqual(AsoK.L_WAIT_SLOT, bagI[AsoK.I_LOCAL], "load " + loads);
@@ -1298,7 +1311,7 @@ namespace Asoyon.Tests
             bagI[AsoK.I_ATTEMPT] = 4;
             D(bag)[AsoK.D_DURATION] = 600.0;
             AsoLoad.Fail(bag, AsoK.FAIL_PLAYER);
-            Assert.AreEqual(AsoK.L_STOPPED, bagI[AsoK.I_LOCAL], "a file after all: the on-demand plan ends at 4");
+            Assert.AreEqual(AsoK.REP_FAILED, bagI[AsoK.I_REPORT_STATE], "a file after all: the on-demand plan ends at 4");
         }
 
         [Test]
@@ -1509,14 +1522,14 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoK.U_MAIN, bagI[AsoK.I_RETRY_URL_SLOT], "the viewer's reload picks again");
         }
 
-        // An invalid link stops for good only after the other backend has refused it too.
+        // An invalid link counts as dead only after the other backend has refused it too.
         private static void DieInvalid(object[] bag)
         {
             AsoLoad.Fail(bag, AsoK.FAIL_INVALID);
             AsoLoad.OnRetryTimer(bag);
             Grant(bag);
             AsoLoad.Fail(bag, AsoK.FAIL_INVALID);
-            Assert.AreEqual(AsoK.L_STOPPED, I(bag)[AsoK.I_LOCAL]);
+            Assert.AreEqual(AsoK.REP_FAILED, I(bag)[AsoK.I_REPORT_STATE]);
         }
 
         [Test]
@@ -1689,6 +1702,25 @@ namespace Asoyon.Tests
             AsoLoad.Fail(bag, failClass);
             Assert.AreEqual(AsoK.L_STOPPED, I(bag)[AsoK.I_LOCAL], "once");
             Assert.AreEqual(1, Raised(bag, AsoK.RAISE_SWITCH_FAILED));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ASwitchWhosePlanRunsOutGoesBackInsteadOfTryingOn(bool byViewer)
+        {
+            object[] bag = Switched(byViewer, 0);
+            for (int load = 1; load < AsoRetry.VOD_ATTEMPTS; load++)
+            {
+                AsoLoad.Fail(bag, AsoK.FAIL_PLAYER);
+                AsoLoad.OnRetryTimer(bag);
+                Grant(bag);
+            }
+            Clear(bag);
+            AsoLoad.Fail(bag, AsoK.FAIL_PLAYER);
+            Assert.AreEqual(AsoK.L_WAIT_SLOT, I(bag)[AsoK.I_LOCAL]);
+            Assert.AreEqual(AsoK.BACKEND_AVPRO, I(bag)[AsoK.I_ACTIVE_BACKEND]);
+            Assert.AreEqual(1, Raised(bag, AsoK.RAISE_SWITCH_FAILED));
+            Assert.AreEqual(AsoK.REP_TRYING, I(bag)[AsoK.I_REPORT_STATE], "nothing is reported before the old backend has answered");
         }
 
         [TestCase(true)]
@@ -2307,7 +2339,7 @@ namespace Asoyon.Tests
                 Call(bag, sched, () => AsoLoad.BeginLoad(bag));
                 double lastLoad = double.NegativeInfinity;
                 int loads = 0;
-                while (I(bag)[AsoK.I_LOCAL] != AsoK.L_STOPPED)
+                while (true)
                 {
                     Assert.Less(loads, 16, "class " + failClass);
                     Assert.IsTrue(PumpAndGrant(bag, sched), "class " + failClass + " waits for a grant that never comes");
@@ -2317,11 +2349,11 @@ namespace Asoyon.Tests
 
                     At(bag, lastLoad + (failClass == AsoK.FAIL_TIMEOUT ? AsoK.DEF_LOAD_TIMEOUT : 0.2));
                     Call(bag, sched, () => AsoLoad.Fail(bag, failClass));
-                    if (I(bag)[AsoK.I_LOCAL] != AsoK.L_RETRY_WAIT) break;
+                    if (I(bag)[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED) break;
                     At(bag, D(bag)[AsoK.D_NOW_LOCAL] + RetryDelay(bag));
                     Call(bag, sched, () => AsoLoad.OnRetryTimer(bag));
                 }
-                Assert.IsFalse(PumpAndGrant(bag, sched), "nothing is asked after the hard stop");
+                Assert.IsFalse(PumpAndGrant(bag, sched), "nothing is asked before the next retry");
                 int expected = failClass == AsoK.FAIL_RATE_LIMITED ? 10 : failClass == AsoK.FAIL_INVALID ? 3 : failClass == AsoK.FAIL_BLOCKED ? 2 : 4;
                 Assert.AreEqual(expected, loads, "class " + failClass);
                 if (failClass == AsoK.FAIL_TIMEOUT)

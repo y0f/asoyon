@@ -82,7 +82,24 @@ namespace Asoyon.Tests
             Report(bag, A, AsoK.REP_FAILED, AsoK.FAIL_TIMEOUT);
             Assert.AreEqual(C2Bag.Local, C2Bag.D(bag)[AsoK.D_LAST_REPORT_CHANGE], "repeats do not restart FAIL_QUIET");
             Report(bag, A, AsoK.REP_FAILED, AsoK.FAIL_BLOCKED);
+            Assert.AreEqual(C2Bag.Local, C2Bag.D(bag)[AsoK.D_LAST_REPORT_CHANGE], "nor does another reason for the same failure");
+            Assert.AreEqual(AsoK.FAIL_BLOCKED, C2Bag.Rs(bag, A, AsoK.RS_TALLY_VALUE));
+            Report(bag, A, AsoK.REP_TRYING, 0);
             Assert.AreEqual(C2Bag.Local + 7.0, C2Bag.D(bag)[AsoK.D_LAST_REPORT_CHANGE]);
+        }
+
+        [Test]
+        public void AViewerWhoIsAwayIsNotCounted()
+        {
+            object[] bag = Instance();
+            int[] five = new int[5];
+            Report(bag, A, AsoK.REP_FAILED, AsoK.FAIL_PLAYER);
+            Report(bag, B, AsoK.REP_AWAY, 0);
+            AsoGate.Count(bag, five);
+            Assert.AreEqual(new[] { 2, 0, 0, 1, 0 }, five);
+            Report(bag, B, AsoK.REP_NONE, 0);
+            AsoGate.Count(bag, five);
+            Assert.AreEqual(3, five[0], "counted again after the return");
         }
 
         [Test]
@@ -106,7 +123,7 @@ namespace Asoyon.Tests
         }
 
         [TestCase(-1)]
-        [TestCase(5)]
+        [TestCase(6)]
         [TestCase(1000)]
         public void AReportWithAnUnknownStateOrFromAnUnknownPlayerChangesNothing(int state)
         {
@@ -571,6 +588,90 @@ namespace Asoyon.Tests
             C2Bag.I(bag)[AsoK.I_FLAGS] &= ~AsoK.F_PAUSED;
             AsoGate.Duties(bag);
             Assert.AreNotEqual(anchor, C2Bag.D(bag)[AsoK.D_ANCHOR_SERVER]);
+        }
+
+        private static object[] EveryoneAway(double remaining)
+        {
+            object[] bag = Loading(remaining, 8.0);
+            foreach (int id in new[] { Me, A, B }) C2Bag.Tally(bag, id, AsoK.REP_AWAY, 0);
+            return bag;
+        }
+
+        // Ticks for `seconds` and counts the ticks that marked the core for sending.
+        private static int Writes(object[] bag, double seconds)
+        {
+            int writes = 0;
+            for (double t = 0.0; t < seconds; t += AsoK.DEF_TICK_ACTIVE)
+            {
+                C2Bag.Pass(bag, AsoK.DEF_TICK_ACTIVE);
+                C2Bag.I(bag)[AsoK.I_CORE_CHANGED] = 0;
+                AsoGate.Duties(bag);
+                if (C2Bag.I(bag)[AsoK.I_CORE_CHANGED] != 0) writes++;
+            }
+            return writes;
+        }
+
+        [Test]
+        public void AStartWithEveryoneAwayIsHeldWithOneWrite()
+        {
+            object[] bag = EveryoneAway(2.0);
+            // Shorter than REANCHOR_AFTER, which rewrites any old anchor.
+            Assert.AreEqual(1, Writes(bag, 5.0 * 3600.0));
+            Assert.IsTrue(AsoAuthority.StartHeld(bag));
+            Assert.AreEqual(AsoK.PHASE_LOADING, Phase(bag));
+            Assert.IsTrue(C2Bag.Flag(bag, AsoK.F_START_PENDING));
+            Assert.AreEqual(Disc, C2Bag.I(bag)[AsoK.I_DISC_SEQ]);
+            Assert.IsFalse(Advanced(bag));
+        }
+
+        [Test]
+        public void AHeldStartSurvivesTheRewriteOfAnOldAnchor()
+        {
+            object[] bag = EveryoneAway(2.0);
+            Assert.AreEqual(3, Writes(bag, 2.5 * AsoK.DEF_REANCHOR_AFTER));
+            Assert.IsTrue(AsoAuthority.StartHeld(bag));
+            Assert.IsTrue(C2Bag.Flag(bag, AsoK.F_START_PENDING));
+        }
+
+        [Test]
+        public void AHeldStartGetsTheUsualWaitWhenAViewerEnters()
+        {
+            object[] bag = EveryoneAway(2.0);
+            Writes(bag, 600.0);
+            Report(bag, A, AsoK.REP_TRYING, 0);
+            Assert.IsTrue(AsoAuthority.StartHeld(bag), "a viewer who only loads starts nothing");
+            Assert.AreEqual(1, Writes(bag, AsoK.DEF_TICK_ACTIVE));
+            Assert.AreEqual(C2Bag.D(bag)[AsoK.D_NOW_SERVER], C2Bag.D(bag)[AsoK.D_ANCHOR_SERVER]);
+            Assert.AreEqual(AsoK.DEF_START_MAX_WAIT, C2Bag.D(bag)[AsoK.D_START_DELAY]);
+            Assert.AreEqual(AsoK.PHASE_LOADING, Phase(bag));
+
+            Report(bag, A, AsoK.REP_READY, 0);
+            Assert.AreEqual(AsoK.PHASE_PLAYING, Phase(bag));
+            Assert.AreEqual(AsoK.DEF_READY_GRACE, C2Bag.D(bag)[AsoK.D_START_DELAY]);
+            Assert.IsFalse(C2Bag.Flag(bag, AsoK.F_START_PENDING));
+        }
+
+        [Test]
+        public void AHeldStartIsPulledInForAViewerWhoIsReadyAtOnce()
+        {
+            object[] bag = EveryoneAway(2.0);
+            Writes(bag, 600.0);
+            Report(bag, A, AsoK.REP_READY, 0);
+            Assert.AreEqual(AsoK.PHASE_PLAYING, Phase(bag));
+            Assert.AreEqual(C2Bag.D(bag)[AsoK.D_NOW_SERVER], C2Bag.D(bag)[AsoK.D_ANCHOR_SERVER]);
+            Assert.AreEqual(AsoK.DEF_READY_GRACE, C2Bag.D(bag)[AsoK.D_START_DELAY]);
+        }
+
+        [Test]
+        public void AStartIsHeldAgainWhenTheOnlyViewerLeavesBeforeItLoaded()
+        {
+            object[] bag = EveryoneAway(2.0);
+            Writes(bag, 600.0);
+            Report(bag, A, AsoK.REP_TRYING, 0);
+            Writes(bag, 2.0);
+            Report(bag, A, AsoK.REP_AWAY, 0);
+            Assert.AreEqual(1, Writes(bag, 3600.0));
+            Assert.IsTrue(AsoAuthority.StartHeld(bag));
         }
 
         [TestCase(true, AsoK.REP_TRYING)]

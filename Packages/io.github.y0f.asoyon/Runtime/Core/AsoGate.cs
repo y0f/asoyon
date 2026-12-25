@@ -13,7 +13,7 @@ namespace Asoyon.Core
             if (bi[AsoK.I_ROLE] != AsoK.R_AUTHORITY) return;
             if (callerId != bi[AsoK.I_LOCAL_ID]) AsoRole.Confirm(bag);
             if (mediaId != bi[AsoK.I_MEDIA_ID]) return;
-            if (state < AsoK.REP_NONE || state > AsoK.REP_ENDED) return;
+            if (state < AsoK.REP_NONE || state > AsoK.REP_AWAY) return;
             int row = AsoRole.RosterIndex(bag, callerId);
             if (row < 0) return;
             int[] rs = (int[])bag[AsoK.BAG_ROSTER_I];
@@ -30,10 +30,12 @@ namespace Asoyon.Core
             }
             // A repeated report is not a tally change and restarts no timer.
             if (rs[at + AsoK.RS_TALLY_STATE] == state && rs[at + AsoK.RS_TALLY_VALUE] == value && rs[at + AsoK.RS_TALLY_DISC] == discSeq) return;
+            // A client that gave up goes on trying, and another reason for its failure must not put off the skip.
+            bool stillFailed = state == AsoK.REP_FAILED && rs[at + AsoK.RS_TALLY_STATE] == AsoK.REP_FAILED;
             rs[at + AsoK.RS_TALLY_STATE] = state;
             rs[at + AsoK.RS_TALLY_VALUE] = value;
             rs[at + AsoK.RS_TALLY_DISC] = discSeq;
-            OnTallyChanged(bag);
+            if (!stillFailed) OnTallyChanged(bag);
         }
 
         private static void OnTallyChanged(object[] bag)
@@ -126,7 +128,9 @@ namespace Asoyon.Core
             int[] bi = (int[])bag[AsoK.BAG_I];
             double[] bd = (double[])bag[AsoK.BAG_D];
             if (rescan) Scan(bag);
-            if (bi[AsoK.I_G_READY] > 0)
+            // While everyone is away nobody has failed to load, so that time counts for no skip.
+            if (bi[AsoK.I_G_ACTIVE] == 0) bd[AsoK.D_EMPTY_SINCE] = AsoK.NO_TIME;
+            else if (bi[AsoK.I_G_READY] > 0)
             {
 #if !COMPILER_UDONSHARP
                 if (!AsoMut.Off(bag, AsoMut.EMPTY_SINCE))
@@ -180,8 +184,9 @@ namespace Asoyon.Core
             {
                 int at = row * AsoK.RS_STRIDE;
                 if (rs[at + AsoK.RS_ID] <= 0 || (rs[at + AsoK.RS_FLAGS] & AsoK.RF_SUSPENDED) != 0) continue;
-                active++;
                 int state = rs[at + AsoK.RS_TALLY_STATE];
+                if (state == AsoK.REP_AWAY) continue;
+                active++;
                 if (state == AsoK.REP_TRYING) trying++;
                 else if (state == AsoK.REP_FAILED) failed++;
                 if (state != AsoK.REP_READY && state != AsoK.REP_ENDED) continue;
@@ -472,6 +477,8 @@ namespace Asoyon.Core
             double duration = bd[AsoK.D_DURATION];
             if (Rebuilding(bag) || !(duration > 0.0)) return false;
             if (rescan) Scan(bag);
+            // With everyone away no report can confirm it or be cut short by it.
+            if (bi[AsoK.I_G_ACTIVE] == 0) return true;
             if (bi[AsoK.I_G_LONGEST_MS] / 1000.0 > duration + 2.0) return false;
             if (bi[AsoK.I_DURATION_SRC] == AsoK.SRC_OWN)
             {
@@ -617,7 +624,16 @@ namespace Asoyon.Core
                     Scan(bag);
                 }
                 // Not in a pause: unplayable media would have its start moved for as long as the pause lasts.
-                else if (!paused && !rebuilding && AsoSync.Elapsed(bag) > -0.5) AsoAuthority.ExtendStart(bag);
+                else if (!paused && !rebuilding)
+                {
+                    bool held = AsoAuthority.StartHeld(bag);
+                    if (bi[AsoK.I_G_ACTIVE] == 0)
+                    {
+                        if (!held && AsoSync.Elapsed(bag) > -0.5) AsoAuthority.HoldStart(bag);
+                    }
+                    // The first viewer who enters gets the usual wait.
+                    else if (held || AsoSync.Elapsed(bag) > -0.5) AsoAuthority.ExtendStart(bag);
+                }
                 if (bi[AsoK.I_PHASE] == AsoK.PHASE_LOADING) return;
             }
             if (paused) return;

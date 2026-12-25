@@ -274,6 +274,15 @@ namespace Asoyon.Tests
             CollectionAssert.AreEqual(new[] { label }, panel.locTargets);
         }
 
+        [Test]
+        public void AnAreaGetsTheOnlyPlayer()
+        {
+            AsoPlayer player = scene.Add().GetComponentInChildren<AsoPlayer>(true);
+            AsoArea area = new GameObject("Room", typeof(BoxCollider)).AddUdonSharpComponent<AsoArea>();
+            scene.Bake();
+            Assert.AreSame(player, area.player);
+        }
+
         private static GameObject Under(Component parent, string name)
         {
             GameObject child = new GameObject(name);

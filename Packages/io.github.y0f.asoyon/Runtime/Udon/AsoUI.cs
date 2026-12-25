@@ -1129,7 +1129,7 @@ namespace Asoyon
             _Key(K_SUBTITLES, (hasSubs && subs.Enabled && subs.SelectedTrack >= 0 && !idle && !live ? ST_ON : 0) | fixedRate | (hasSubs ? 0 : ST_OFF));
             _KeyIcon(K_RESYNC, alone ? IC_FOLLOW : IC_RESYNC);
             _KeyText(K_RESYNC, strings._Get(alone ? AsoStr.UI_FOLLOW : AsoStr.UI_RESYNC));
-            _Key(K_RESYNC, alone ? 0 : fixedRate);
+            _Key(K_RESYNC, alone ? 0 : live && paused ? ST_OFF : nothing);
             _Key(K_RELOAD, _MayReload() ? nothing : ST_OFF);
             _KeyIcon(K_FULLSCREEN, _IsFullscreen() ? IC_FULLSCREEN_EXIT : IC_FULLSCREEN);
             _Key(K_FULLSCREEN, 0);
@@ -1242,7 +1242,11 @@ namespace Asoyon
             else if (!idle && _Retrying())
             {
                 icon = IC_WAIT;
-                text = strings._Format1(_RetryText(fail), Mathf.CeilToInt(Mathf.Max(0f, player.RetrySeconds)).ToString());
+                string left = Mathf.CeilToInt(Mathf.Max(0f, player.RetrySeconds)).ToString();
+                int id = _RetryText(fail);
+                // The waits after the plan are long, so the viewer reads what went wrong.
+                if (id == AsoStr.UI_STATE_RETRY && player.LocalGaveUp) text = strings._Get(_ReasonText(fail)) + " " + strings._Format1(AsoStr.UI_STATE_RETRYIN, left);
+                else text = strings._Format1(id, left);
             }
             else if (!idle && fail != AsoK.FAIL_NONE && state != AsoK.L_LOADING)
             {
@@ -1378,6 +1382,11 @@ namespace Asoyon
         {
             // The other texts for these failures say to press Reload.
             if (!AsoRetry.IsPermanent(fail) && !_MayReload()) return AsoStr.UI_FAIL_HOST;
+            return _ReasonText(fail);
+        }
+
+        private int _ReasonText(int fail)
+        {
             if (fail == AsoK.FAIL_BLOCKED) return AsoStr.UI_FAIL_BLOCKED;
             if (fail == AsoK.FAIL_INVALID) return AsoStr.UI_FAIL_INVALID;
             if (fail == AsoK.FAIL_PLAYER) return AsoStr.UI_FAIL_PLAYER;

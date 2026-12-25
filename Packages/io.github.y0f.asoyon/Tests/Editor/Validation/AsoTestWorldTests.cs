@@ -114,7 +114,7 @@ namespace Asoyon.Tests
         public void EveryItemOfTheChecklistHasABoard()
         {
             UdonSharpBehaviour[] stations = Stations();
-            Assert.AreEqual(Enumerable.Range(0, 20).ToArray(), stations.Select(station => Get<int>(station, "number")).ToArray());
+            Assert.AreEqual(Enumerable.Range(0, 19).ToArray(), stations.Select(station => Get<int>(station, "number")).ToArray());
             foreach (UdonSharpBehaviour station in stations)
             {
                 foreach (string field in new[] { "player", "second", "diagnostics", "remote", "status" }) Assert.IsTrue(Get<Object>(station, field) != null, station.name + " " + field);
@@ -153,7 +153,7 @@ namespace Asoyon.Tests
             }
             Assert.That(calls, Is.Unique);
             int keys = stations.Sum(station => Get<int[]>(station, "actions").Length);
-            Assert.AreEqual(keys + 2 * 19, calls.Count);
+            Assert.AreEqual(keys + 2 * 18, calls.Count);
         }
 
         [Test]

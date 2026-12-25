@@ -3,6 +3,7 @@ using System;
 using TMPro;
 using UdonSharp;
 using UnityEngine;
+using UnityEngine.UI;
 using VRC.SDK3.Network;
 using VRC.SDK3.UdonNetworkCalling;
 using VRC.SDKBase;
@@ -10,7 +11,6 @@ using Asoyon.Core;
 
 namespace Asoyon
 {
-    // The log every client writes, the debug panel and the roll-call.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoDiagnostics : UdonSharpBehaviour
     {
@@ -23,6 +23,15 @@ namespace Asoyon
         public const float ROLL_SPREAD = 3f;
         public const int ROLL_TEXT = 24;
 
+        // The flags in the first number of a reply.
+        private const int ROLL_VR = 1 << 12;
+        private const int ROLL_AUTHORITY = 1 << 13;
+        private const int ROLL_NEEDS_UNTRUSTED = 1 << 14;
+        private const int ROLL_GAVE_UP = 1 << 15;
+        private const int ROLL_NOT_FOLLOWING = 1 << 28;
+        private const int ROLL_NO_STATE = 1 << 29;
+        private const int ROLL_SEES_LIVE = 1 << 30;
+
         public AsoPlayer player;
         public AsoStrings strings;
         public bool panelEnabled;
@@ -30,7 +39,7 @@ namespace Asoyon
 
         [Header("Panel")]
         public GameObject panel;
-        // In VR the panel is read from close by, as the panel with the controls.
+        // Smaller in VR, where the panel is read from close by.
         public float vrScale = 0.43f;
         public TMP_Text titleText;
         public TMP_Text versionText;
@@ -42,9 +51,13 @@ namespace Asoyon
         // Moves down while more requests are pending than the network group has room for.
         public RectTransform kernelGroup;
         public float rowHeight = 26f;
-        public string textTag = "<color=#f5eaf2>";
+        // See AsoUI: the palettes a viewer chooses from, and the token of each coloured graphic.
+        public Color[] palettes;
+        public Graphic[] paint;
+        public int[] paintToken;
+        public string textTag = "<color=#f2f2f2>";
         public string warnTag = "<color=#ffc27a>";
-        public string accentTag = "<color=#ff8fc0>";
+        public string litTag = "<color=#f2f2f2>";
 
         private const int KINDS = 16;
         private const int REPLIES = 4;
@@ -125,7 +138,7 @@ namespace Asoyon
 
         private void OnEnable()
         {
-            // Udon drops the delayed events of a behaviour that is off.
+            // Udon drops delayed events while the behaviour is disabled.
             _refreshing = false;
             _replyCount = 0;
             if (_visible) Schedule();
@@ -153,15 +166,13 @@ namespace Asoyon
             if (Utilities.IsValid(kernelGroup)) _kernelY = kernelGroup.anchoredPosition.y;
         }
 
-        // ---------------------------------------------------------------- log
-
-        // keyValues: "key=value key=value". Spaces inside a value and full URLs do not get through.
+        // keyValues is "key=value key=value". Spaces inside a value and full URLs are removed.
         public void _Log(int level, int code, string keyValues)
         {
             Write(level, code, Clean(keyValues));
         }
 
-        // The shell calls this after every AsoKernel.Step and before it executes the commands. A steady tick writes no line.
+        // The shell calls this after every AsoKernel.Step, before it executes the commands. A steady tick logs nothing.
         public void _OnStep(object[] bag, int[] cmdI, double[] cmdD, int count)
         {
             EnsureInit();
@@ -217,8 +228,8 @@ namespace Asoyon
             }
         }
 
-        // The shell calls this after AsoKernel.PostRequest with what it returned. The authority's own requests are never sent as events,
-        // so this and not CMD_SEND_REQUEST is where each request is logged once.
+        // The shell calls this with the result of AsoKernel.PostRequest. Requests are logged here and not at CMD_SEND_REQUEST,
+        // because the authority's own requests are never sent as events.
         public void _OnRequest(object[] bag, int kind, int reqId)
         {
             EnsureInit();
@@ -347,7 +358,7 @@ namespace Asoyon
             {
                 if (_kindId[i] == reqId && _kind[i] != 0) kind = KindName(_kind[i]);
             }
-            // These four say what became of the request; every other code says who or what refused it.
+            // These four are the outcome of a request; every other code is a refusal.
             bool answered = result == AsoK.RES_OK || result == AsoK.RES_STALE || result == AsoK.RES_NOT_OWNER || result == AsoK.RES_TIMEOUT;
             Write(result == AsoK.RES_OK ? AsoK.LOG_INFO : AsoK.LOG_WARN, answered ? AsoK.LC_REQ_RESULT : AsoK.LC_REQ_REFUSE,
                 "id=" + Int(reqId) + " kind=" + kind + " res=" + ResultName(result) + " tries=" + Int(tries));
@@ -379,8 +390,8 @@ namespace Asoyon
             return (_ringHead - age + RING) % RING;
         }
 
-        // The time of the shell's last step, for a line outside a step as well: with a clock of its own such a line would stand
-        // ahead of the lines of the next step. The server clock can be set back; the log then waits for it.
+        // Uses the time of the shell's last step: a separate clock would put a line outside a step ahead of the next step's lines.
+        // The server clock can be set back; log times then stay the same until it catches up.
         private int NextTime()
         {
             int last = _timed ? _ringTime[_ringHead] : 0;
@@ -398,7 +409,7 @@ namespace Asoyon
             return ms - Math.Floor((ms + WRAP_MS * 0.5) / WRAP_MS) * WRAP_MS;
         }
 
-        // The prefab root has the name the creator gave the player; the behaviour itself always sits on "Sync".
+        // The creator names the prefab root; the behaviour itself always sits on "Sync".
         private string PlayerName()
         {
             if (_name != null) return _name;
@@ -445,8 +456,6 @@ namespace Asoyon
             return host == null ? "invalid" : host;
         }
 
-        // ---------------------------------------------------------------- roll-call
-
         public bool RollCallDone
         {
             get { return _rolled && Now() - _rollAt > ROLL_WINDOW; }
@@ -471,9 +480,9 @@ namespace Asoyon
             return Answer(playerId) >= 0;
         }
 
-        // Two lines for the host's list: "PC, VR · AVPro · 1920×1080", or what is wrong in place of the last parts, and
-        // "Playing", with a "!" before it when the host should look at this player and a "~" while it still works on it.
-        // No second line: the time to answer is over.
+        // Up to two lines for the host's list. First: "PC, VR · AVPro · 1920×1080", or what is wrong in place of the last parts.
+        // Second: the state, with "!" in front when it needs the host's attention and "~" while the client is still working.
+        // The second line is missing when the player did not answer in time.
         public string RollSummary(int playerId)
         {
             int at = -1;
@@ -486,7 +495,7 @@ namespace Asoyon
             {
                 int kind = (_rollA[at] >> 10) & 3;
                 platform = kind == AsoK.PLATFORM_ANDROID ? "Android" : kind == AsoK.PLATFORM_IOS ? "iOS" : "PC";
-                if ((_rollA[at] & (1 << 12)) != 0) platform += ", VR";
+                if ((_rollA[at] & ROLL_VR) != 0) platform += ", VR";
             }
             if (Answer(playerId) >= 0) return Join(platform, RollDetail(at)) + "\n" + RollStatus(at);
             if (Suspended(playerId)) platform = Join(platform, Text(AsoStr.DIAGNOSTICS_ROLL_SUSPENDED));
@@ -498,7 +507,7 @@ namespace Asoyon
             int failure = (_rollA[at] >> 4) & 0xF;
             switch (_rollA[at] & 0xF)
             {
-                case AsoK.L_NONE: return ((_rollA[at] & (1 << 29)) != 0 ? "~" : "") + Text(AsoStr.DIAGNOSTICS_ROLL_IDLE);
+                case AsoK.L_NONE: return ((_rollA[at] & ROLL_NO_STATE) != 0 ? "~" : "") + Text(AsoStr.DIAGNOSTICS_ROLL_IDLE);
                 case AsoK.L_LOADING: return "~" + Text(AsoStr.DIAGNOSTICS_ROLL_LOADING);
                 case AsoK.L_PLAYING: return Text(AsoStr.DIAGNOSTICS_ROLL_PLAYING);
                 case AsoK.L_ENDED: return Text(AsoStr.DIAGNOSTICS_ROLL_ENDED);
@@ -514,7 +523,7 @@ namespace Asoyon
         // Ready but not playing: paused for everyone, or by a viewer who does not follow the others.
         private bool HeldByAPause(int at)
         {
-            if ((_rollA[at] & (1 << 28)) != 0) return true;
+            if ((_rollA[at] & ROLL_NOT_FOLLOWING) != 0) return true;
             object[] bag = Bag();
             return bag != null && (((int[])bag[AsoK.BAG_I])[AsoK.I_FLAGS] & AsoK.F_PAUSED) != 0;
         }
@@ -527,7 +536,7 @@ namespace Asoyon
             double at = _rollAt;
             bool rolled = _rolled;
             int nonce = UnityEngine.Random.Range(1, int.MaxValue);
-            // The host receives its own roll-call inside the send, so the nonce is known before.
+            // The host receives its own roll-call inside the send, so the nonce is set first.
             _rollNonce = nonce;
             _rollAt = Now();
             _rolled = true;
@@ -585,7 +594,7 @@ namespace Asoyon
                 + " class=" + FailName((packedA >> 4) & 0xF) + " err=" + Int((packedC << 16) >> 16) + " seeks=" + Int((packedC >> 24) & 0xFF));
         }
 
-        // Anyone in the instance can send this event, so what it may hold is checked here as well.
+        // Any client in the instance can send this event, so the text is cleaned and cut here too.
         private string Reply(string text)
         {
             if (text == null) return "";
@@ -628,7 +637,7 @@ namespace Asoyon
             int local = a & 0xF;
             int failure = (a >> 4) & 0xF;
             if (local == AsoK.L_STOPPED) return Text(FailText(failure));
-            if ((a & (1 << 29)) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_NOSTATE);
+            if ((a & ROLL_NO_STATE) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_NOSTATE);
             object[] bag = Bag();
             if (bag != null && _rollB[at] != ((int[])bag[AsoK.BAG_I])[AsoK.I_MEDIA_ID]) return Text(AsoStr.DIAGNOSTICS_ROLL_OTHERMEDIA);
             int backend = (a >> 8) & 3;
@@ -637,13 +646,13 @@ namespace Asoyon
             {
                 return Join(kind, Text(AsoStr.DIAGNOSTICS_ROLL_ATTEMPT).Replace("{0}", Int((a >> 16) & 0xF)));
             }
-            if ((a & (1 << 28)) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_NOTFOLLOWING);
-            if ((a & (1 << 30)) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_LIVE);
+            if ((a & ROLL_NOT_FOLLOWING) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_NOTFOLLOWING);
+            if ((a & ROLL_SEES_LIVE) != 0) return Text(AsoStr.DIAGNOSTICS_ROLL_LIVE);
             if (local == AsoK.L_PLAYING)
             {
                 int err = (_rollC[at] << 16) >> 16;
                 int off = err < 0 ? -err : err;
-                bool gaveUp = (a & (1 << 15)) != 0;
+                bool gaveUp = (a & ROLL_GAVE_UP) != 0;
                 if (off > ((_rollC[at] >> 16) & 0xFF) * 20 && off >= 100)
                 {
                     int key = err < 0 ? AsoStr.DIAGNOSTICS_ROLL_BEHIND : AsoStr.DIAGNOSTICS_ROLL_AHEAD;
@@ -691,15 +700,15 @@ namespace Asoyon
             int a = (bi[AsoK.I_LOCAL] & 0xF) | ((bi[AsoK.I_LOCAL_FAIL_CLASS] & 0xF) << 4) | ((bi[AsoK.I_ACTIVE_BACKEND] & 3) << 8)
                 | ((bi[AsoK.I_PLATFORM] & 3) << 10) | (Capped(bi[AsoK.I_ATTEMPT], 15) << 16);
             VRCPlayerApi local = Networking.LocalPlayer;
-            if (Utilities.IsValid(local) && local.IsUserInVR()) a |= 1 << 12;
-            if (bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY) a |= 1 << 13;
-            if (player.NeedsUntrustedUrls) a |= 1 << 14;
-            if (bi[AsoK.I_SYNC_GAVE_UP] != 0) a |= 1 << 15;
+            if (Utilities.IsValid(local) && local.IsUserInVR()) a |= ROLL_VR;
+            if (bi[AsoK.I_ROLE] == AsoK.R_AUTHORITY) a |= ROLL_AUTHORITY;
+            if (player.NeedsUntrustedUrls) a |= ROLL_NEEDS_UNTRUSTED;
+            if (bi[AsoK.I_SYNC_GAVE_UP] != 0) a |= ROLL_GAVE_UP;
             a |= (VersionPart(1) << 20) | (VersionPart(2) << 24);
-            if (bi[AsoK.I_FOLLOW_SHARED] == 0) a |= 1 << 28;
-            if (bi[AsoK.I_HAS_STATE] == 0) a |= 1 << 29;
+            if (bi[AsoK.I_FOLLOW_SHARED] == 0) a |= ROLL_NOT_FOLLOWING;
+            if (bi[AsoK.I_HAS_STATE] == 0) a |= ROLL_NO_STATE;
             bool sharedLive = (bi[AsoK.I_FLAGS] & AsoK.F_LIVE_HINT) != 0 || bd[AsoK.D_DURATION] < 0.0;
-            if (!sharedLive && AsoLoad.ObservesLive(bag)) a |= 1 << 30;
+            if (!sharedLive && AsoLoad.ObservesLive(bag)) a |= ROLL_SEES_LIVE;
             return a;
         }
 
@@ -714,7 +723,7 @@ namespace Asoyon
 
         private string PackText()
         {
-            Texture texture = player.VideoTexture;
+            Texture texture = player.PeekVideoTexture;
             string size = Utilities.IsValid(texture) ? Int(texture.width) + "x" + Int(texture.height) : "0x0";
             string text = size + " " + (Utilities.IsValid(strings) ? strings.Language : VRCPlayerApi.GetCurrentLanguage());
             return text.Length > ROLL_TEXT ? text.Substring(0, ROLL_TEXT) : text;
@@ -732,8 +741,6 @@ namespace Asoyon
         {
             return value < 0 ? 0 : value > max ? max : value;
         }
-
-        // ---------------------------------------------------------------- panel
 
         public void _SetPanelVisible(bool visible)
         {
@@ -753,6 +760,27 @@ namespace Asoyon
         {
             Localize();
             if (_visible) Refresh();
+        }
+
+        public void _OnAsoPrefsRestored()
+        {
+            _OnAsoColoursChanged();
+        }
+
+        public void _OnAsoColoursChanged()
+        {
+            Color[] palette = AsoColours.Of(palettes, player.prefs._GetInt(AsoPrefs.KEY_UI_COLOURS, AsoColours.WORLD));
+            if (palette == null) return;
+            _Paint(palette);
+            if (_visible) Refresh();
+        }
+
+        public void _Paint(Color[] palette)
+        {
+            AsoColours.Paint(paint, paintToken, palette);
+            textTag = AsoColours.Tag(palette[AsoUI.PAL_TEXT]);
+            warnTag = AsoColours.Tag(palette[AsoUI.PAL_WARN]);
+            litTag = AsoColours.Tag(palette[AsoUI.PAL_LIT]);
         }
 
         public void _T_Panel()
@@ -825,7 +853,7 @@ namespace Asoyon
                 + "\n" + Grouped(player.CoreByteCount) + " / " + Grouped(player.QueueByteCount) + " / " + Grouped(player.HistoryByteCount);
         }
 
-        // A stamp holds the player that wrote it above 20 bits of count. High player ids make three of them wider than the column.
+        // A stamp holds the writer's player id above 20 bits of count. With high ids three stamps do not fit the column.
         private string Stamps(int rev, int qRev, int hRev)
         {
             string text = Int(rev) + " / " + Int(qRev) + " / " + Int(hRev);
@@ -892,7 +920,7 @@ namespace Asoyon
                 values += "\n" + Fixed(now - sent[slot * AsoK.PD_STRIDE + AsoK.PD_FIRST_SENT], 1) + " s "
                     + (pending[at + AsoK.P_STATE] == AsoK.P_WAIT_ACK ? "WAIT_ACK " : "WAIT_STATE ") + Int(pending[at + AsoK.P_TRIES]);
             }
-            if (count > 0) values = Marked(accentTag, values);
+            if (count > 0) values = Marked(litTag, values);
 
             string[] rows = Text(AsoStr.DIAGNOSTICS_ROWS_NETWORK).Split('\n');
             if (rows.Length == 5) groupNames[3].text = rows[0] + "\n" + rows[1] + names + "\n" + rows[2] + "\n" + rows[3] + "\n" + rows[4];
@@ -925,8 +953,6 @@ namespace Asoyon
             }
             logText.text = text;
         }
-
-        // ---------------------------------------------------------------- formatting
 
         private string Text(int id)
         {
@@ -997,7 +1023,7 @@ namespace Asoyon
             return text.Length > 0 ? text.Substring(1) : "NONE";
         }
 
-        // Many flags at once are wider than the column, next to the longest name of the row.
+        // Uses the short flag names when the long ones do not fit the column.
         private string FlagNames(int flags)
         {
             string text = FlagList(flags, false);

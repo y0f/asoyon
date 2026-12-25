@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // A panel with a world's worth of made-up media, people and lists, for the label audit and the tests.
+    // Made-up media, people and lists for the label audit and the tests.
     public static class AsoUiExample
     {
         private const string Title = "Night ferry across the Seto Inland Sea";
@@ -33,7 +33,7 @@ namespace Asoyon.Editor
             "PC · AVPro · 1920×1080\nPlaying", "PC · Unity · 1280×720\nPlaying",
         };
 
-        // What the scene processor bakes into the panel.
+        // In a world the scene processor bakes these fields.
         public static void Connect(AsoUI ui, AsoUiDouble twin)
         {
             ui.player = twin.player;

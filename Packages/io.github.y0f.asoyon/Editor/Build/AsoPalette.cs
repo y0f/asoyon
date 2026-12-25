@@ -1,70 +1,59 @@
 // asoyon by y0f (jonathan)
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // The sixteen colours of the controls, derived from the three a creator picks.
+    // Derives the colours of the controls from the three a creator picks.
     public static class AsoPalette
     {
-        // Of the contrast table: letters need the first, icons and marks the second.
+        // Minimum contrast ratios: Readable for text, Visible for icons and marks.
         public const float Readable = 4.5f;
         public const float Visible = 3f;
 
-        private const float NowTextTarget = 4.6f;
         private const float DarkBelow = 0.18f;
         private const float MaxSaturation = 0.5f;
+        private const int ToneSteps = 400;
+        private const int ReachSteps = 20;
 
-        // Rounded by hand in the design, so the default theme uses them as they are and not as the rules give them.
-        private static readonly Color32[] Defaults =
-        {
-            Hex(0x231829), Hex(0x291d30), Hex(0x3d2c47), Hex(0x50395d), Hex(0x442a40), Hex(0x160f19), Hex(0x7a5e89), Hex(0xf5eaf2),
-            Hex(0xcabad2), Hex(0x957fa2), Hex(0xff8fc0), Hex(0xff8fc0), Hex(0xffb9d9), Hex(0x271722), Hex(0xffc27a), Hex(0xffcee5),
-        };
-
-        private static readonly Color Milk = Hex(0xfff4fb);
+        // The presets a creator starts from. The first is the default of AsoConfig.
+        public static AsoTheme Black => new AsoTheme();
+        public static AsoTheme Light => Theme(0x1c1c1c, 0xededed, 0x1c1c1c);
+        public static AsoTheme Pink => Theme(0xff8fc0, 0x231829, 0xf5eaf2);
+        public static AsoTheme Green => Theme(0x5fd6a0, 0x171a19, 0xeef3f0);
 
         public static Color[] Default()
         {
+            return Derive(Black);
+        }
+
+        // The palettes a viewer chooses from, in the order of AsoColours.
+        public static Color[] Choices(Color[] world)
+        {
+            return world.Concat(Derive(Black)).Concat(Derive(Light)).ToArray();
+        }
+
+        public static Color[] Derive(AsoTheme theme)
+        {
+            Color accent = Solid(theme.accent), panel = Solid(theme.background), text = Solid(theme.text);
+            bool dark = Luminance(panel) < DarkBelow;
+            Color key = Tone(dark ? 1.24f : 1.14f, 0.7f, panel, text, panel);
+            Color sel = Tone(dark ? 1.75f : 1.40f, 0.7f, panel, text, panel);
             Color[] palette = new Color[AsoUI.PAL_COUNT];
-            for (int i = 0; i < palette.Length; i++) palette[i] = Defaults[i];
-            return palette;
-        }
-
-        public static bool IsDark(Color background)
-        {
-            return Luminance(background) < DarkBelow;
-        }
-
-        public static Color[] Derive(Color accent, Color background, Color text)
-        {
-            accent.a = background.a = text.a = 1f;
-            if (Same(accent, Defaults[AsoUI.PAL_ACCENT]) && Same(background, Defaults[AsoUI.PAL_PANEL]) && Same(text, Defaults[AsoUI.PAL_TEXT])) return Default();
-            return Rules(accent, background, text);
-        }
-
-        public static Color[] Rules(Color accent, Color background, Color text)
-        {
-            bool dark = IsDark(background);
-            Color[] palette = new Color[AsoUI.PAL_COUNT];
-            palette[AsoUI.PAL_PANEL] = background;
+            palette[AsoUI.PAL_PANEL] = panel;
+            palette[AsoUI.PAL_KEY] = key;
+            palette[AsoUI.PAL_SEL] = sel;
+            palette[AsoUI.PAL_TRACK] = Tone(3.05f, 0.7f, panel, text, panel);
+            palette[AsoUI.PAL_OFF] = Tone(4.55f, 0.5f, panel, text, key);
+            palette[AsoUI.PAL_SOFT] = Tone(4.6f, 0.6f, panel, text, sel);
             palette[AsoUI.PAL_TEXT] = text;
             palette[AsoUI.PAL_ACCENT] = accent;
-            palette[AsoUI.PAL_PANE] = Toward(background, text, 0.03f, 0.92f);
-            palette[AsoUI.PAL_KEY] = Toward(background, text, 0.12f, 0.92f);
-            palette[AsoUI.PAL_SEL] = Toward(background, text, 0.205f, 0.92f);
-            palette[AsoUI.PAL_TRACK] = Toward(background, text, 0.40f, 0.72f);
-            palette[AsoUI.PAL_OFF] = Toward(background, text, 0.54f, 0.6f);
-            palette[AsoUI.PAL_SOFT] = Toward(background, text, 0.80f, 0.8f);
-            palette[AsoUI.PAL_NOW] = Mix(background, accent, 0.15f);
-            palette[AsoUI.PAL_WELL] = dark ? Mix(background, Color.black, 0.38f) : Mix(background, Color.white, 0.55f);
-            palette[AsoUI.PAL_NOWTEXT] = NowText(accent, text, palette[AsoUI.PAL_NOW]);
-            palette[AsoUI.PAL_PALE] = dark ? Mix(accent, Milk, 0.42f) : Mix(accent, background, 0.72f);
-            palette[AsoUI.PAL_INK] = Ink(accent, background);
-            palette[AsoUI.PAL_WARN] = dark ? Hex(0xffc27a) : Hex(0x7d4600);
-            palette[AsoUI.PAL_TRAIL] = Mix(accent, Milk, 0.62f);
-            for (int i = 0; i < palette.Length; i++) palette[i] = (Color32)palette[i];
+            palette[AsoUI.PAL_LIT] = Reach(accent, Readable, text, panel, sel);
+            palette[AsoUI.PAL_INK] = Ink(accent);
+            palette[AsoUI.PAL_WARN] = Reach(Hex(dark ? 0xffc27a : 0x7d4600), Readable, text, panel, sel);
+            palette[AsoUI.PAL_LIVE] = Reach(Hex(dark ? 0xff5a4d : 0xc62a1f), Visible, text, panel, sel);
             return palette;
         }
 
@@ -74,20 +63,17 @@ namespace Asoyon.Editor
             return (Mathf.Max(x, y) + 0.05f) / (Mathf.Min(x, y) + 0.05f);
         }
 
-        // One sentence for each kind of text or icon that fails a row of the contrast table; empty for a sound theme.
+        // One message per failed contrast check; empty when all pass.
         public static string[] Problems(Color[] palette)
         {
-            // Text on the add button is ink in a dark theme and the text colour in a light one.
-            int onPale = IsDark(palette[AsoUI.PAL_PANEL]) ? AsoUI.PAL_INK : AsoUI.PAL_TEXT;
             List<string> problems = new List<string>();
             Check(problems, palette, "Text is hard to read. Move the text colour and the background further apart.", Readable, AsoUI.PAL_TEXT, AsoUI.PAL_PANEL, AsoUI.PAL_KEY, AsoUI.PAL_SEL);
-            Check(problems, palette, "Small text is hard to read. Move the text colour and the background further apart.", Readable, AsoUI.PAL_SOFT, AsoUI.PAL_PANEL, AsoUI.PAL_PANE, AsoUI.PAL_WELL, AsoUI.PAL_KEY, AsoUI.PAL_NOW, AsoUI.PAL_SEL);
-            Check(problems, palette, "The row that is playing is hard to read. Pick another accent.", Readable, AsoUI.PAL_NOWTEXT, AsoUI.PAL_NOW);
-            Check(problems, palette, "The accent is hard to see on the background. Pick a lighter or darker accent.", Visible, AsoUI.PAL_ACCENT, AsoUI.PAL_PANEL, AsoUI.PAL_NOW, AsoUI.PAL_SEL);
+            Check(problems, palette, "Small text is hard to read. Move the text colour and the background further apart.", Readable, AsoUI.PAL_SOFT, AsoUI.PAL_PANEL, AsoUI.PAL_KEY, AsoUI.PAL_SEL);
+            Check(problems, palette, "The accent is hard to see on the background. Pick a lighter or darker accent.", Visible, AsoUI.PAL_ACCENT, AsoUI.PAL_PANEL);
             Check(problems, palette, "The icon on the play button is hard to see. Pick a lighter or darker accent.", Readable, AsoUI.PAL_INK, AsoUI.PAL_ACCENT);
-            Check(problems, palette, "The add button is hard to read. Pick another accent.", Readable, onPale, AsoUI.PAL_PALE);
-            Check(problems, palette, "Warnings are hard to read. Pick a lighter or darker background.", Readable, AsoUI.PAL_WARN, AsoUI.PAL_PANEL);
-            Check(problems, palette, "Text on a warning is hard to read. Pick another accent.", Readable, AsoUI.PAL_INK, AsoUI.PAL_WARN);
+            Check(problems, palette, "Warnings are hard to read. Pick a lighter or darker background.", Readable, AsoUI.PAL_WARN, AsoUI.PAL_PANEL, AsoUI.PAL_KEY, AsoUI.PAL_SEL);
+            Check(problems, palette, "What cannot be used is hard to read. Move the text colour and the background further apart.", Readable, AsoUI.PAL_OFF, AsoUI.PAL_PANEL, AsoUI.PAL_KEY);
+            Check(problems, palette, "Text on a warning is hard to read. Pick a lighter or darker background.", Readable, AsoUI.PAL_PANEL, AsoUI.PAL_WARN);
             return problems.ToArray();
         }
 
@@ -98,37 +84,63 @@ namespace Asoyon.Editor
 
         private static void Check(List<string> problems, Color[] palette, string message, float limit, int front, params int[] backs)
         {
-            float worst = float.MaxValue;
-            foreach (int back in backs) worst = Mathf.Min(worst, Contrast(palette[front], palette[back]));
+            float worst = Worst(palette[front], backs.Select(back => palette[back]));
             if (worst < limit) problems.Add(message + " Contrast " + worst.ToString("0.0", CultureInfo.InvariantCulture) + ", needed " + limit.ToString("0.0", CultureInfo.InvariantCulture) + ".");
         }
 
-        private static Color Toward(Color background, Color text, float amount, float keep)
+        private static float Worst(Color front, IEnumerable<Color> backs)
         {
-            ToHsl(background, out float hue, out float saturation, out float lightness);
-            ToHsl(text, out _, out _, out float target);
-            return FromHsl(hue, Mathf.Min(saturation, MaxSaturation) * keep, Mathf.Lerp(lightness, target, amount));
+            return backs.Min(back => Contrast(front, back));
         }
 
-        private static Color NowText(Color accent, Color text, Color now)
+        // The hue of the panel, moved towards the text until it stands out enough on every tone behind it.
+        private static Color Tone(float want, float keep, Color panel, Color text, params Color[] on)
         {
-            for (int step = 0; step < 20; step++)
+            ToHsl(panel, out float hue, out float saturation, out float lightness);
+            ToHsl(text, out _, out _, out float target);
+            saturation = Mathf.Min(saturation, MaxSaturation) * keep;
+            for (int step = 0; step <= ToneSteps; step++)
             {
-                Color candidate = Mix(accent, text, step * 0.05f);
-                if (Contrast(candidate, now) >= NowTextTarget) return candidate;
+                Color tone = Solid(FromHsl(hue, saturation, Mathf.Lerp(lightness, target, step / (float)ToneSteps)));
+                if (Worst(tone, on) >= want) return tone;
             }
             return text;
         }
 
-        private static Color Ink(Color accent, Color background)
+        // The colour itself, or as little of the text colour mixed in as it needs.
+        private static Color Reach(Color color, float want, Color text, params Color[] on)
         {
-            Color ink = Mix(Mix(accent, Color.black, 0.84f), background, 0.30f);
-            return Contrast(ink, accent) >= Contrast(Color.white, accent) ? ink : Color.white;
+            for (int step = 0; step <= ReachSteps; step++)
+            {
+                Color mixed = Mix(color, text, step / (float)ReachSteps);
+                if (Worst(mixed, on) >= want) return mixed;
+            }
+            return text;
+        }
+
+        private static Color Ink(Color accent)
+        {
+            Color ink = Mix(accent, Color.black, 0.88f);
+            if (Contrast(Color.white, accent) > Contrast(ink, accent)) ink = Color.white;
+            if (Contrast(ink, accent) < Readable) ink = Mix(accent, Color.black, 0.94f);
+            return Contrast(ink, accent) < Readable ? Color.black : ink;
+        }
+
+        private static AsoTheme Theme(int accent, int background, int text)
+        {
+            return new AsoTheme { accent = Hex(accent), background = Hex(background), text = Hex(text) };
         }
 
         private static Color Mix(Color a, Color b, float t)
         {
-            return Color.LerpUnclamped(a, b, t);
+            return Solid(Color.Lerp(a, b, t));
+        }
+
+        // Contrast counts for the eight bits a graphic keeps.
+        private static Color Solid(Color color)
+        {
+            color.a = 1f;
+            return (Color32)color;
         }
 
         private static float Luminance(Color color)

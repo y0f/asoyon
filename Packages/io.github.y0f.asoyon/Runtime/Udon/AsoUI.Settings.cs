@@ -3,6 +3,7 @@ using Asoyon.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using VRC.SDK3.Components;
 using VRC.SDKBase;
 
 namespace Asoyon
@@ -24,17 +25,10 @@ namespace Asoyon
         public const int HAND_LEFT = 1;
         public const int HAND_RIGHT = 2;
 
-        public const float ROLL_SECONDS = 6f;
-        // Diagnostics ignore a second roll call before this.
-        public const float ROLL_GAP_SECONDS = 10f;
         public const float REMOTE_REACH = 2f;
         public const float USER_OFFSET_STEP = 0.05f;
-        public const float USER_OFFSET_MAX = 5f;
         public const float SUB_OFFSET_STEP = 0.1f;
-        public const float SUB_OFFSET_MAX = 10f;
         public const float SUB_SIZE_STEP = 0.25f;
-        public const float SUB_SIZE_MIN = 0.5f;
-        public const float SUB_SIZE_MAX = 2f;
         public const float BRIGHTNESS_STEP = 0.1f;
 
         // [layout * W_COUNT + W_*]
@@ -44,6 +38,8 @@ namespace Asoyon
         public Image[] switchDot;
         public TextMeshProUGUI[] switchLabel;
         public Image[] noticeIcon;
+        public RectTransform[] offerKey;
+        public TextMeshProUGUI[] offerLabel;
 
         private bool subtitleFromTracks;
         private int subtitleLanguage = -1;
@@ -55,11 +51,14 @@ namespace Asoyon
         private float rollAgainAt;
         private int hand;
         private bool remoteTicking;
+        // The scene is painted in the colours of the world.
+        private int colours = AsoColours.WORLD;
 
         public int RosterCount => rosterCount;
         public int SelectedPlayer => selectedPlayer;
         public bool RollStarted => rollStarted;
         public int Hand => hand;
+        public int Colours => colours;
 
         private void InitSettings()
         {
@@ -83,10 +82,18 @@ namespace Asoyon
 
         private void _PageTitle(int stringId)
         {
-            _Text(T_PAGE_TITLE, strings._Get(stringId));
+            _TextOrRefusal(T_PAGE_TITLE, strings._Get(stringId), PAL_TEXT);
         }
 
-        // Viewer settings
+        // The status line of the phone is on the main page, so the other pages show a refusal in a line of their own.
+        private void _TextOrRefusal(int id, string usual, int token)
+        {
+            TextMeshProUGUI line = texts[slot * T_COUNT + id];
+            if (!Utilities.IsValid(line)) return;
+            bool refused = slot == LAYOUT_MOBILE && refusal != "";
+            line.color = palette[refused ? PAL_WARN : token];
+            _Text(id, refused ? refusal : usual);
+        }
 
         private void _DrawViewer()
         {
@@ -97,7 +104,7 @@ namespace Asoyon
             _Switch(W_LATENCY, player.LocalLowLatency, true);
 
             int offset = Mathf.RoundToInt(player.UserOffset * 100f);
-            _Step(S_OFFSET, _Signed(offset, false), offset > -USER_OFFSET_MAX * 100f, offset < USER_OFFSET_MAX * 100f);
+            _Step(S_OFFSET, _Signed(offset, false), offset > -AsoPlayer.USER_OFFSET_MAX * 100f, offset < AsoPlayer.USER_OFFSET_MAX * 100f);
             float brightness = _Brightness();
             _Step(S_BRIGHTNESS, _Percent(brightness), brightness > BRIGHTNESS_STEP * 1.5f, brightness < 0.999f);
             int resolution = player.LocalMaxResolution;
@@ -112,6 +119,10 @@ namespace Asoyon
             int handText = wantedHand == HAND_LEFT ? AsoStr.UI_VALUE_LEFT : wantedHand == HAND_RIGHT ? AsoStr.UI_VALUE_RIGHT : AsoStr.UI_VALUE_OFF;
             _Step(S_REMOTE, strings._Get(handText), wantedHand > HAND_OFF, wantedHand < HAND_RIGHT);
             _Text(T_LANGUAGE, strings.LanguageName(strings.LanguageIndex));
+            _DrawCurrentLink();
+            _DrawColours(AsoColours.WORLD, AsoStr.UI_VALUE_WORLD);
+            _DrawColours(AsoColours.DARK, AsoStr.UI_VALUE_DARK);
+            _DrawColours(AsoColours.LIGHT, AsoStr.UI_VALUE_LIGHT);
 
             bool has = Utilities.IsValid(subs);
             _Switch(W_SUBTITLES, has && subs.Enabled, has);
@@ -119,13 +130,21 @@ namespace Asoyon
             _Switch(W_HIDE_VIEWER, has && subs.HideViewerTracks, has);
             _Text(T_TRACK, _TrackValue(subs));
             float size = has ? subs.Size : 1f;
-            _Step(S_SUB_SIZE, _Percent(size), has && size > SUB_SIZE_MIN + 0.01f, has && size < SUB_SIZE_MAX - 0.01f);
+            _Step(S_SUB_SIZE, _Percent(size), has && size > AsoSubtitles.SIZE_MIN + 0.01f, has && size < AsoSubtitles.SIZE_MAX - 0.01f);
             int late = has ? Mathf.RoundToInt(subs.Offset * 100f) : 0;
-            _Step(S_SUB_OFFSET, _Signed(late, true), has && late > -SUB_OFFSET_MAX * 100f, has && late < SUB_OFFSET_MAX * 100f);
-            bool mayAdd = _MayAddSubtitle();
-            _Key(K_SUB_ROW, mayAdd ? 0 : ST_OFF);
-            TextMeshProUGUI label = texts[slot * T_COUNT + T_SUB_LABEL];
-            if (Utilities.IsValid(label)) label.color = palette[mayAdd ? PAL_TEXT : PAL_OFF];
+            _Step(S_SUB_OFFSET, _Signed(late, true), has && late > -AsoSubtitles.OFFSET_MAX * 100f, has && late < AsoSubtitles.OFFSET_MAX * 100f);
+            _Key(K_SUB_ROW, _MayAddSubtitle() ? 0 : ST_OFF);
+        }
+
+        // A world cannot write to the clipboard, so the viewer copies the link from a field that cannot be edited.
+        private void _DrawCurrentLink()
+        {
+            VRCUrlInputField input = field[slot * F_COUNT + F_CURRENT];
+            if (!Utilities.IsValid(input)) return;
+            VRCUrl url = _Idle() ? VRCUrl.Empty : player.UrlMain;
+            // Setting the same text again would drop the selection.
+            if (Utilities.IsValid(url) && url.Get() != _FieldText(F_CURRENT)) input.SetUrl(url);
+            _DrawField(F_CURRENT, true, false);
         }
 
         private string _TrackValue(AsoSubtitles subs)
@@ -166,6 +185,8 @@ namespace Asoyon
         private void _Step(int s, string value, bool less, bool more)
         {
             _Text(T_STEP + s, value);
+            TextMeshProUGUI label = texts[slot * T_COUNT + T_STEP + s];
+            if (Utilities.IsValid(label)) label.color = palette[less || more ? PAL_TEXT : PAL_OFF];
             _Key(K_STEP + 2 * s, less ? 0 : ST_OFF);
             _Key(K_STEP + 2 * s + 1, more ? 0 : ST_OFF);
         }
@@ -225,7 +246,7 @@ namespace Asoyon
 
         private void _StepOffset(float by)
         {
-            player.SetUserOffset(_Snap(player.UserOffset + by, USER_OFFSET_STEP, -USER_OFFSET_MAX, USER_OFFSET_MAX));
+            player.SetUserOffset(_Snap(player.UserOffset + by, USER_OFFSET_STEP, -AsoPlayer.USER_OFFSET_MAX, AsoPlayer.USER_OFFSET_MAX));
             _Mark(D_SETTINGS);
         }
 
@@ -284,7 +305,7 @@ namespace Asoyon
         private void _StepSubSize(float by)
         {
             if (!Utilities.IsValid(player.Subtitles)) return;
-            player.Subtitles._SetSize(_Snap(player.Subtitles.Size + by, SUB_SIZE_STEP, SUB_SIZE_MIN, SUB_SIZE_MAX));
+            player.Subtitles._SetSize(_Snap(player.Subtitles.Size + by, SUB_SIZE_STEP, AsoSubtitles.SIZE_MIN, AsoSubtitles.SIZE_MAX));
             _Mark(D_SETTINGS);
         }
 
@@ -294,13 +315,39 @@ namespace Asoyon
         private void _StepSubOffset(float by)
         {
             if (!Utilities.IsValid(player.Subtitles)) return;
-            player.Subtitles._SetOffset(_Snap(player.Subtitles.Offset + by, SUB_OFFSET_STEP, -SUB_OFFSET_MAX, SUB_OFFSET_MAX));
+            player.Subtitles._SetOffset(_Snap(player.Subtitles.Offset + by, SUB_OFFSET_STEP, -AsoSubtitles.OFFSET_MAX, AsoSubtitles.OFFSET_MAX));
             _Mark(D_SETTINGS);
         }
 
-        // Pages behind the settings
-
         public void _UI_Language() { _ShowPage(PG_LANGUAGE); }
+
+        public void _UI_OfferedLanguage()
+        {
+            int offered = strings.OfferedLanguage;
+            if (offered >= 0) strings._SetLanguage(strings.LanguageCode(offered));
+            _Mark(D_ALL);
+        }
+
+        // A viewer who cannot read English finds the draft in their language by its own name.
+        private void _DrawOffer()
+        {
+            if (offerKey == null || slot >= offerKey.Length || !Utilities.IsValid(offerKey[slot])) return;
+            RectTransform key = offerKey[slot];
+            int offered = strings.OfferedLanguage;
+            key.gameObject.SetActive(offered >= 0);
+            string name = strings.LanguageName(offered);
+            if (offered >= 0 && offerLabel[slot].text != name)
+            {
+                offerLabel[slot].text = name;
+                _Refit(offerLabel[slot]);
+            }
+            if (slot != LAYOUT_DESKTOP) return;
+            // On desktop the key takes the end of the title.
+            RectTransform title = _Rect(texts[slot * T_COUNT + T_TITLE]);
+            float end = key.anchoredPosition.x + (offered >= 0 ? -12f : key.sizeDelta.x);
+            title.sizeDelta = new Vector2(end - title.anchoredPosition.x, title.sizeDelta.y);
+        }
+
         public void _UI_Tracks() { _ShowPage(PG_TRACKS); }
         public void _UI_SubRow() { _OpenAddSubtitle(false); }
         public void _UI_SubPage() { _OpenAddSubtitle(true); }
@@ -315,7 +362,8 @@ namespace Asoyon
         {
             if (kind == ROW_LANGUAGE)
             {
-                strings._SetLanguage(index == 0 ? "" : strings.LanguageCode(index - 1));
+                int language = _LanguageAt(index);
+                strings._SetLanguage(language == LANGUAGE_AUTO ? "" : strings.LanguageCode(language));
                 _Mark(D_ALL);
             }
             else if (kind == ROW_SUBTITLE)
@@ -358,29 +406,23 @@ namespace Asoyon
             int used = player.SubtitleUrlCount;
             bool usable = used < AsoK.SUB_URL_MAX && !player.IsLive && _MayAddSubtitle();
             bool link = _HoldsLink(F_SUBTITLE);
-            _DrawField(F_SUBTITLE, usable, false);
+            int fault = _LinkFault(F_SUBTITLE);
+            _DrawField(F_SUBTITLE, usable, usable && fault >= 0);
             _Step(S_SUB_LANGUAGE, strings.LanguageName(subtitleLanguage), usable && subtitleLanguage > 0, usable && subtitleLanguage < strings.LanguageCount - 1);
-            Color value = palette[usable ? PAL_TEXT : PAL_OFF];
-            texts[slot * T_COUNT + T_STEP + S_SUB_LANGUAGE].color = value;
-            texts[slot * T_COUNT + T_SUB_LANGUAGE].color = value;
+            texts[slot * T_COUNT + T_SUB_LANGUAGE].color = palette[usable ? PAL_TEXT : PAL_OFF];
             _Key(K_SUB_ADD, usable && link ? 0 : ST_OFF);
             _Text(T_SUB_USED, strings._Format1(AsoStr.UI_SUB_USED, used.ToString()));
 
             TextMeshProUGUI line = texts[slot * T_COUNT + T_SUB_NOTICE];
             int text = -1;
-            int icon = IC_WARNING;
             if (player.IsLive) text = AsoStr.SUBTITLES_NOTICE_LIVE;
             else if (used >= AsoK.SUB_URL_MAX) text = AsoStr.UI_SUB_FULL;
-            else if (link && AsoHost.InList(AsoHost.Host(_FieldText(F_SUBTITLE)), player.cfgTrustedHosts))
-            {
-                text = AsoStr.UI_SUB_TRUSTED;
-                icon = IC_CHECK;
-            }
+            else if (link && AsoHost.InList(AsoHost.Host(_FieldText(F_SUBTITLE)), player.cfgTrustedHosts)) text = AsoStr.UI_SUB_TRUSTED;
             else if (link) text = AsoStr.UI_SUB_UNTRUSTED;
+            else if (usable) text = fault;
             line.gameObject.SetActive(text >= 0);
-            noticeIcon[slot].gameObject.SetActive(text >= 0 && !player.IsLive);
+            noticeIcon[slot].gameObject.SetActive(text >= 0 && text != AsoStr.UI_SUB_TRUSTED && !player.IsLive);
             if (text < 0) return;
-            noticeIcon[slot].sprite = icons[icon];
             line.text = strings._Get(text);
             _Refit(line);
         }
@@ -399,8 +441,6 @@ namespace Asoyon
             if (!_HoldsLink(F_SUBTITLE) || _Pending(K_SUB_ADD)) return;
             _Track(player.AddSubtitleUrl(_Link(F_SUBTITLE), strings.LanguageCode(subtitleLanguage)), K_SUB_ADD);
         }
-
-        // Host
 
         private bool _MayHost()
         {
@@ -425,8 +465,8 @@ namespace Asoyon
             int stereo = _StereoBase();
             int stereoText = stereo == 1 ? AsoStr.UI_HOST_SBS : stereo == 2 ? AsoStr.UI_HOST_OU : AsoStr.UI_VALUE_OFF;
             _Step(S_STEREO, strings._Get(stereoText), mode && stereo > 0, mode && stereo < 2);
-            _Switch(W_SWAP, _StereoSwapped(), mode && stereo > 0);
-            _Switch(W_FULL, player.StereoFull, mode && stereo > 0);
+            _DrawStereo(W_SWAP, K_SWAP, _StereoSwapped(), mode && stereo > 0);
+            _DrawStereo(W_FULL, K_FULL, player.StereoFull, mode && stereo > 0);
             int projection = player.Projection;
             string projectionText = projection == AsoK.PROJECTION_360 ? "360\u00B0" : projection == AsoK.PROJECTION_180 ? "180\u00B0" : strings._Get(AsoStr.UI_HOST_FLAT);
             _Step(S_PROJECTION, projectionText, mode && projection > AsoK.PROJECTION_FLAT, mode && projection < AsoK.PROJECTION_180);
@@ -437,10 +477,17 @@ namespace Asoyon
             _Key(K_ROLL_CALL, (diagnosable ? 0 : ST_OFF) | _Allow(AsoK.ACT_ROLL_CALL) | (_Rolling() ? ST_PENDING : _MayRoll() ? 0 : ST_OFF));
             _Key(K_DIAGNOSTICS, (diagnosable ? 0 : ST_OFF) | (diagnosable && diagnostics.PanelVisible ? ST_ON : 0));
             string total = rosterCount.ToString();
-            _Text(T_ANSWERED, rollStarted && diagnosable
+            _TextOrRefusal(T_ANSWERED, rollStarted && diagnosable
                 ? strings._Format1(AsoStr.UI_HOST_ANSWERED, diagnostics.RollAnswerCount.ToString()).Replace("{1}", total)
-                : strings._Format1(AsoStr.UI_HOST_PLAYERS, total));
+                : strings._Format1(AsoStr.UI_HOST_PLAYERS, total), PAL_SOFT);
             _DrawGrant();
+        }
+
+        // A switch on desktop, a key in the other layouts.
+        private void _DrawStereo(int w, int k, bool on, bool usable)
+        {
+            _Switch(w, on, usable);
+            _Key(k, (on ? ST_ON : 0) | (usable ? 0 : ST_OFF) | (_Pending(K_COUNT + w) ? ST_PENDING : 0));
         }
 
         private bool _MayRoll()
@@ -448,7 +495,7 @@ namespace Asoyon
             return !rollStarted || Time.realtimeSinceStartup >= rollAgainAt;
         }
 
-        // Answers can still arrive.
+        // True while answers can still arrive.
         public bool _Rolling()
         {
             AsoDiagnostics diagnostics = player.diagnostics;
@@ -517,15 +564,15 @@ namespace Asoyon
             _Mark(D_SETTINGS);
         }
 
-        // Answers to a roll call raise no callback, so the page looks again every second while they can still arrive.
+        // Answers to a roll call raise no callback, so the page redraws every second while they can still arrive.
         public void _UI_RollCall()
         {
             if (!Utilities.IsValid(player.diagnostics) || !player.CanDo(AsoK.ACT_ROLL_CALL)) return;
             if (!_MayRoll()) return;
             player.diagnostics._StartRollCall();
             rollStarted = true;
-            rollUntil = Time.realtimeSinceStartup + ROLL_SECONDS;
-            rollAgainAt = Time.realtimeSinceStartup + ROLL_GAP_SECONDS;
+            rollUntil = Time.realtimeSinceStartup + (float)AsoDiagnostics.ROLL_WINDOW;
+            rollAgainAt = Time.realtimeSinceStartup + (float)AsoPlayer.ROLL_CALL_INTERVAL;
             _ReadRoster();
             _Mark(D_SETTINGS | D_LIST);
             SendCustomEventDelayedSeconds(nameof(_RollTick), 1f);
@@ -579,7 +626,67 @@ namespace Asoyon
             return index >= 0 && index < rosterCount ? roster[index] : 0;
         }
 
-        // The hand-held remote: a second AsoUI with one layout. It waits beside the chosen hand and comes back when it is left behind.
+        public void _UI_ColoursWorld() { _SetColours(AsoColours.WORLD); }
+        public void _UI_ColoursDark() { _SetColours(AsoColours.DARK); }
+        public void _UI_ColoursLight() { _SetColours(AsoColours.LIGHT); }
+
+        private void _DrawColours(int choice, int stringId)
+        {
+            bool on = colours == choice;
+            _Key(K_COLOURS + choice, on ? ST_ON : 0);
+            _KeyText(K_COLOURS + choice, (on ? SEMIBOLD : "") + strings._Get(stringId));
+        }
+
+        // The personal settings tell every panel of the player, this one included.
+        public void _SetColours(int choice)
+        {
+            if (Utilities.IsValid(player.prefs)) player.prefs._SetColours(choice);
+        }
+
+        public void _OnAsoColoursChanged()
+        {
+            EnsureInit();
+            _TakeColours();
+            // Not in the next frame: until then what is on would have the colours of what is off.
+            _Flush();
+        }
+
+        private void _TakeColours()
+        {
+            if (!Utilities.IsValid(player) || !Utilities.IsValid(player.prefs)) return;
+            int wanted = player.prefs._GetInt(AsoPrefs.KEY_UI_COLOURS, AsoColours.WORLD);
+            if (wanted == colours) return;
+            Color[] chosen = AsoColours.Of(palettes, wanted);
+            if (chosen == null) return;
+            colours = wanted;
+            _Paint(chosen);
+            _SharePanelTone();
+            _ForgetKeys();
+            dirty |= D_ALL;
+        }
+
+        // The shader fills a pressed key with it, because a sprite has only one colour, that of its ring.
+        private void _SharePanelTone()
+        {
+            if (palette == null || palette.Length <= PAL_PANEL) return;
+            Color tone = palette[PAL_PANEL];
+            VRCShader.SetGlobalVector(VRCShader.PropertyToID("_Udon_AsoPanelTone"), new Vector4(tone.r, tone.g, tone.b, 1f));
+        }
+
+        public void _Paint(Color[] wanted)
+        {
+            palette = wanted;
+            AsoColours.Paint(paint, paintToken, palette);
+            if (field == null) return;
+            for (int i = 0; i < field.Length; i++)
+            {
+                if (!Utilities.IsValid(field[i])) continue;
+                field[i].caretColor = palette[PAL_LIT];
+                field[i].selectionColor = palette[PAL_SEL];
+            }
+        }
+
+        // The hand-held remote is a second AsoUI with one layout. It returns to the chosen hand's side when left behind.
 
         public void _UI_RemoteMinus() { _StepRemote(-1); }
         public void _UI_RemotePlus() { _StepRemote(1); }

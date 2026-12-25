@@ -12,19 +12,18 @@ namespace Asoyon.Editor
 {
     public static class AsoDevSkeleton
     {
-        private const string Pkg = "Packages/io.github.y0f.asoyon";
 
         private static readonly string[] UdonAssemblies =
         {
-            Pkg + "/Runtime/Core/Asoyon.Core.asmdef",
-            Pkg + "/Runtime/Udon/Asoyon.Runtime.asmdef",
-            Pkg + "/Tests/Udon/Asoyon.Tests.Udon.asmdef",
-            Pkg + "/Samples/Demo/Asoyon.Demo.asmdef",
+            AsoAssets.Pkg + "/Runtime/Core/Asoyon.Core.asmdef",
+            AsoAssets.Pkg + "/Runtime/Udon/Asoyon.Runtime.asmdef",
+            AsoAssets.Pkg + "/Tests/Udon/Asoyon.Tests.Udon.asmdef",
+            AsoAssets.Pkg + "/Samples/Demo/Asoyon.Demo.asmdef",
         };
 
-        private const string TestBehaviours = Pkg + "/Tests/Udon";
+        private const string TestBehaviours = AsoAssets.Pkg + "/Tests/Udon";
 
-        private static readonly string[] BehaviourFolders = { Pkg + "/Runtime/Udon", TestBehaviours, Pkg + "/Samples/Demo" };
+        private static readonly string[] BehaviourFolders = { AsoAssets.Pkg + "/Runtime/Udon", TestBehaviours, AsoAssets.Pkg + "/Samples/Demo" };
 
         public static void CreateMissingAssets()
         {

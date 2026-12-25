@@ -6,14 +6,12 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Builds the material and the part "Subtitle Overlay".
-    // Run it again when the atlas of the font changes: the material holds the atlas and its scale.
+    // Rebuild when the atlas of the font changes: the material holds the atlas and its scale.
     public static class AsoSubtitleAssets
     {
-        private const string Pkg = "Packages/io.github.y0f.asoyon";
-        public const string FontPath = Pkg + "/Runtime/Fonts/asoyon Sans SemiBold.asset";
-        public const string MaterialPath = Pkg + "/Runtime/Materials/asoyon Subtitle.mat";
-        public const string PrefabPath = Pkg + "/Runtime/Prefabs/Parts/Subtitle Overlay.prefab";
+        public const string FontPath = AsoAssets.Pkg + "/Runtime/Fonts/asoyon Sans SemiBold.asset";
+        public const string MaterialPath = AsoAssets.Pkg + "/Runtime/Materials/asoyon Subtitle.mat";
+        public const string PrefabPath = AsoAssets.Pkg + "/Runtime/Prefabs/Parts/Subtitle Overlay.prefab";
         public const string ShaderName = "asoyon/Subtitle";
 
         public const float Width = 1920f;
@@ -25,7 +23,7 @@ namespace Asoyon.Editor
         // The height in metres of Parts/Screen, which the part is made for.
         private const float ScreenMetres = 1.8f;
 
-        private static readonly Color32 Face = new Color32(0xFF, 0xF4, 0xFB, 0xFF);
+        public static readonly Color32 Face = new Color32(0xFF, 0xF4, 0xFB, 0xFF);
         private static readonly Color32 Outline = new Color32(0x12, 0x0B, 0x17, 0xFF);
 
         [MenuItem("Tools/asoyon/Dev/Rebuild subtitle overlay")]
@@ -63,7 +61,7 @@ namespace Asoyon.Editor
 
         private static void BuildPrefab(TMP_FontAsset font, Material material)
         {
-            // TextMeshPro wakes up only in an active object, and then asks for project settings that a world project need not have.
+            // TextMeshPro starts only in an active object, and then needs project settings that a world project may lack.
             GameObject root = new GameObject("Subtitle Overlay", typeof(RectTransform));
             root.SetActive(false);
             try

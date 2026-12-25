@@ -1,12 +1,12 @@
 // asoyon by y0f (jonathan)
-// Shapes and icons of the panels: texture times vertex colour, no lighting, no depth write.
+// Shapes and icons of the panels.
 Shader "asoyon/UI"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Sprite", 2D) = "white" {}
-        _AsoGroundDark ("Lightness behind light shapes", Range(0, 1)) = 0.14
-        _AsoGroundLight ("Lightness behind dark shapes", Range(0, 1)) = 0.72
+        _AsoGroundDark ("Lightness behind light shapes", Range(0, 1)) = 0.10
+        _AsoGroundLight ("Lightness behind dark shapes", Range(0, 1)) = 0.93
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -46,13 +46,18 @@ Shader "asoyon/UI"
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
             #include "AsoUI.cginc"
 
-            // White for a texture that has only alpha: the letters of a legacy input field.
+            // Set by Unity: white for an alpha-only texture, such as the font of a legacy input field.
             fixed4 _TextureSampleAdd;
+            // Set by the controls, as it is on the display.
+            float4 _Udon_AsoPanelTone;
 
             fixed4 frag(AsoUIVaryings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                fixed4 c = (tex2Dbias(_MainTex, float4(i.uv, 0, -0.5)) + _TextureSampleAdd) * i.color;
+                fixed4 shape = tex2Dbias(_MainTex, float4(i.uv, 0, -0.5)) + _TextureSampleAdd;
+                fixed4 c = shape * i.color;
+                // Blue in a sprite is a hole, in which the panel behind the controls shows.
+                c.rgb = lerp(c.rgb, AsoFromDisplay(_Udon_AsoPanelTone.rgb), saturate(shape.b - shape.r));
                 c.a = AsoCoverage(c.a, i.ground) * AsoClip(i.local);
                 return c;
             }

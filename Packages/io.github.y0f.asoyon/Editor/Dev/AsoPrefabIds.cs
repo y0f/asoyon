@@ -9,8 +9,8 @@ using UnityEditor;
 
 namespace Asoyon.Editor
 {
-    // Unity numbers the objects of a new prefab at random, and an override in a world or in another prefab names its object by
-    // that number. A prefab that is built anew gets numbers from the names of its objects here, so overrides survive an update.
+    // Unity numbers the objects of a new prefab at random, and overrides name their object by that number.
+    // Here a rebuilt prefab gets its numbers from the names of its objects, so overrides survive an update.
     public static class AsoPrefabIds
     {
         private const string Reference = @"\{fileID: (-?\d+)\}";
@@ -43,7 +43,7 @@ namespace Asoyon.Editor
                 return Regex.Match(text, @"^ +" + field + @": (.*?)\r?$", RegexOptions.Multiline).Groups[1].Value;
             }
 
-            // The asset a script or a nested prefab comes from.
+            // The guid of the script or the nested prefab.
             public string Asset(string field)
             {
                 return Regex.Match(text, field + @": \{fileID: -?\d+,\s+guid: (\w+)").Groups[1].Value;
@@ -70,7 +70,7 @@ namespace Asoyon.Editor
                 if (part.path == null) throw new InvalidOperationException("No name for object " + part.id);
                 renumbered.Add(part.id, Number(part.path));
             }
-            // Unity finds an object of a nested prefab by its number there and that of the nesting.
+            // Unity finds an object of a nested prefab by the XOR of its number there and that of the nesting.
             foreach (Part part in parts.Where(p => p.stripped))
             {
                 long source = long.Parse(Regex.Match(part.text, @"m_CorrespondingSourceObject: \{fileID: (-?\d+)").Groups[1].Value);
@@ -78,7 +78,7 @@ namespace Asoyon.Editor
             }
             if (renumbered.Values.Distinct().Count() != parts.Count) throw new InvalidOperationException("Two objects got the same number");
 
-            // In the order in which Unity writes them.
+            // The order in which Unity writes them.
             List<Part> order = new List<Part>();
             foreach (Part item in parts.Where(p => p.type == 1 && !p.stripped).OrderBy(p => renumbered[p.id]))
             {
@@ -103,7 +103,7 @@ namespace Asoyon.Editor
             return new Part { type = int.Parse(header.Groups[1].Value), id = long.Parse(header.Groups[2].Value), stripped = header.Groups[3].Success, text = text };
         }
 
-        // Things with the same name under one parent, and components of the same type, are counted.
+        // Repeated names under one parent and repeated component types get a counter.
         private static void Name(Part item, string path, Dictionary<long, Part> byId, Dictionary<long, Part> transforms)
         {
             item.path = path;
@@ -134,8 +134,8 @@ namespace Asoyon.Editor
             }
         }
 
-        // FNV-1a, 64 bits, as a positive number.
-        private static long Number(string name)
+        // FNV-1a with 64 bits, kept positive.
+        public static long Number(string name)
         {
             ulong hash = 14695981039346656037;
             foreach (byte b in Encoding.UTF8.GetBytes(name)) hash = unchecked((hash ^ b) * 1099511628211);

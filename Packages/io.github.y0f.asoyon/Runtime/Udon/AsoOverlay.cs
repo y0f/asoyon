@@ -1,4 +1,5 @@
 // asoyon by y0f (jonathan)
+using TMPro;
 using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.Rendering;
@@ -6,12 +7,13 @@ using VRC.SDKBase;
 
 namespace Asoyon
 {
-    // What moves with the head: the desktop fullscreen picture, and the subtitles of a VR viewer who wants them in view.
-    // The behaviour is disabled unless one of the two shows, so the event per frame costs nothing otherwise.
+    // Shows what follows the head: the desktop fullscreen picture with its messages, and subtitles attached to the view in VR.
+    // The behaviour is disabled unless one of them shows, to avoid an event per frame.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoOverlay : UdonSharpBehaviour
     {
         public const float CHECK_SECONDS = 1f;
+        public const float MESSAGE_SECONDS = 3f;
         public const float VIEW_DISTANCE = 2f;
         // Height of the picture that the subtitles in view are laid out for, in metres at VIEW_DISTANCE.
         public const float VIEW_HEIGHT = 1.35f;
@@ -23,10 +25,17 @@ namespace Asoyon
         public Renderer picture;
         // Holds a Subtitle Overlay part laid out for a picture one unit high and 16:9.
         public Transform subtitles;
+        // One line at the top of the fullscreen picture.
+        public TextMeshProUGUI line;
+        // The keys that leave fullscreen, as the viewer reads them.
+        public string exitKeys = "Esc";
 
         private bool fullscreen;
         private bool inView;
         private MaterialPropertyBlock block;
+        private string status = "";
+        private string message = "";
+        private float messageUntil;
 
         public bool Fullscreen => fullscreen;
 
@@ -40,16 +49,49 @@ namespace Asoyon
         {
             if (on == fullscreen) return;
             VRCPlayerApi local = Networking.LocalPlayer;
-            if (on && (!Utilities.IsValid(player.Output) || !Utilities.IsValid(player.Output.OutputTexture) || Utilities.IsValid(local) && local.IsUserInVR())) return;
+            if (on && (!Utilities.IsValid(player.Output) || !Utilities.IsValid(player.Output.outputTexture) || Utilities.IsValid(local) && local.IsUserInVR())) return;
             fullscreen = on;
+            if (Utilities.IsValid(player.Output)) player.Output._ViewOutput(on);
+            message = "";
             if (on)
             {
                 if (block == null) block = new MaterialPropertyBlock();
-                block.SetTexture("_MainTex", player.Output.OutputTexture);
+                block.SetTexture("_MainTex", player.Output.outputTexture);
                 picture.SetPropertyBlock(block);
             }
             _Show();
             if (Utilities.IsValid(ui)) ui._OnFullscreenChanged();
+        }
+
+        // Stays until the status changes, for a picture that does not play.
+        public void _SetStatus(string text)
+        {
+            if (text == status) return;
+            status = text;
+            _ShowLine();
+        }
+
+        // Covers the status for a moment.
+        public void _Say(string text)
+        {
+            message = text;
+            messageUntil = Time.realtimeSinceStartup + MESSAGE_SECONDS;
+            _ShowLine();
+        }
+
+        public void _MessageOver()
+        {
+            if (message == "" || Time.realtimeSinceStartup < messageUntil) return;
+            message = "";
+            _ShowLine();
+        }
+
+        private void _ShowLine()
+        {
+            if (!Utilities.IsValid(line)) return;
+            string text = message != "" ? message : status;
+            line.gameObject.SetActive(fullscreen && text != "");
+            line.text = text;
         }
 
         public void _Check()
@@ -63,7 +105,7 @@ namespace Asoyon
             SendCustomEventDelayedSeconds(nameof(_Check), CHECK_SECONDS);
         }
 
-        // The subtitles stay behind when the viewer walks away from the screens.
+        // Also false when the viewer is away from the screens.
         private bool _WantsView()
         {
             VRCPlayerApi local = Networking.LocalPlayer;
@@ -83,10 +125,12 @@ namespace Asoyon
             picture.gameObject.SetActive(fullscreen);
             if (Utilities.IsValid(subtitles)) subtitles.gameObject.SetActive(fullscreen || inView);
             enabled = fullscreen || inView;
+            _ShowLine();
         }
 
         public override void PostLateUpdate()
         {
+            _MessageOver();
             VRCCameraSettings view = VRCCameraSettings.ScreenCamera;
             if (!Utilities.IsValid(view)) return;
             if (fullscreen) _Place(view.Position, view.Rotation, view.NearClipPlane * 1.5f, view.FieldOfView, view.Aspect);
@@ -101,7 +145,7 @@ namespace Asoyon
             quad.SetPositionAndRotation(at, rotation);
             _Scale(quad, height * aspect, height);
             if (!Utilities.IsValid(subtitles)) return;
-            // The text belongs to the picture, which is lower than the window when the window is narrower.
+            // The text is sized to the picture, which is lower than the window when the window is narrower.
             float shape = _PictureAspect();
             float tall = aspect < shape ? height * aspect / shape : height;
             subtitles.SetPositionAndRotation(at, rotation);
@@ -124,7 +168,7 @@ namespace Asoyon
 
         private float _PictureAspect()
         {
-            Texture shown = Utilities.IsValid(player.Output) ? player.Output.OutputTexture : null;
+            Texture shown = Utilities.IsValid(player.Output) ? player.Output.outputTexture : null;
             return Utilities.IsValid(shown) && shown.height > 0 ? (float)shown.width / shown.height : 16f / 9f;
         }
     }

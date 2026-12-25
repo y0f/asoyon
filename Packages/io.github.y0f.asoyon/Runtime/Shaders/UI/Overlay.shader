@@ -1,5 +1,5 @@
 // asoyon by y0f (jonathan)
-// The fullscreen picture of a desktop viewer: the output texture over the whole view, black beside it.
+// Fullscreen video for desktop players.
 Shader "asoyon/Overlay"
 {
     Properties
@@ -50,8 +50,7 @@ Shader "asoyon/Overlay"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_OUTPUT(v2f, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                // The quad is only there to be found by culling. Drawn in clip space it covers the view to the last pixel,
-                // and a mirror or a photo camera that looks at the viewer does not see it.
+                // Drawn in clip space over the whole view, except in mirrors and photo cameras. The quad's position matters only for culling.
                 bool own = _VRChatCameraMode == 0 && _VRChatMirrorMode == 0;
                 float2 corner = (v.uv * 2 - 1) * float2(1, _ProjectionParams.x);
                 o.pos = own ? float4(corner, UNITY_NEAR_CLIP_VALUE, 1) : float4(2, 2, 2, 1);

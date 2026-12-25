@@ -16,24 +16,20 @@ namespace Asoyon
     {
         // Index of each design token in palette.
         public const int PAL_PANEL = 0;
-        public const int PAL_PANE = 1;
-        public const int PAL_KEY = 2;
-        public const int PAL_SEL = 3;
-        public const int PAL_NOW = 4;
-        public const int PAL_WELL = 5;
-        public const int PAL_TRACK = 6;
-        public const int PAL_TEXT = 7;
-        public const int PAL_SOFT = 8;
-        public const int PAL_OFF = 9;
-        public const int PAL_ACCENT = 10;
-        public const int PAL_NOWTEXT = 11;
-        public const int PAL_PALE = 12;
-        public const int PAL_INK = 13;
-        public const int PAL_WARN = 14;
-        public const int PAL_TRAIL = 15;
-        public const int PAL_COUNT = 16;
+        public const int PAL_KEY = 1;
+        public const int PAL_SEL = 2;
+        public const int PAL_TRACK = 3;
+        public const int PAL_OFF = 4;
+        public const int PAL_SOFT = 5;
+        public const int PAL_TEXT = 6;
+        public const int PAL_ACCENT = 7;
+        public const int PAL_LIT = 8;
+        public const int PAL_INK = 9;
+        public const int PAL_WARN = 10;
+        public const int PAL_LIVE = 11;
+        public const int PAL_COUNT = 12;
 
-        // A panel holds three layouts, the hand-held remote holds one. Arrays below are [layout * COUNT + index].
+        // A panel has three layouts, the hand-held remote has one. The arrays below are indexed [layout * COUNT + index].
         public const int LAYOUT_DESKTOP = 0;
         public const int LAYOUT_VR = 1;
         public const int LAYOUT_MOBILE = 2;
@@ -58,6 +54,7 @@ namespace Asoyon
         public const int IC_WAIT = 16;
         public const int IC_LINK = 17;
         public const int IC_CHECK = 18;
+        public const int IC_PLAYING = 19;
 
         public const int K_PREVIOUS = 0;
         public const int K_PLAY = 1;
@@ -98,8 +95,16 @@ namespace Asoyon
         public const int K_SUB_ADD = 36;
         public const int K_VOLUME_DOWN = 37;
         public const int K_VOLUME_UP = 38;
-        // Two keys per stepper: minus at K_STEP + 2 * step, plus one after it.
-        public const int K_STEP = 39;
+        public const int K_HISTORY_ADD = 39;
+        public const int K_TRACK_ADD = 40;
+        public const int K_PAGE_UP = 41;
+        public const int K_PAGE_DOWN = 42;
+        public const int K_SWAP = 43;
+        public const int K_FULL = 44;
+        // One key per choice of AsoColours.
+        public const int K_COLOURS = 45;
+        // Two keys per stepper: minus at K_STEP + 2 * step, plus at the next index.
+        public const int K_STEP = 48;
 
         public const int S_OFFSET = 0;
         public const int S_BRIGHTNESS = 1;
@@ -114,11 +119,12 @@ namespace Asoyon
         public const int S_SUB_LANGUAGE = 10;
         public const int S_COUNT = 11;
         public const int K_COUNT = K_STEP + 2 * S_COUNT;
-        // What a request can be pending for besides a key: a switch at K_COUNT + W_*, and the seek bar.
+        // Pending ids after the keys: a switch at K_COUNT + W_*, then the seek bar.
         public const int P_SEEK = K_COUNT + W_COUNT;
 
         public const int STYLE_KEY = 0;
-        public const int STYLE_GHOST = 1;
+        // Without a fill of its own: in a tray, or bare on the margin.
+        public const int STYLE_BARE = 1;
         public const int STYLE_PRIMARY = 2;
         public const int STYLE_STRONG = 3;
 
@@ -127,7 +133,6 @@ namespace Asoyon
         public const int ST_PENDING = 4;
         public const int ST_LABEL = 8;
         public const int ST_WARN = 16;
-        public const int ST_SOLID = 32;
 
         public const int T_TITLE = 0;
         public const int T_STATUS = 1;
@@ -136,7 +141,6 @@ namespace Asoyon
         public const int T_DURATION = 4;
         public const int T_TIMES = 5;
         public const int T_VOLUME = 6;
-        public const int T_SPEED = 7;
         public const int T_THEN_LIST = 8;
         public const int T_THEN_TRACK = 9;
         public const int T_LIST_NAME = 10;
@@ -150,12 +154,11 @@ namespace Asoyon
         public const int T_LANGUAGE = 18;
         public const int T_TRACK = 19;
         public const int T_TIP = 20;
-        public const int T_SUB_LABEL = 21;
         public const int T_SUB_LANGUAGE = 22;
         public const int T_STEP = 23;
         public const int T_COUNT = T_STEP + S_COUNT;
 
-        // Seconds that a refusal, the second press of Clear and an unused speed stepper stay.
+        // How long a refusal, the confirmation of Clear and an idle speed stepper stay visible.
         public const float REFUSAL_SECONDS = 4f;
         public const float CLEAR_SECONDS = 3f;
         public const float SPEED_IDLE_SECONDS = 5f;
@@ -166,8 +169,10 @@ namespace Asoyon
         public const float SPEED_STEP = 0.05f;
 
         private const string SEMIBOLD = "<font-weight=600>";
-        private const string GAP = "\u00A0\u00A0\u00A0";
+        private const string GAP = "\u00A0\u00B7 ";
         private const int PENDING_MAX = 8;
+        // Between the status and the icon of the lock word, and between that icon and the word.
+        private const float LOCK_GAPS = 32f;
         private const float TIMER_SLACK = 0.02f;
 
         private const int D_MAIN = 1;
@@ -185,17 +190,22 @@ namespace Asoyon
         public GameObject vrRoot;
         public GameObject mobileRoot;
         public Color[] palette;
+        // [choice * PAL_COUNT + PAL_*], the choices are in AsoColours.
+        public Color[] palettes;
+        // Every coloured graphic and its token at rest.
+        public Graphic[] paint;
+        public int[] paintToken;
 
         public AsoStrings strings;
         public AsoOverlay overlay;
         public AsoUI remote;
-        // The panel a hand-held remote belongs to: the remote itself has no pages.
+        // The panel this hand-held remote belongs to, because the remote has no pages.
         [System.NonSerialized] public AsoUI panel;
         public bool handheld;
         public VRC_Pickup pickup;
         public Sprite[] icons;
 
-        // Where the phone column stands: under the screen at its width, or beside it when that is not possible.
+        // Position of the phone column: under the screen at its width, or beside it when there is no room.
         public Vector3 columnUnder;
         public float columnUnderScale;
         public Vector3 columnBeside;
@@ -213,7 +223,7 @@ namespace Asoyon
 
         public TextMeshProUGUI[] texts;
 
-        // Icon and text placed as one group: x, width, icon size, gap, font size, smallest font size.
+        // Icon and text laid out as one group. fitShape: x, width, icon size, gap, font size, smallest font size.
         public TextMeshProUGUI[] fitLabel;
         public RectTransform[] fitRect;
         public Image[] fitIcon;
@@ -224,25 +234,33 @@ namespace Asoyon
         public Slider[] seekSlider;
         public Image[] seekTrack;
         public GameObject[] seekFill;
-        public GameObject[] seekTrail;
         public GameObject[] seekHandle;
         public GameObject[] seekDot;
         public RectTransform[] seekBracket;
         public RectTransform[] seekA;
         public RectTransform[] seekB;
-        public GameObject[] liveBadge;
+        public GameObject[] liveMark;
         public Image[] statusIcon;
         public Image[] statusLongIcon;
         public Slider[] volumeSlider;
         public GameObject[] speedBox;
         public GameObject[] speedHides;
+        // The Speed key of the desktop, closed and open.
+        public Vector2 speedWidths;
         public RectTransform tip;
+        // On desktop, for a viewer who cannot lock: a word at the end of the status line, which is then longer.
+        public GameObject lockTold;
+        public float statusRoom;
+        public float statusWholeRoom;
+        public TextMeshProUGUI lockWord;
+        public Image lockIcon;
+        // What the seek bar of the desktop gains on the left and on the right while nothing plays.
+        public Vector2 seekSpare;
 
         private bool ready;
         private int slot = -1;
         private int[] keyState;
         private bool[] fitDirty;
-        private int paleInk;
         private int dirty;
         private bool flushArmed;
         private bool tickArmed;
@@ -258,6 +276,7 @@ namespace Asoyon
         private bool seeking;
         private float seekWanted;
         private int tipKey = -1;
+        private string shownTitle = "";
         private bool shownBuffering;
         private int shownSecond = -1;
         private int shownLength = -1;
@@ -296,7 +315,7 @@ namespace Asoyon
             _LetGo();
         }
 
-        // Whatever the viewer was holding, typing or pointing at is gone, and no event will say so.
+        // No release or blur event follows when the panel is disabled, so held state is reset here.
         public void _LetGo()
         {
             focused = -1;
@@ -317,7 +336,7 @@ namespace Asoyon
             _PlaceColumn(data.resolution.y > data.resolution.x);
         }
 
-        // An upright phone sees the column under the picture. A screen that hangs too low for it keeps the column beside it.
+        // On an upright phone the column goes under the picture, unless something below the screen blocks it.
         public void _PlaceColumn(bool upright)
         {
             if (!Utilities.IsValid(mobileRoot)) return;
@@ -340,22 +359,20 @@ namespace Asoyon
             ready = true;
             int layouts = handheld ? 1 : LAYOUT_COUNT;
             keyState = new int[layouts * K_COUNT];
-            for (int i = 0; i < keyState.Length; i++) keyState[i] = -1;
             fitDirty = new bool[fitLabel.Length];
             pendRequest = new int[PENDING_MAX];
             pendKey = new int[PENDING_MAX];
-            // Text on the pale button is ink in a dark theme and the text colour in a light one: whichever differs more.
-            float pale = Lightness(PAL_PALE);
-            paleInk = Mathf.Abs(pale - Lightness(PAL_INK)) >= Mathf.Abs(pale - Lightness(PAL_TEXT)) ? PAL_INK : PAL_TEXT;
             if (Utilities.IsValid(remote)) remote.panel = this;
             InitLists();
             InitSettings();
+            _ForgetKeys();
+            _TakeColours();
+            _SharePanelTone();
         }
 
-        private float Lightness(int token)
+        private void _ForgetKeys()
         {
-            Color c = palette[token];
-            return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            for (int i = 0; i < keyState.Length; i++) keyState[i] = -1;
         }
 
         public void _SelectLayout()
@@ -395,6 +412,7 @@ namespace Asoyon
         public void _OnAsoPrefsRestored()
         {
             EnsureInit();
+            _TakeColours();
             _RestoreRemote();
             _Mark(D_ALL);
         }
@@ -417,12 +435,12 @@ namespace Asoyon
                 }
             }
             for (int i = 0; i < fitDirty.Length; i++) fitDirty[i] = true;
-            for (int i = 0; i < keyState.Length; i++) keyState[i] = -1;
+            _ForgetKeys();
             shownSecond = -1;
             shownLength = -1;
         }
 
-        // Callbacks arrive in bursts, one per change; the panel is redrawn once, in the next frame.
+        // Callbacks arrive in bursts; the panel is redrawn once, in the next frame.
         private void _Mark(int parts)
         {
             dirty |= parts;
@@ -441,19 +459,21 @@ namespace Asoyon
             {
                 _DrawTime();
                 _DrawKeys();
-                _DrawTitle();
+                // The row of what plays shows the title too, and one that only this viewer fetched has no callback of its own.
+                if (_DrawTitle()) parts |= D_LIST;
+                _DrawOffer();
                 _DrawStatus();
                 _DrawTip();
             }
             else if ((parts & D_VOLUME) != 0) _DrawVolume();
             if ((parts & D_TABS) != 0) _DrawTabs();
-            if ((parts & (D_LIST | D_MAIN)) != 0) _DrawList();
+            if ((parts & D_LIST) != 0) _DrawList();
+            else if ((parts & D_MAIN) != 0) _DrawStrip();
             if ((parts & (D_SETTINGS | D_MAIN)) != 0) _DrawSettings();
             _FitPending();
             _ArmTick();
         }
 
-        // The seconds of the time text, of a countdown and of the seek bar.
         public void _Tick()
         {
             tickArmed = false;
@@ -474,7 +494,7 @@ namespace Asoyon
             return player.LocalState == AsoK.L_PLAYING && !_Paused() || _Retrying();
         }
 
-        // A failed load that is tried again waits for its time and then for a slot. Both count down.
+        // A retry waits for its time and then for a slot. Both count down.
         private bool _Retrying()
         {
             int state = player.LocalState;
@@ -487,8 +507,6 @@ namespace Asoyon
             tickArmed = true;
             SendCustomEventDelayedSeconds(nameof(_Tick), 1f);
         }
-
-        // Listener callbacks
 
         public override void OnAsoMediaChanged(AsoPlayer p)
         {
@@ -511,10 +529,16 @@ namespace Asoyon
         public override void OnAsoRepeatChanged(AsoPlayer p, int mode, bool shuffle) { _Mark(D_MAIN); }
         public override void OnAsoVideoModeChanged(AsoPlayer p, int stereo, int projection) { _Mark(D_SETTINGS); }
         public override void OnAsoLockChanged(AsoPlayer p, bool locked) { _Mark(D_ALL); }
-        public override void OnAsoQueueChanged(AsoPlayer p) { _Mark(D_LIST | D_TABS); }
+        // While nothing plays, Play, Next and Previous depend on the queue and the history.
+        public override void OnAsoQueueChanged(AsoPlayer p) { _Mark(_Idle() ? D_ALL : D_LIST | D_TABS); }
         public override void OnAsoTitleChanged(AsoPlayer p, string title) { _Mark(D_MAIN | D_LIST); }
-        public override void OnAsoVolumeChanged(AsoPlayer p, float volume, bool muted) { _Mark(D_VOLUME); }
         public override void OnAsoLoop(AsoPlayer p) { _Mark(D_MAIN); }
+
+        public override void OnAsoVolumeChanged(AsoPlayer p, float volume, bool muted)
+        {
+            if (_IsFullscreen()) overlay._Say(strings._Format1(AsoStr.UI_VOLUME, _VolumePercent(volume, muted).ToString()));
+            _Mark(D_VOLUME);
+        }
 
         public override void OnAsoBackendSwitchFailed(AsoPlayer p, int backend)
         {
@@ -557,12 +581,10 @@ namespace Asoyon
                 _Settle(k, result);
                 return;
             }
-            // An authority answers its own request before the call that made it returns the id.
+            // The authority answers its own request before the requesting call returns the id.
             earlyRequest = reqId;
             earlyResult = result;
         }
-
-        // Requests
 
         private void _Track(int request, int k)
         {
@@ -588,7 +610,7 @@ namespace Asoyon
             }
             pendRequest[free] = request;
             pendKey[free] = k;
-            _Mark(D_ALL);
+            _Mark(D_MAIN);
         }
 
         private bool _Pending(int k)
@@ -606,7 +628,7 @@ namespace Asoyon
             if (result == AsoK.RES_OK)
             {
                 _LinkAccepted(k);
-                _Mark(D_ALL);
+                _Mark(D_MAIN);
                 return;
             }
             if (k == K_SPEED)
@@ -614,7 +636,7 @@ namespace Asoyon
                 speedWaiting = false;
                 speedUnsent = false;
             }
-            _Mark(D_ALL);
+            _Mark(D_MAIN);
             if (_LinkRefused(k, result)) return;
             _Refuse(k == K_GRANT && result == AsoK.RES_QUEUE_FULL ? AsoStr.UI_HOST_GRANTFULL : _ResultText(result));
         }
@@ -627,7 +649,7 @@ namespace Asoyon
             _Mark(D_MAIN);
         }
 
-        // The scheduler counts from the start of a frame, so an event can come before a deadline that was taken later in it.
+        // Delays count from the start of a frame, so an event can arrive before a deadline that was set later in that frame.
         private bool _Early(string handler, float due)
         {
             float left = due - Time.realtimeSinceStartup;
@@ -661,8 +683,6 @@ namespace Asoyon
             return AsoStr.UI_RES_BUSY;
         }
 
-        // Transport
-
         private bool _Idle()
         {
             return player.MediaId == 0;
@@ -674,9 +694,42 @@ namespace Asoyon
             return player.IsPaused || player.Phase == AsoK.PHASE_ENDED;
         }
 
+        // The next track of the playlist, SHUFFLE_END when there is none, or SHUFFLE_RESEED when a new round starts.
+        private int _NextTrack()
+        {
+            AsoContent content = player.Content;
+            int count = Utilities.IsValid(content) ? content.TrackCount(player.ListIndex) : 0;
+            return AsoShuffle.Next(count, player.TrackIndex, player.Shuffle, player.shuffleSeed, player.RepeatMode == AsoK.REPEAT_ALL);
+        }
+
+        private bool _HasNext()
+        {
+            return player.Queue.Count > 0 || _NextTrack() != AsoK.SHUFFLE_END;
+        }
+
+        // What Play does while nothing plays: the first waiting entry, or else the track that was stopped. -1 when there is neither.
+        private int _StartAction()
+        {
+            if (player.Queue.Count > 0) return AsoK.ACT_ADVANCE;
+            AsoContent content = player.Content;
+            int track = player.TrackIndex;
+            return Utilities.IsValid(content) && track >= 0 && track < content.TrackCount(player.ListIndex) ? AsoK.ACT_PLAY_TRACK : -1;
+        }
+
+        private void _StartPlaying()
+        {
+            int action = _StartAction();
+            if (action == AsoK.ACT_ADVANCE) _Track(player.Advance(1), K_PLAY);
+            else if (action == AsoK.ACT_PLAY_TRACK) _Track(player.PlayTrack(player.ListIndex, player.TrackIndex), K_PLAY);
+        }
+
         public void _UI_Play()
         {
-            if (_Idle()) return;
+            if (_Idle())
+            {
+                _StartPlaying();
+                return;
+            }
             if (!player.FollowsShared)
             {
                 player.LocalSetPaused(!player.LocalPaused);
@@ -735,11 +788,18 @@ namespace Asoyon
 
         public void _UI_Reload()
         {
-            player._ReloadLocal();
+            if (player.Phase == AsoK.PHASE_FAILED) _Track(player._ReloadForEveryone(), K_RELOAD);
+            else player._ReloadLocal();
             _Mark(D_MAIN);
         }
 
-        // No track is in the viewer's language: the key is not lit, and a press lets the viewer pick one.
+        // Media that failed for everyone starts again for everyone.
+        private bool _MayReload()
+        {
+            return player.Phase != AsoK.PHASE_FAILED || player.CanDo(AsoK.ACT_PLAY_URL) || player.CanDo(AsoK.ACT_RELOAD_ALL);
+        }
+
+        // No track is in the viewer's language: the key is unlit, and a press opens the list.
         private bool _NoTrackFits(AsoSubtitles subs)
         {
             return subs.Enabled && subs.SelectedTrack < 0 && subs.TrackCount > 0;
@@ -774,10 +834,11 @@ namespace Asoyon
 
         public void _OnFullscreenChanged()
         {
+            if (_IsFullscreen()) overlay._Say(overlay.exitKeys + GAP + strings._Get(AsoStr.UI_FULLSCREEN_EXIT));
             _Mark(D_MAIN);
         }
 
-        // Seek bar. The slider moves on this screen only; one request goes out on release.
+        // The slider moves for this viewer only; one request goes out on release.
 
         public void _UI_SeekDown()
         {
@@ -804,8 +865,6 @@ namespace Asoyon
             _Mark(D_MAIN);
         }
 
-        // Volume
-
         public void _UI_VolumeMove()
         {
             AsoAudio audioOut = player.Audio;
@@ -820,7 +879,7 @@ namespace Asoyon
         {
             AsoAudio audioOut = player.Audio;
             if (!Utilities.IsValid(audioOut)) return;
-            audioOut._SetMuted(!audioOut.Muted);
+            audioOut._ToggleMute();
             _Mark(D_VOLUME);
         }
 
@@ -836,7 +895,7 @@ namespace Asoyon
             _Mark(D_VOLUME);
         }
 
-        // Speed. Every change makes AVPro reload, so presses are collected into one request.
+        // Every speed change makes AVPro reload, so presses are collected into one request.
 
         public void _UI_Speed()
         {
@@ -911,15 +970,12 @@ namespace Asoyon
             _Mark(D_MAIN);
         }
 
-        // Hover label of the desktop icon keys
-
         public void _UI_TipRepeat() { _ShowTip(K_REPEAT); }
         public void _UI_TipShuffle() { _ShowTip(K_SHUFFLE); }
         public void _UI_TipAB() { _ShowTip(K_AB); }
         public void _UI_TipSpeed() { _ShowTip(K_SPEED); }
         public void _UI_TipMute() { _ShowTip(K_MUTE); }
         public void _UI_TipSubtitles() { _ShowTip(K_SUBTITLES); }
-        public void _UI_TipResync() { _ShowTip(K_RESYNC); }
         public void _UI_TipReload() { _ShowTip(K_RELOAD); }
         public void _UI_TipSettings() { _ShowTip(K_SETTINGS); }
         public void _UI_TipFullscreen() { _ShowTip(K_FULLSCREEN); }
@@ -934,13 +990,12 @@ namespace Asoyon
 
         private int _TipText()
         {
-            if (tipKey == K_REPEAT) return _RepeatText(false);
+            if (tipKey == K_REPEAT) return _RepeatText();
             if (tipKey == K_SHUFFLE) return AsoStr.UI_SHUFFLE;
             if (tipKey == K_AB) return AsoStr.UI_AB;
             if (tipKey == K_SPEED) return AsoStr.UI_SPEED;
             if (tipKey == K_MUTE) return AsoStr.UI_MUTE;
             if (tipKey == K_SUBTITLES) return AsoStr.UI_SUBTITLES;
-            if (tipKey == K_RESYNC) return player.FollowsShared ? AsoStr.UI_RESYNC : AsoStr.UI_FOLLOW;
             if (tipKey == K_RELOAD) return AsoStr.UI_RELOAD;
             if (tipKey == K_SETTINGS) return AsoStr.UI_SETTINGS;
             if (tipKey == K_FULLSCREEN) return _IsFullscreen() ? AsoStr.UI_FULLSCREEN_EXIT : AsoStr.UI_FULLSCREEN;
@@ -958,22 +1013,20 @@ namespace Asoyon
             label.text = strings._Get(_TipText());
             RectTransform at = button.GetComponent<RectTransform>();
             tip.sizeDelta = new Vector2(Mathf.Ceil(_Wide(label)) + 24f, tip.sizeDelta.y);
-            tip.anchoredPosition = new Vector2(at.anchoredPosition.x + at.sizeDelta.x * 0.5f, tip.anchoredPosition.y);
+            tip.anchoredPosition = new Vector2(tip.parent.InverseTransformPoint(at.position).x + at.sizeDelta.x * 0.5f, tip.anchoredPosition.y);
         }
-
-        // Drawing
 
         private bool _IsFullscreen()
         {
             return Utilities.IsValid(overlay) && overlay.Fullscreen;
         }
 
-        private int _RepeatText(bool brief)
+        // The keys of the phone are too narrow for the mode, and the icon tells it.
+        private int _RepeatText()
         {
             int mode = player.RepeatMode;
-            if (mode == AsoK.REPEAT_ALL) return brief ? AsoStr.UI_REPEAT_ALL_SHORT : AsoStr.UI_REPEAT_ALL;
-            if (mode == AsoK.REPEAT_ONE) return brief ? AsoStr.UI_REPEAT_ONE_SHORT : AsoStr.UI_REPEAT_ONE;
-            return AsoStr.UI_REPEAT;
+            if (mode == AsoK.REPEAT_NONE || slot == LAYOUT_MOBILE) return AsoStr.UI_REPEAT;
+            return mode == AsoK.REPEAT_ALL ? AsoStr.UI_REPEAT_ALL : AsoStr.UI_REPEAT_ONE;
         }
 
         private int _Allow(int action)
@@ -991,14 +1044,19 @@ namespace Asoyon
             int fixedRate = idle || live ? ST_OFF : 0;
 
             _KeyIcon(K_PLAY, idle || paused ? IC_PLAY : IC_PAUSE);
-            _Key(K_PLAY, alone ? nothing : nothing | _Allow(AsoK.ACT_PAUSE));
-            _Key(K_PREVIOUS, nothing | _Allow(AsoK.ACT_ADVANCE));
-            _Key(K_NEXT, nothing | _Allow(AsoK.ACT_ADVANCE));
+            if (idle)
+            {
+                int start = _StartAction();
+                _Key(K_PLAY, start < 0 ? ST_OFF : _Allow(start));
+            }
+            else _Key(K_PLAY, alone ? 0 : _Allow(AsoK.ACT_PAUSE));
+            _Key(K_PREVIOUS, (idle && player.History.Count == 0 ? ST_OFF : 0) | _Allow(AsoK.ACT_ADVANCE));
+            _Key(K_NEXT, (idle && !_HasNext() ? ST_OFF : 0) | _Allow(AsoK.ACT_ADVANCE));
             _Key(K_STOP, nothing | _Allow(AsoK.ACT_STOP));
 
             int mode = player.RepeatMode;
             _KeyIcon(K_REPEAT, mode == AsoK.REPEAT_ONE ? IC_REPEAT_ONE : IC_REPEAT_ALL);
-            _KeyText(K_REPEAT, strings._Get(_RepeatText(slot == LAYOUT_MOBILE)));
+            _KeyText(K_REPEAT, strings._Get(_RepeatText()));
             _Key(K_REPEAT, (mode == AsoK.REPEAT_NONE ? 0 : ST_ON) | (live ? ST_OFF : 0) | _Allow(AsoK.ACT_REPEAT));
             _Key(K_SHUFFLE, (player.Shuffle ? ST_ON : 0) | _Allow(AsoK.ACT_SHUFFLE));
             _Key(K_AB, (abArmed || _HasAB() ? ST_ON : 0) | fixedRate | _Allow(AsoK.ACT_AB));
@@ -1008,14 +1066,25 @@ namespace Asoyon
             _KeyIcon(K_LOCK, locked ? IC_LOCK : IC_UNLOCK);
             _KeyText(K_LOCK, strings._Get(locked ? AsoStr.UI_LOCKED : slot == LAYOUT_MOBILE ? AsoStr.UI_OPEN_SHORT : AsoStr.UI_OPEN));
             _Key(K_LOCK, player.CanDo(AsoK.ACT_LOCK) ? 0 : ST_LABEL);
+            if (_IsBar())
+            {
+                keyButton[K_LOCK].gameObject.SetActive(player.CanDo(AsoK.ACT_LOCK));
+                lockIcon.sprite = icons[locked ? IC_LOCK : IC_UNLOCK];
+                string word = strings._Get(locked ? AsoStr.UI_LOCKED : AsoStr.UI_OPEN);
+                if (lockWord.text != word)
+                {
+                    lockWord.text = word;
+                    _Refit(lockWord);
+                }
+            }
 
             AsoSubtitles subs = player.Subtitles;
             bool hasSubs = Utilities.IsValid(subs);
             _Key(K_SUBTITLES, (hasSubs && subs.Enabled && subs.SelectedTrack >= 0 && !idle && !live ? ST_ON : 0) | fixedRate | (hasSubs ? 0 : ST_OFF));
             _KeyIcon(K_RESYNC, alone ? IC_FOLLOW : IC_RESYNC);
             _KeyText(K_RESYNC, strings._Get(alone ? AsoStr.UI_FOLLOW : AsoStr.UI_RESYNC));
-            _Key(K_RESYNC, alone ? ST_SOLID : fixedRate);
-            _Key(K_RELOAD, nothing);
+            _Key(K_RESYNC, alone ? 0 : fixedRate);
+            _Key(K_RELOAD, _MayReload() ? nothing : ST_OFF);
             _KeyIcon(K_FULLSCREEN, _IsFullscreen() ? IC_FULLSCREEN_EXIT : IC_FULLSCREEN);
             _Key(K_FULLSCREEN, 0);
             _Key(K_LIST, _IsListPage(page) ? ST_ON : 0);
@@ -1032,21 +1101,30 @@ namespace Asoyon
                 box.SetActive(speedOpen);
                 speedHides[slot].SetActive(!speedOpen);
             }
+            if (_IsBar())
+            {
+                RectTransform key = keyButton[K_SPEED].GetComponent<RectTransform>();
+                key.sizeDelta = new Vector2(speedOpen ? speedWidths.y : speedWidths.x, key.sizeDelta.y);
+            }
             TextMeshProUGUI glyph = keyGlyph[slot * K_COUNT + K_SPEED];
-            if (Utilities.IsValid(glyph)) glyph.text = _SpeedText(player.Speed);
+            if (Utilities.IsValid(glyph)) glyph.text = _SpeedText(speedOpen || speedWaiting ? speedTarget : player.Speed);
             _Key(K_SPEED, off | (speedOpen || Mathf.Abs(player.Speed - 1f) > 0.001f ? ST_ON : 0) | (speedWaiting ? ST_PENDING : 0));
             if (!speedOpen) return;
-            _Text(T_SPEED, _SpeedText(speedTarget));
             _Key(K_SPEED_MINUS, speedTarget <= player.SpeedMin + 0.001f ? ST_OFF : 0);
             _Key(K_SPEED_PLUS, speedTarget >= player.SpeedMax - 0.001f ? ST_OFF : 0);
             _Key(K_SPEED_RESET, 0);
+        }
+
+        private int _VolumePercent(float volume, bool muted)
+        {
+            return muted ? 0 : AsoNum.ToIntSat(volume * 100f + 0.5f);
         }
 
         private void _DrawVolume()
         {
             AsoAudio audioOut = player.Audio;
             if (!Utilities.IsValid(audioOut)) return;
-            int percent = audioOut.Muted ? 0 : AsoNum.ToIntSat(audioOut.Volume * 100f + 0.5f);
+            int percent = _VolumePercent(audioOut.Volume, audioOut.Muted);
             _KeyIcon(K_MUTE, percent == 0 ? IC_MUTE : percent < 35 ? IC_VOLUME_LOW : IC_VOLUME);
             _Key(K_MUTE, 0);
             _Key(K_VOLUME_DOWN, audioOut.Volume <= 0f ? ST_OFF : 0);
@@ -1057,15 +1135,20 @@ namespace Asoyon
             if (Utilities.IsValid(slider)) slider.SetValueWithoutNotify(percent == 0 ? 0f : audioOut.Volume);
         }
 
-        private void _DrawTitle()
+        // True when the title is another one than before.
+        private bool _DrawTitle()
         {
-            _Text(T_TITLE, _Idle() ? strings._Get(AsoStr.UI_NOTHING) : _NowTitle());
+            string title = _Idle() ? strings._Get(AsoStr.UI_NOTHING) : _NowTitle();
+            _Text(T_TITLE, title);
+            bool changed = title != shownTitle;
+            shownTitle = title;
+            return changed;
         }
 
         public string _NowTitle()
         {
             string title = _Plain(player.Title);
-            // Fetched by this viewer and not yet confirmed for everyone.
+            // Fetched by this viewer and not yet shared.
             if (title == "" && Utilities.IsValid(player.titles)) title = _Plain(player.titles.LocalTitle);
             return title == "" ? _LinkName(player.UrlMain) : title;
         }
@@ -1075,7 +1158,7 @@ namespace Asoyon
             return title == null ? "" : title.Replace("\u200B", "");
         }
 
-        // What a video without a title is called: its address without the scheme.
+        // A video without a title is shown by its address, without the scheme.
         public string _LinkName(VRCUrl url)
         {
             if (!Utilities.IsValid(url)) return "";
@@ -1084,8 +1167,8 @@ namespace Asoyon
             return scheme < 0 ? link : link.Substring(scheme + 3);
         }
 
-        // For a line with rich text: a name must not be able to open a tag.
-        private string _Safe(string name)
+        // For rich text lines, so that a name cannot open a tag.
+        public string _Safe(string name)
         {
             return name.Replace("<", "\uFF1C");
         }
@@ -1113,8 +1196,7 @@ namespace Asoyon
             else if (!idle && _Retrying())
             {
                 icon = IC_WAIT;
-                int id = fail == AsoK.FAIL_RATE_LIMITED ? AsoStr.UI_FAIL_RATELIMITED : fail == AsoK.FAIL_STREAM_END ? AsoStr.UI_FAIL_STREAMEND : AsoStr.UI_STATE_RETRY;
-                text = strings._Format1(id, Mathf.CeilToInt(Mathf.Max(0f, player.RetrySeconds)).ToString());
+                text = strings._Format1(_RetryText(fail), Mathf.CeilToInt(Mathf.Max(0f, player.RetrySeconds)).ToString());
             }
             else if (!idle && fail != AsoK.FAIL_NONE && state != AsoK.L_LOADING)
             {
@@ -1146,7 +1228,8 @@ namespace Asoyon
             }
             else if (idle)
             {
-                text = player.CanDo(AsoK.ACT_ENQUEUE) || player.CanDo(AsoK.ACT_PLAY_URL) ? strings._Get(AsoStr.UI_STATE_IDLE) : "";
+                bool more = _StartAction() >= 0 || _HasNext() || player.History.Count > 0;
+                text = !more && (player.CanDo(AsoK.ACT_ENQUEUE) || player.CanDo(AsoK.ACT_PLAY_URL)) ? strings._Get(AsoStr.UI_STATE_IDLE) : "";
             }
             else
             {
@@ -1154,6 +1237,35 @@ namespace Asoyon
             }
             shownBuffering = player.IsBuffering;
             _PutStatus(icon, warn, text);
+            if (_IsBar()) _PlaceStatus(icon == IC_LOCK);
+            if (Utilities.IsValid(overlay)) overlay._SetStatus(_StopsThePicture(idle, state, fail) ? text : "");
+        }
+
+        // The remote has the slot of the desktop layout too.
+        private bool _IsBar()
+        {
+            return slot == LAYOUT_DESKTOP && !handheld;
+        }
+
+        // The word follows the status with the gap of a word group, so both read as one line. A sentence about the lock needs no word.
+        private void _PlaceStatus(bool saysLocked)
+        {
+            bool may = player.CanDo(AsoK.ACT_LOCK);
+            bool told = !may && !saysLocked;
+            lockTold.SetActive(told);
+            float room = may ? statusRoom : statusWholeRoom;
+            if (told) room -= _Wide(lockWord) + lockIcon.rectTransform.sizeDelta.x + LOCK_GAPS;
+            int f = _FitOf(texts[slot * T_COUNT + T_STATUS]);
+            fitShape[f * 6 + 1] = room;
+            fitDirty[f] = true;
+        }
+
+        // The other statuses can last a whole video, so they stay off the fullscreen picture.
+        private bool _StopsThePicture(bool idle, int state, int fail)
+        {
+            if (refusal != "") return true;
+            if (idle) return false;
+            return _Retrying() || fail != AsoK.FAIL_NONE && state != AsoK.L_LOADING || player.FollowsShared && _QuietText(state) >= 0;
         }
 
         private void _PutStatus(int icon, bool warn, string text)
@@ -1200,15 +1312,26 @@ namespace Asoyon
             if (waiting && player.NeedsUntrustedUrls) return AsoStr.UI_STATE_UNTRUSTED;
             if (state == AsoK.L_WAIT_SLOT) return AsoStr.UI_STATE_WAITSLOT;
             if (state == AsoK.L_LOADING) return AsoStr.UI_STATE_LOADING;
-            // A pause holds the picture as well, and is no wait.
+            // Checked before L_HOLD, because a pause also holds the picture.
             if (player.IsPaused) return AsoStr.UI_STATE_PAUSED;
             if (state == AsoK.L_HOLD) return AsoStr.UI_STATE_HOLD;
             if (player.IsBuffering) return AsoStr.UI_STATE_BUFFERING;
             return -1;
         }
 
+        private int _RetryText(int fail)
+        {
+            if (fail == AsoK.FAIL_RATE_LIMITED) return AsoStr.UI_FAIL_RATELIMITED;
+            if (fail == AsoK.FAIL_STREAM_END) return AsoStr.UI_FAIL_STREAMEND;
+            if (fail == AsoK.FAIL_STREAM_OFFLINE) return AsoStr.UI_FAIL_CHECKING;
+            if (fail == AsoK.FAIL_STALL) return AsoStr.UI_FAIL_SLOW;
+            return AsoStr.UI_STATE_RETRY;
+        }
+
         private int _FailText(int fail)
         {
+            // The other texts for these failures say to press Reload.
+            if (!AsoRetry.IsPermanent(fail) && !_MayReload()) return AsoStr.UI_FAIL_HOST;
             if (fail == AsoK.FAIL_BLOCKED) return AsoStr.UI_FAIL_BLOCKED;
             if (fail == AsoK.FAIL_INVALID) return AsoStr.UI_FAIL_INVALID;
             if (fail == AsoK.FAIL_PLAYER) return AsoStr.UI_FAIL_PLAYER;
@@ -1221,7 +1344,7 @@ namespace Asoyon
             return AsoStr.UI_FAIL_UNKNOWN;
         }
 
-        // That a stream has no subtitles is no news to the viewer, who would read it for as long as it plays.
+        // Hides the notice that a live stream has no subtitles, which would stay for the whole stream.
         private string _SubtitleNotice()
         {
             AsoSubtitles subs = player.Subtitles;
@@ -1263,8 +1386,12 @@ namespace Asoyon
             if (!bar) return;
 
             bool mayMove = known && (!player.FollowsShared || player.CanDo(AsoK.ACT_SEEK));
-            liveBadge[slot].SetActive(live);
-            seekTrack[slot].color = palette[live ? PAL_ACCENT : PAL_TRACK];
+            liveMark[slot].SetActive(live);
+            RectTransform track = seekTrack[slot].rectTransform;
+            bool whole = idle && slot == LAYOUT_DESKTOP;
+            track.anchoredPosition = new Vector2(whole ? (seekSpare.y - seekSpare.x) * 0.5f : 0f, 0f);
+            track.sizeDelta = new Vector2(whole ? seekSpare.x + seekSpare.y : 0f, track.sizeDelta.y);
+            seekTrack[slot].color = palette[idle || live ? PAL_SEL : PAL_TRACK];
             slider.interactable = mayMove;
             if (!mayMove) seeking = false;
             seekHandle[slot].SetActive(mayMove);
@@ -1272,12 +1399,10 @@ namespace Asoyon
             seekFill[slot].SetActive(known);
             float part = known ? Mathf.Clamp01(at / length) : 0f;
             if (!seeking) slider.SetValueWithoutNotify(part);
-            float width = seekTrack[slot].rectTransform.rect.width;
-            seekTrail[slot].SetActive(part * width >= seekTrail[slot].GetComponent<RectTransform>().rect.width);
-            _DrawAB(known, length, width);
+            _DrawAB(known, length, track.rect.width);
         }
 
-        // Longer than 596 hours only for a stream; the format takes milliseconds in an int.
+        // FormatMs takes milliseconds in an int, which limits it to 596 hours; only a stream runs longer.
         private string _Clock(int second, bool hours)
         {
             return AsoText.FormatMs(Mathf.Min(second, 2147483) * 1000, hours);
@@ -1293,15 +1418,12 @@ namespace Asoyon
             if (!start) return;
             float from = Mathf.Round(Mathf.Clamp01((range ? player.ABStart : abFrom) / length) * width);
             float to = Mathf.Round(Mathf.Clamp01(player.ABEnd / length) * width);
-            float base0 = seekTrack[slot].rectTransform.anchoredPosition.x;
-            seekA[slot].anchoredPosition = new Vector2(base0 + from - 6f, seekA[slot].anchoredPosition.y);
+            seekA[slot].anchoredPosition = new Vector2(from - 6f, seekA[slot].anchoredPosition.y);
             if (!range) return;
-            seekBracket[slot].anchoredPosition = new Vector2(base0 + from, seekBracket[slot].anchoredPosition.y);
+            seekBracket[slot].anchoredPosition = new Vector2(from, seekBracket[slot].anchoredPosition.y);
             seekBracket[slot].sizeDelta = new Vector2(to - from, seekBracket[slot].sizeDelta.y);
-            seekB[slot].anchoredPosition = new Vector2(base0 + to + 6f, seekB[slot].anchoredPosition.y);
+            seekB[slot].anchoredPosition = new Vector2(to + 6f, seekB[slot].anchoredPosition.y);
         }
-
-        // Numbers
 
         private bool _DecimalComma()
         {
@@ -1332,14 +1454,12 @@ namespace Asoyon
             return number + (code == "de" || code == "fr" || code == "es" || code == "ru" || code == "uk" ? "\u00A0%" : "%");
         }
 
-        // Parts
-
         private void _Text(int id, string value)
         {
             TextMeshProUGUI target = texts[slot * T_COUNT + id];
             if (!Utilities.IsValid(target) || target.text == value) return;
             target.text = value;
-            // The clock and the volume have fixed boxes and change too often to look for a group.
+            // The clock and the volume have fixed boxes and change too often to search for a group.
             if (id < T_ELAPSED || id > T_VOLUME) _Refit(target);
         }
 
@@ -1359,10 +1479,7 @@ namespace Asoyon
 
         private int _StrongText(int k)
         {
-            if (k == K_LINK_ADD) return AsoStr.UI_ADD;
-            if (k == K_ADD_LINK) return AsoStr.UI_ADDLINK;
-            if (k == K_SUB_PAGE) return AsoStr.UI_SUB_TITLE;
-            return AsoStr.UI_SUB_SUBMIT;
+            return k == K_LINK_ADD ? AsoStr.UI_ADD : AsoStr.UI_SUB_SUBMIT;
         }
 
         private void _Key(int k, int state)
@@ -1371,7 +1488,7 @@ namespace Asoyon
             Button button = keyButton[i];
             if (!Utilities.IsValid(button)) return;
             if (_Pending(k)) state |= ST_PENDING;
-            if ((state & ST_OFF) != 0) state &= ~(ST_ON | ST_WARN | ST_SOLID);
+            if ((state & ST_OFF) != 0) state &= ~(ST_ON | ST_WARN);
             if (keyState[i] == state) return;
             keyState[i] = state;
 
@@ -1380,55 +1497,52 @@ namespace Asoyon
             bool quiet = (state & ST_LABEL) != 0;
             bool on = (state & ST_ON) != 0;
             bool warn = (state & ST_WARN) != 0;
-            bool pink = !off && !quiet && (style == STYLE_PRIMARY || style == STYLE_STRONG);
-            bool ghost = quiet || style == STYLE_GHOST && (state & (ST_ON | ST_SOLID | ST_WARN)) == 0;
+            bool main = !off && !quiet && (style == STYLE_PRIMARY || style == STYLE_STRONG);
+            // The play key stands in a tray, so without its accent it has no fill either.
+            bool bare = quiet || off && style == STYLE_PRIMARY || style == STYLE_BARE && !on && !warn;
 
             int fill = PAL_KEY;
-            int icon = ghost ? PAL_SOFT : PAL_TEXT;
+            int icon = quiet || !on && Utilities.IsValid(keyLabel[i]) ? PAL_SOFT : PAL_TEXT;
             int label = quiet ? PAL_SOFT : PAL_TEXT;
             if (off)
             {
                 icon = PAL_OFF;
                 label = PAL_OFF;
             }
-            else if (pink)
+            else if (main)
             {
-                fill = style == STYLE_PRIMARY ? PAL_ACCENT : PAL_PALE;
-                icon = style == STYLE_PRIMARY ? PAL_INK : paleInk;
-                label = icon;
+                fill = PAL_ACCENT;
+                icon = PAL_INK;
+                label = PAL_INK;
             }
             else if (warn)
             {
                 fill = PAL_WARN;
-                icon = PAL_INK;
-                label = PAL_INK;
+                icon = PAL_PANEL;
+                label = PAL_PANEL;
             }
-            else if (on)
-            {
-                fill = PAL_SEL;
-                icon = PAL_ACCENT;
-            }
+            else if (on) fill = PAL_SEL;
 
             button.interactable = !off && !quiet;
             Color back = palette[fill];
-            if (ghost) back.a = 0f;
+            if (bare) back.a = 0f;
             keyFill[i].color = back;
             if (Utilities.IsValid(keyIcon[i])) keyIcon[i].color = palette[icon];
-            if (Utilities.IsValid(keyGlyph[i])) keyGlyph[i].color = palette[icon];
+            if (Utilities.IsValid(keyGlyph[i])) keyGlyph[i].color = palette[label];
             if (Utilities.IsValid(keyLabel[i]))
             {
                 keyLabel[i].color = palette[label];
-                if (style == STYLE_STRONG) _KeyText(k, (pink ? SEMIBOLD : "") + strings._Get(_StrongText(k)));
+                if (style == STYLE_STRONG) _KeyText(k, (main ? SEMIBOLD : "") + strings._Get(_StrongText(k)));
             }
-            if (Utilities.IsValid(keyMark[i])) keyMark[i].enabled = on && !pink;
+            if (Utilities.IsValid(keyMark[i])) keyMark[i].enabled = on && !main;
             if (Utilities.IsValid(keyDot[i]))
             {
                 keyDot[i].enabled = (state & ST_PENDING) != 0;
-                keyDot[i].color = palette[pink ? icon : PAL_TEXT];
+                keyDot[i].color = palette[main ? icon : PAL_TEXT];
             }
         }
 
-        // Udon has no rectTransform and no preferredWidth on a TextMeshPro text, and fontSize only on the base class.
+        // Udon exposes no rectTransform or preferredWidth on a TextMeshPro text, and fontSize only on the base class.
         private RectTransform _Rect(TextMeshProUGUI label)
         {
             return (RectTransform)label.transform;
@@ -1446,15 +1560,20 @@ namespace Asoyon
 
         private void _Refit(TextMeshProUGUI label)
         {
-            for (int f = fitStart[slot]; f < fitStart[slot + 1]; f++)
-            {
-                if (fitLabel[f] != label) continue;
-                fitDirty[f] = true;
-                return;
-            }
+            int f = _FitOf(label);
+            if (f >= 0) fitDirty[f] = true;
         }
 
-        // A text that never was active cannot be measured, so its group waits until its page is shown.
+        private int _FitOf(TextMeshProUGUI label)
+        {
+            for (int f = fitStart[slot]; f < fitStart[slot + 1]; f++)
+            {
+                if (fitLabel[f] == label) return f;
+            }
+            return -1;
+        }
+
+        // A text that was never active cannot be measured, so its group waits until its page is shown.
         private void _FitPending()
         {
             for (int f = fitStart[slot]; f < fitStart[slot + 1]; f++)
@@ -1489,7 +1608,7 @@ namespace Asoyon
             else if (fitAlign[f] == 2) left += spare;
             if (withIcon) icon.rectTransform.anchoredPosition = new Vector2(left, icon.rectTransform.anchoredPosition.y);
             fitRect[f].anchoredPosition = new Vector2(left + lead, fitRect[f].anchoredPosition.y);
-            // One unit more than the text, so that rounding never turns a text that fits into an ellipsis.
+            // One extra unit, so that rounding does not cut a fitting text to an ellipsis.
             fitRect[f].sizeDelta = new Vector2(wide + 1f, fitRect[f].sizeDelta.y);
         }
     }

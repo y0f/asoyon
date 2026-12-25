@@ -3,7 +3,7 @@ namespace Asoyon
 {
     public static class AsoStr
     {
-        public const int COUNT = 201;
+        public const int COUNT = 214;
 
         public const int UI_QUEUE = 3;
         public const int UI_PLAYLISTS = 4;
@@ -16,8 +16,6 @@ namespace Asoyon
         public const int UI_REPEAT = 11;
         public const int UI_REPEAT_ALL = 12;
         public const int UI_REPEAT_ONE = 13;
-        public const int UI_REPEAT_ALL_SHORT = 14;
-        public const int UI_REPEAT_ONE_SHORT = 15;
         public const int UI_SHUFFLE = 16;
         public const int UI_AB = 17;
         public const int UI_SPEED = 18;
@@ -197,6 +195,19 @@ namespace Asoyon
         public const int DIAGNOSTICS_FAIL_UNKNOWN = 198;
         public const int UI_TRACK_NOMATCH = 199;
         public const int UI_RES_SWITCHBACK = 200;
+        public const int UI_FAIL_CHECKING = 201;
+        public const int UI_FAIL_SLOW = 202;
+        public const int UI_FAIL_HOST = 203;
+        public const int UI_LINK_SCHEME = 204;
+        public const int UI_SET_LINK = 205;
+        public const int UI_PAGEUP = 206;
+        public const int UI_PAGEDOWN = 207;
+        public const int UI_VOLUME = 208;
+        public const int UI_SET_COLOURS = 209;
+        public const int UI_VALUE_WORLD = 210;
+        public const int UI_VALUE_DARK = 211;
+        public const int UI_VALUE_LIGHT = 212;
+        public const int UI_HOST_MAY = 213;
 
 #if !COMPILER_UDONSHARP
         public static readonly string[] Keys =
@@ -215,8 +226,8 @@ namespace Asoyon
             "ui.repeat",
             "ui.repeat.all",
             "ui.repeat.one",
-            "ui.repeat.all.short",
-            "ui.repeat.one.short",
+            null,
+            null,
             "ui.shuffle",
             "ui.ab",
             "ui.speed",
@@ -402,6 +413,19 @@ namespace Asoyon
             "diagnostics.fail.unknown",
             "ui.track.nomatch",
             "ui.res.switchback",
+            "ui.fail.checking",
+            "ui.fail.slow",
+            "ui.fail.host",
+            "ui.link.scheme",
+            "ui.set.link",
+            "ui.pageup",
+            "ui.pagedown",
+            "ui.volume",
+            "ui.set.colours",
+            "ui.value.world",
+            "ui.value.dark",
+            "ui.value.light",
+            "ui.host.may",
         };
 #endif
     }

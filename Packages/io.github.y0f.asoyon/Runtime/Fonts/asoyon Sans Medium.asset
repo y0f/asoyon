@@ -29,12 +29,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AsoGroundDark: 0.1
+    - _AsoGroundLight: 0.93
+    - _AsoWeight: 0.018
     - _ColorMask: 15
     - _CullMode: 0
     - _FaceDilate: 0
-    - _AsoGroundDark: 0.14
-    - _AsoGroundLight: 0.72
-    - _AsoWeight: 0.018
     - _GradientScale: 11
     - _MaskSoftnessX: 0
     - _MaskSoftnessY: 0
@@ -73,9 +73,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 71c1514a6bd24e1e882cebbe1904ce04, type: 3}
   m_Name: asoyon Sans Medium
   m_EditorClassIdentifier: 
-  hashCode: 1941660276
+  hashCode: -1162880521
   material: {fileID: -7085800235369486540}
-  materialHashCode: -1495276716
+  materialHashCode: 446825975
   m_Version: 1.1.0
   m_SourceFontFileGUID: 
   m_SourceFontFile_EditorRef: {fileID: 0}

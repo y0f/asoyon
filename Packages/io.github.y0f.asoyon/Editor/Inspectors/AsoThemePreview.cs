@@ -4,12 +4,11 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // A small control bar in the colours of a theme.
     public static class AsoThemePreview
     {
         private static GUIStyle label;
 
-        public static void Draw(Color[] palette, bool dark, AsoCornerStyle corners)
+        public static void Draw(Color[] palette, AsoCornerStyle corners)
         {
             Rect area = EditorGUILayout.GetControlRect(false, 104f);
             if (Event.current.type != EventType.Repaint) return;
@@ -22,15 +21,15 @@ namespace Asoyon.Editor
             Text(new Rect(play.xMax + 10f, area.y + 8f, area.width - 150f, 18f), "Night ferry", palette[AsoUI.PAL_TEXT], TextAnchor.MiddleLeft, 13);
             Text(new Rect(play.xMax + 10f, area.y + 26f, area.width - 150f, 16f), "1:24 / 3:58", palette[AsoUI.PAL_SOFT], TextAnchor.MiddleLeft, 11);
             Rect add = new Rect(area.xMax - 80f, area.y + 14f, 70f, 26f);
-            Box(add, palette[AsoUI.PAL_PALE], 6f * round);
-            Text(add, "Add", palette[dark ? AsoUI.PAL_INK : AsoUI.PAL_TEXT], TextAnchor.MiddleCenter, 11);
+            Box(add, palette[AsoUI.PAL_ACCENT], 6f * round);
+            Text(add, "Add", palette[AsoUI.PAL_INK], TextAnchor.MiddleCenter, 11);
 
             Rect track = new Rect(area.x + 10f, area.y + 54f, area.width - 20f, 6f);
             Box(track, palette[AsoUI.PAL_TRACK], 3f);
-            Box(new Rect(track.x, track.y, track.width * 0.35f, track.height), palette[AsoUI.PAL_ACCENT], 3f);
+            Box(new Rect(track.x, track.y, track.width * 0.35f, track.height), palette[AsoUI.PAL_LIT], 3f);
 
             float third = (area.width - 32f) / 3f;
-            Row(new Rect(area.x + 10f, area.y + 68f, third, 26f), palette[AsoUI.PAL_NOW], "Playing", palette[AsoUI.PAL_NOWTEXT], round);
+            Row(new Rect(area.x + 10f, area.y + 68f, third, 26f), palette[AsoUI.PAL_KEY], "Playing", palette[AsoUI.PAL_LIT], round);
             Row(new Rect(area.x + 16f + third, area.y + 68f, third, 26f), palette[AsoUI.PAL_SEL], "Selected", palette[AsoUI.PAL_TEXT], round);
             Row(new Rect(area.x + 22f + third * 2f, area.y + 68f, third, 26f), palette[AsoUI.PAL_KEY], "Off", palette[AsoUI.PAL_OFF], round);
         }

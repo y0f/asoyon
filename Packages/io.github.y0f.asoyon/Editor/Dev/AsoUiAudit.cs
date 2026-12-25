@@ -8,8 +8,8 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // Puts the panel in every state that changes a word and looks for a label that is cut, with the real width of the text.
-    // Titles, names and links are not looked at: they come from people and end in an ellipsis on purpose.
+    // Puts the panel in every state that changes a word and finds labels that are cut off.
+    // Titles, names and links are skipped: they come from people and end in an ellipsis on purpose.
     public sealed class AsoUiAudit : IDisposable
     {
         private static readonly string[] LayoutNames = { "desktop", "vr", "phone" };
@@ -134,9 +134,15 @@ namespace Asoyon.Editor
             With("AsoPlayer.FollowsShared", false);
             With("AsoPlayer.IsLive", true);
             With("AsoPlayer.MediaId", 0);
+            // The hint to paste a link shows only when nothing waits either.
+            twin.Queue();
+            twin.History();
+            twin["AsoPlayer.ListIndex"] = -1;
+            With("AsoPlayer.MediaId", 0);
+            AsoUiExample.Example(twin, language);
         }
 
-        // Every sentence of the status line, which has two lines and may not lose its end.
+        // The status line has two lines and may not lose its end.
         private void Messages()
         {
             for (int fail = AsoK.FAIL_NONE + 1; fail <= AsoK.FAIL_STREAM_END; fail++)
@@ -171,6 +177,12 @@ namespace Asoyon.Editor
                 twin["AsoPlayer.LastRefusal"] = result;
                 ui._UI_Stop();
                 Look();
+                if (ui.Slot != AsoUI.LAYOUT_MOBILE) continue;
+                foreach (int page in new[] { AsoUI.PG_TRACKS, AsoUI.PG_HOST, AsoUI.PG_QUEUE })
+                {
+                    ui._ShowPage(page);
+                    Look();
+                }
             }
             twin["AsoPlayer.LastRefusal"] = AsoK.RES_OK;
             twin["AsoPlayer._StopMedia"] = null;
@@ -179,17 +191,26 @@ namespace Asoyon.Editor
         private void Pages()
         {
             int linkPage = ui.Slot == AsoUI.LAYOUT_DESKTOP ? AsoUI.PG_QUEUE : AsoUI.PG_ADD_LINK;
-            foreach (int text in new[] { AsoStr.UI_RES_FILTER, AsoStr.UI_RES_INVALID, AsoStr.UI_RES_QUEUEBYTES })
+            List<int> texts = new List<int> { AsoStr.UI_RES_FILTER, AsoStr.UI_RES_INVALID, AsoStr.UI_RES_QUEUEBYTES, AsoStr.UI_LINK_SCHEME };
+            if (ui.Slot == AsoUI.LAYOUT_MOBILE)
+            {
+                texts.AddRange(new[]
+                {
+                    AsoStr.UI_RES_PERMISSION, AsoStr.UI_RES_LOCKED, AsoStr.UI_RES_STALE, AsoStr.UI_RES_HOOK, AsoStr.UI_RES_QUEUEFULL, AsoStr.UI_RES_DUPLICATE,
+                    AsoStr.UI_RES_NOTOWNER, AsoStr.UI_RES_RATELIMITED, AsoStr.UI_RES_UNSUPPORTED, AsoStr.UI_RES_TIMEOUT, AsoStr.UI_RES_BUSY,
+                });
+            }
+            foreach (int text in texts)
             {
                 ui._ShowPage(linkPage);
-                ui._ShowLinkError(ui.strings._Get(text));
+                ui._ShowLinkError(ui.strings._Get(text), true);
                 Look();
             }
             ui._UI_LinkChanged();
 
             ui._ShowPage(AsoUI.PG_ADD_SUBTITLE);
             VRC.SDK3.Components.VRCUrlInputField field = ui.field[ui.Slot * AsoUI.F_COUNT + AsoUI.F_SUBTITLE];
-            foreach (string link in new[] { "https://files.example/a.srt", "https://gist.githubusercontent.com/a.srt" })
+            foreach (string link in new[] { "files.example/a.srt", "https://files.example/a.srt", "https://gist.githubusercontent.com/a.srt" })
             {
                 field.SetUrl(new VRC.SDKBase.VRCUrl(link));
                 Redraw();

@@ -21,6 +21,11 @@ namespace Asoyon
         private int current;
         private int english;
         private bool manual;
+        // The viewer has picked a language or Automatic, now or on an earlier visit.
+        private bool chosen;
+        private bool fallback;
+        private int draftOfSystem = -1;
+        private int announcedOffer = -1;
 
         public string Language
         {
@@ -46,6 +51,26 @@ namespace Asoyon
             {
                 EnsureInit();
                 return manual;
+            }
+        }
+
+        // English stands in, because the language of VRChat has no reviewed translation.
+        public bool LanguageIsFallback
+        {
+            get
+            {
+                EnsureInit();
+                return !manual && fallback;
+            }
+        }
+
+        // The draft in the language of VRChat, until the viewer has made a choice. Otherwise -1.
+        public int OfferedLanguage
+        {
+            get
+            {
+                EnsureInit();
+                return Offer();
             }
         }
 
@@ -88,6 +113,7 @@ namespace Asoyon
             if (string.IsNullOrEmpty(code))
             {
                 manual = false;
+                chosen = true;
                 Save("");
                 Apply(Automatic(VRCPlayerApi.GetCurrentLanguage()));
                 return true;
@@ -95,6 +121,7 @@ namespace Asoyon
             int index = Find(code);
             if (index < 0) return false;
             manual = true;
+            chosen = true;
             Save(codes[index]);
             Apply(index);
             return true;
@@ -117,7 +144,7 @@ namespace Asoyon
             EnsureInit();
         }
 
-        // Silent: this may run inside the first _Get of a subscriber, and an event from here would re-enter that call.
+        // Sends no event: this may run inside a subscriber's first _Get, and an event would re-enter that call.
         private void EnsureInit()
         {
             if (ready) return;
@@ -125,17 +152,27 @@ namespace Asoyon
             english = Find("en");
             if (english < 0) english = 0;
             current = Choose();
+            announcedOffer = Offer();
         }
 
         private int Choose()
         {
             if (Utilities.IsValid(prefs) && prefs.Restored)
             {
-                int saved = Find(prefs._GetString(AsoPrefs.KEY_LANG, ""));
+                string choice = prefs._GetString(AsoPrefs.KEY_LANG, null);
+                chosen = choice != null;
+                int saved = Find(choice);
                 manual = saved >= 0;
                 if (manual) return saved;
             }
             return manual ? current : Automatic(VRCPlayerApi.GetCurrentLanguage());
+        }
+
+        // What the viewer chose before is unknown until the settings are restored.
+        private int Offer()
+        {
+            bool known = !Utilities.IsValid(prefs) || prefs.Restored;
+            return known && !chosen ? draftOfSystem : -1;
         }
 
         private void Save(string code)
@@ -145,8 +182,10 @@ namespace Asoyon
 
         private void Apply(int index)
         {
-            if (index == current) return;
+            int offer = Offer();
+            if (index == current && offer == announcedOffer) return;
             current = index;
+            announcedOffer = offer;
             if (subscribers == null) return;
             for (int i = 0; i < subscribers.Length; i++)
             {
@@ -154,24 +193,31 @@ namespace Asoyon
             }
         }
 
-        // A draft is never chosen automatically: the viewer sees one only after picking it.
+        // A draft is never chosen automatically, only offered.
         private int Automatic(string system)
         {
-            if (string.IsNullOrEmpty(system)) return english;
+            int reviewed = Match(system, false);
+            fallback = reviewed < 0;
+            draftOfSystem = fallback ? Match(system, true) : -1;
+            return fallback ? english : reviewed;
+        }
+
+        private int Match(string system, bool drafts)
+        {
+            if (string.IsNullOrEmpty(system)) return -1;
             string wanted = system.ToLowerInvariant();
             string wantedBase = Base(wanted);
             int sameBase = -1;
             int related = -1;
             for (int i = 0; i < LanguageCount; i++)
             {
-                if (codes[i] == null || LanguageIsDraft(i)) continue;
+                if (codes[i] == null || LanguageIsDraft(i) != drafts) continue;
                 string code = codes[i].ToLowerInvariant();
                 if (code == wanted) return i;
                 if (code == wantedBase) sameBase = i;
                 else if (related < 0 && Base(code) == wantedBase) related = i;
             }
-            if (sameBase >= 0) return sameBase;
-            return related >= 0 ? related : english;
+            return sameBase >= 0 ? sameBase : related;
         }
 
         private string Base(string code)

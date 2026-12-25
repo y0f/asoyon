@@ -14,6 +14,7 @@ namespace Asoyon
         public const int SCHEMA = 1;
         public const float WRITE_DELAY = 2f;
         public const string EVENT_RESTORED = "_OnAsoPrefsRestored";
+        public const string EVENT_COLOURS = "_OnAsoColoursChanged";
 
         public const string KEY_VERSION = "v";
         public const string KEY_VOLUME = "vol";
@@ -33,11 +34,12 @@ namespace Asoyon
         public const string KEY_SUB_ATTACH = "sub.attach";
         public const string KEY_SUB_HIDE_VIEWER = "sub.hideviewer";
         public const string KEY_UI_REMOTE = "ui.remote";
+        public const string KEY_UI_COLOURS = "ui.colours";
 
         public string scope;
         public UdonSharpBehaviour[] subscribers;
 
-        // Every value read or set in this session. Reads never depend on PlayerData returning a value that was written a moment ago.
+        // Every value read or set in this session, because PlayerData may not return a value that was just written.
         private DataDictionary values;
         private DataDictionary dirty;
         private string prefix;
@@ -112,11 +114,13 @@ namespace Asoyon
             local = player;
             restored = true;
             if (dirty.Count > 0) Arm(WRITE_DELAY);
-            if (subscribers == null) return;
-            for (int i = 0; i < subscribers.Length; i++)
-            {
-                if (Utilities.IsValid(subscribers[i])) subscribers[i].SendCustomEvent(EVENT_RESTORED);
-            }
+            Tell(EVENT_RESTORED);
+        }
+
+        public void _SetColours(int choice)
+        {
+            _SetInt(KEY_UI_COLOURS, choice);
+            Tell(EVENT_COLOURS);
         }
 
         public void _T_Write()
@@ -130,6 +134,15 @@ namespace Asoyon
                 return;
             }
             Write();
+        }
+
+        private void Tell(string happened)
+        {
+            if (subscribers == null) return;
+            for (int i = 0; i < subscribers.Length; i++)
+            {
+                if (Utilities.IsValid(subscribers[i])) subscribers[i].SendCustomEvent(happened);
+            }
         }
 
         private void EnsureInit()

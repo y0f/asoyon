@@ -26,7 +26,7 @@ struct AsoUIVaryings
 sampler2D _MainTex;
 float4 _MainTex_TexelSize;
 float4 _ClipRect;
-// Set by the canvas. Its own conversion to linear keeps eight bits, and the dark tones of a panel would shift.
+// Set by the canvas, whose own conversion to linear keeps only 8 bits and would shift dark tones.
 int _UIVertexColorAlwaysGammaSpace;
 half _AsoGroundDark;
 half _AsoGroundLight;
@@ -37,6 +37,15 @@ half3 AsoToDisplay(half3 c)
     return c;
 #else
     return LinearToGammaSpace(c);
+#endif
+}
+
+half3 AsoFromDisplay(half3 c)
+{
+#ifdef UNITY_COLORSPACE_GAMMA
+    return c;
+#else
+    return GammaToLinearSpace(c);
 #endif
 }
 
@@ -62,15 +71,19 @@ AsoUIVaryings AsoUIVert(AsoUIInput v)
     return o;
 }
 
-// The design is drawn with coverage blended in display space. The target blends in linear light, which would
-// make light text on plum look bold and ink on pink look thin. With display = sqrt(linear) the coverage that gives
-// the drawn result has no power left in it: a (2g + a (f - g)) / (f + g), f the foreground, g the ground behind it.
+half AsoGround(half foreground)
+{
+    return foreground < 0.42 ? _AsoGroundLight : _AsoGroundDark;
+}
+
+// The target blends in linear light, which makes light text look bold and dark text look thin. This coverage gives the result
+// of blending in display space, with display = sqrt(linear): a (2g + a (f - g)) / (f + g), f the foreground, g the ground.
 half AsoCoverage(half a, half foreground)
 {
 #ifdef UNITY_COLORSPACE_GAMMA
     return a;
 #else
-    half ground = foreground < 0.42 ? _AsoGroundLight : _AsoGroundDark;
+    half ground = AsoGround(foreground);
     return saturate(a * (2 * ground + a * (foreground - ground)) / (foreground + ground));
 #endif
 }

@@ -18,7 +18,6 @@ using VRC.Udon;
 
 namespace Asoyon.Tests
 {
-    // The generated prefabs, fonts and texts.
     public class AsoUiPrefabTests
     {
         private static readonly string[] Prefabs = { AsoUiBuilder.ControlsPath, AsoUiBuilder.RemotePath };
@@ -119,10 +118,9 @@ namespace Asoyon.Tests
             Assert.IsEmpty(grip.GetComponentsInChildren<GraphicRaycaster>(true));
             RectTransform keys = (RectTransform)prefab.GetComponentInChildren<VRCUiShape>(true).transform;
             RectTransform strip = (RectTransform)grip;
-            float below = keys.localPosition.y - keys.rect.height * keys.localScale.y;
-            Assert.AreEqual(below, strip.localPosition.y, 1e-5f, "it lies right under the keys");
+            Assert.AreEqual(keys.localPosition.y, strip.localPosition.y - strip.rect.height * strip.localScale.y, 1e-5f, "it lies right above the keys");
             BoxCollider hold = prefab.GetComponent<BoxCollider>();
-            Assert.LessOrEqual(hold.center.y - hold.size.y / 2, below - strip.rect.height * strip.localScale.y + 1e-5f, "and the pickup covers it");
+            Assert.GreaterOrEqual(hold.center.y + hold.size.y / 2, strip.localPosition.y - 1e-5f, "and the pickup covers it");
         }
 
         [Test]
@@ -131,7 +129,7 @@ namespace Asoyon.Tests
             HashSet<string> foreign = new HashSet<string>();
             foreach (string used in AssetDatabase.GetDependencies(path, true))
             {
-                if (used.StartsWith(AsoUiAssets.Pkg, StringComparison.Ordinal) || used.EndsWith(".cs") || used.EndsWith(".dll") || used.Contains("/Editor") || used.StartsWith("Assets/SerializedUdonPrograms", StringComparison.Ordinal)) continue;
+                if (used.StartsWith(AsoAssets.Pkg, StringComparison.Ordinal) || used.EndsWith(".cs") || used.EndsWith(".dll") || used.Contains("/Editor") || used.StartsWith("Assets/SerializedUdonPrograms", StringComparison.Ordinal)) continue;
                 foreign.Add(used);
             }
             Assert.IsEmpty(foreign, string.Join("\n", foreign));
@@ -189,7 +187,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // Unity reads the numbers and writes the file as the builder left it.
+        // Unity must save the prefab exactly as the builder left it, object numbers included.
         [Test]
         public void UnityKeepsTheObjectNumbers()
         {
@@ -221,7 +219,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(second.Count, second.Values.Distinct().Count());
         }
 
-        // By place among those of the same name.
+        // Object numbers by name. A repeated name gets a + for each earlier one.
         private static Dictionary<string, long> Numbers(string[] names)
         {
             const string path = "Assets/AsoPrefabIds.prefab";
@@ -261,8 +259,6 @@ namespace Asoyon.Tests
                 Assert.IsEmpty(audit.problems, string.Join("\n", audit.problems));
             }
         }
-
-        // Texts
 
         private static string[][] Table(out string[] codes)
         {
@@ -325,7 +321,6 @@ namespace Asoyon.Tests
             }
         }
 
-        // The tone of a Thai syllable stands above its vowel, not on it.
         [Test]
         public void ThaiTonesStandAboveTheirVowel([Values("Medium", "SemiBold")] string weight)
         {
@@ -338,59 +333,25 @@ namespace Asoyon.Tests
             Assert.Greater(mark.horizontalBearingY - mark.height + pair.secondAdjustmentRecord.glyphValueRecord.yPlacement, vowelTop);
         }
 
-        // Theme
-
-        [TestCase(AsoUI.PAL_PANEL, "231829")]
-        [TestCase(AsoUI.PAL_PANE, "291d30")]
-        [TestCase(AsoUI.PAL_KEY, "3d2c47")]
-        [TestCase(AsoUI.PAL_SEL, "50395d")]
-        [TestCase(AsoUI.PAL_NOW, "442a40")]
-        [TestCase(AsoUI.PAL_WELL, "160f19")]
-        [TestCase(AsoUI.PAL_TRACK, "7a5e89")]
-        [TestCase(AsoUI.PAL_TEXT, "f5eaf2")]
-        [TestCase(AsoUI.PAL_SOFT, "cabad2")]
-        [TestCase(AsoUI.PAL_OFF, "957fa2")]
-        [TestCase(AsoUI.PAL_ACCENT, "ff8fc0")]
-        [TestCase(AsoUI.PAL_NOWTEXT, "ff8fc0")]
-        [TestCase(AsoUI.PAL_PALE, "ffb9d9")]
-        [TestCase(AsoUI.PAL_INK, "271722")]
-        [TestCase(AsoUI.PAL_WARN, "ffc27a")]
-        [TestCase(AsoUI.PAL_TRAIL, "ffcee5")]
-        public void TheDefaultThemeIsTheOneOfTheDesign(int token, string hex)
-        {
-            Assert.AreEqual(hex, ColorUtility.ToHtmlStringRGB(AsoPalette.Default()[token]).ToLowerInvariant());
-        }
-
-        [TestCase(0x7fe0c0, 0x12211f, 0xe8f5f0)]
-        [TestCase(0xad2468, 0xefe6ea, 0x2b1a30)]
-        public void AnotherThemeStaysReadable(int accent, int background, int text)
-        {
-            Color[] p = AsoPalette.Derive(Rgb(accent), Rgb(background), Rgb(text));
-            int[,] pairs =
-            {
-                { AsoUI.PAL_TEXT, AsoUI.PAL_PANEL }, { AsoUI.PAL_TEXT, AsoUI.PAL_KEY }, { AsoUI.PAL_TEXT, AsoUI.PAL_SEL }, { AsoUI.PAL_SOFT, AsoUI.PAL_PANEL },
-                { AsoUI.PAL_SOFT, AsoUI.PAL_WELL }, { AsoUI.PAL_SOFT, AsoUI.PAL_SEL }, { AsoUI.PAL_NOWTEXT, AsoUI.PAL_NOW }, { AsoUI.PAL_INK, AsoUI.PAL_ACCENT }, { AsoUI.PAL_WARN, AsoUI.PAL_PANEL },
-            };
-            for (int i = 0; i < pairs.GetLength(0); i++) Assert.GreaterOrEqual(AsoPalette.Contrast(p[pairs[i, 0]], p[pairs[i, 1]]), 4.5, pairs[i, 0] + " on " + pairs[i, 1]);
-        }
-
-        private static Color32 Rgb(int value)
-        {
-            byte[] parts = BitConverter.GetBytes(value);
-            return new Color32(parts[2], parts[1], parts[0], 255);
-        }
-
         [Test]
-        public void AThemeReplacesEveryDefaultColour()
+        public void AThemeReplacesEveryColour([ValueSource(nameof(Prefabs))] string path)
         {
-            GameObject controls = UnityEngine.Object.Instantiate(Load(AsoUiBuilder.ControlsPath));
+            GameObject controls = UnityEngine.Object.Instantiate(Load(path));
             try
             {
-                Color[] palette = AsoPalette.Derive(Rgb(0x7fe0c0), Rgb(0x12211f), Rgb(0xe8f5f0));
-                AsoBakeInterface.Paint(controls.transform, palette, AsoCornerStyle.Soft);
-                HashSet<string> old = new HashSet<string>(AsoPalette.Default().Where(c => !palette.Contains(c)).Select(ColorUtility.ToHtmlStringRGB));
-                old.Remove(ColorUtility.ToHtmlStringRGB(palette[AsoUI.PAL_WARN]));
-                foreach (Graphic graphic in controls.GetComponentsInChildren<Graphic>(true)) Assert.IsFalse(old.Contains(ColorUtility.ToHtmlStringRGB(graphic.color)), graphic.name);
+                Color[] palette = Enumerable.Range(0, AsoUI.PAL_COUNT).Select(token => (Color)new Color32(1, 2, (byte)(3 + token), 255)).ToArray();
+                AsoUI ui = controls.GetComponentInChildren<AsoUI>(true);
+                ui._Paint(palette);
+                foreach (Graphic graphic in controls.GetComponentsInChildren<Graphic>(true))
+                {
+                    if (graphic.GetComponentInParent<AsoOverlay>(true) != null || graphic.color == new Color(1f, 1f, 1f, 0f)) continue;
+                    Assert.IsTrue(palette.Any(color => AsoPalette.Same(color, graphic.color)), graphic.name + " " + graphic.color);
+                }
+                foreach (VRCUrlInputField field in controls.GetComponentsInChildren<VRCUrlInputField>(true))
+                {
+                    Assert.AreEqual(palette[AsoUI.PAL_LIT], field.caretColor);
+                    Assert.AreEqual(palette[AsoUI.PAL_SEL], field.selectionColor);
+                }
             }
             finally
             {

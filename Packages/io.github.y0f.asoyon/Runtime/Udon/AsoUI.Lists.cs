@@ -15,7 +15,7 @@ namespace Asoyon
         public const int PG_PLAYLISTS = 1;
         public const int PG_HISTORY = 2;
         public const int PG_PLAYLIST = 3;
-        // Settings are one page on the desktop and the phone, and three pages in VR.
+        // Settings are one page on desktop and phone, and three pages in VR.
         public const int PG_GENERAL = 4;
         public const int PG_PICTURE = 5;
         public const int PG_SUBTITLES = 6;
@@ -35,7 +35,7 @@ namespace Asoyon
 
         public const int POOL_LIST = 0;
         public const int POOL_PICK = 1;
-        // Pages of the second pool, in the order of pickShape: top, pitch, visible rows, title size, second line size.
+        // Pages of the second pool. pickShape per page: top, pitch, visible rows, title size, second line size.
         public const int PICK_LANGUAGE = 0;
         public const int PICK_TRACKS = 1;
         public const int PICK_PLAYERS = 2;
@@ -44,7 +44,13 @@ namespace Asoyon
         public const int F_MAIN = 0;
         public const int F_ALTERNATE = 1;
         public const int F_SUBTITLE = 2;
-        public const int F_COUNT = 3;
+        // Shows the link of what plays, to copy it.
+        public const int F_CURRENT = 3;
+        public const int F_COUNT = 4;
+
+        // What _LanguageAt answers for a row without a language of its own.
+        public const int LANGUAGE_AUTO = -1;
+        public const int LANGUAGE_HEADING = -2;
 
         public const int TABS_LIST = 0;
         public const int TABS_SETTINGS = 1;
@@ -73,16 +79,26 @@ namespace Asoyon
         public GameObject[] stripRow;
         public GameObject[] stripRest;
         public GameObject[] linkErrorBox;
+        // The desktop form at rest, with a link and with a refused one. linkShape per form: rows, y of the strip, y of the field.
+        public RectTransform strips;
+        public GameObject linkRest;
+        public float[] linkShape;
 
         // [layout * F_COUNT + F_*]
         public VRCUrlInputField[] field;
         public Image[] fieldRing;
         public Image[] fieldIcon;
         public GameObject[] fieldHint;
+        // The scene processor hides it in a world that does not show its links.
+        public GameObject currentLinkRow;
 
         private int page = PG_NONE;
+        private int homePage = PG_NONE;
         private int listCount;
         private int[] boundIndex;
+        // The first visible row of each list page when it was left, and the one the next draw has to show, or -1.
+        private float[] listTop;
+        private float wantedTop = -1f;
         private int openList;
         private int selectedEntry;
         private int selectedHistory;
@@ -90,8 +106,11 @@ namespace Asoyon
         private bool clearAsked;
         private float clearUntil;
         private bool linkLive;
+        private bool linkKnownLive;
         private bool linkSent;
         private string linkError = "";
+        // The refusal is about the link itself, so the same link cannot be sent again.
+        private bool linkRefused;
         private int focused = -1;
 
         public int Page => page;
@@ -104,6 +123,7 @@ namespace Asoyon
         {
             boundIndex = new int[poolRows.Length];
             for (int i = 0; i < boundIndex.Length; i++) boundIndex[i] = -1;
+            listTop = new float[PG_PLAYLIST + 1];
         }
 
         private bool _IsListPage(int p)
@@ -115,7 +135,9 @@ namespace Asoyon
         {
             EnsureInit();
             bool jump = wanted != page;
+            if (jump && wantedTop < 0f && _IsListPage(page)) listTop[page] = _TopRow(slot * 2 + POOL_LIST);
             page = wanted;
+            if (page == PG_NONE || _IsListPage(page)) homePage = page;
             if (slot >= groupStart.Length - 1) return;
             for (int g = groupStart[slot]; g < groupStart[slot + 1]; g++)
             {
@@ -125,27 +147,26 @@ namespace Asoyon
             {
                 clearAsked = false;
                 focused = -1;
-                int pool = _PoolOf(page);
-                if (pool >= 0) _ScrollTo(pool, 0f);
+                if (!linkRefused) linkError = "";
+                // The next draw scrolls, because only then the list has its own height.
+                wantedTop = _IsListPage(page) ? listTop[page] : 0f;
             }
             _PlacePick();
             _Mark(D_ALL);
         }
-
-        // Tabs and page keys
 
         public void _UI_List() { _ShowPage(_IsListPage(page) ? PG_NONE : PG_QUEUE); }
         public void _UI_Tab0() { _PressTab(0); }
         public void _UI_Tab1() { _PressTab(1); }
         public void _UI_Tab2() { _PressTab(2); }
         public void _UI_Tab3() { _PressTab(3); }
-        public void _UI_Close() { _ShowPage(PG_QUEUE); }
+        public void _UI_Close() { _ShowPage(homePage); }
         public void _UI_AddLink() { _ShowPage(PG_ADD_LINK); }
 
         public void _UI_Settings()
         {
             bool open = page != PG_NONE && !_IsListPage(page);
-            _ShowPage(slot == LAYOUT_DESKTOP && open ? PG_NONE : PG_GENERAL);
+            _ShowPage(slot == LAYOUT_DESKTOP && open ? homePage : PG_GENERAL);
         }
 
         public void _UI_Back()
@@ -176,7 +197,7 @@ namespace Asoyon
             _ShowPage(tabPage[(slot * 2 + group) * TABS_EACH + tab]);
         }
 
-        // One gap between the labels. A row that is too wide gets one smaller size, then loses the count.
+        // A row that is too wide first gets a smaller font size, then loses the count.
         private void _DrawTabs()
         {
             int group = _TabGroup();
@@ -242,7 +263,11 @@ namespace Asoyon
                 }
                 tabRect[at].anchoredPosition = new Vector2(x - gap * 0.5f, tabRect[at].anchoredPosition.y);
                 tabRect[at].sizeDelta = new Vector2(whole + gap, tabRect[at].sizeDelta.y);
-                if (tabPage[at] == page) tabMark[row].anchoredPosition = new Vector2(x, tabMark[row].anchoredPosition.y);
+                if (tabPage[at] == page)
+                {
+                    tabMark[row].anchoredPosition = new Vector2(x, tabMark[row].anchoredPosition.y);
+                    tabMark[row].sizeDelta = new Vector2(text, tabMark[row].sizeDelta.y);
+                }
                 x += whole + gap;
             }
         }
@@ -277,7 +302,7 @@ namespace Asoyon
             return AsoStr.UI_HOST;
         }
 
-        // Rows. A pool holds one row more than is visible, and row = index % pool size, so scrolling by one row binds one row.
+        // A pool holds one row more than is visible, and row = index % pool size, so scrolling by one row binds one row.
 
         private int _PoolOf(int p)
         {
@@ -295,7 +320,7 @@ namespace Asoyon
             return page == PG_TRACKS ? ROW_SUBTITLE : ROW_PLAYER;
         }
 
-        // The queue lists only what waits. The entry that plays stands above it, in a row of its own.
+        // The queue lists only waiting entries; the playing entry gets a row of its own above them.
         public int _QueueLead()
         {
             return player.Queue.PlayingId != 0 ? 1 : 0;
@@ -307,9 +332,34 @@ namespace Asoyon
             if (kind == ROW_HISTORY) return player.History.Count;
             if (kind == ROW_PLAYLIST) return player.Content.ListCount;
             if (kind == ROW_TRACK) return player.Content.TrackCount(openList);
-            if (kind == ROW_LANGUAGE) return strings.LanguageCount + 1;
+            if (kind == ROW_LANGUAGE) return strings.LanguageCount + (_Drafts() > 0 ? 2 : 1);
             if (kind == ROW_SUBTITLE) return Utilities.IsValid(player.Subtitles) ? player.Subtitles.TrackCount + 1 : 0;
             return RosterCount;
+        }
+
+        private int _Drafts()
+        {
+            int drafts = 0;
+            for (int i = 0; i < strings.LanguageCount; i++)
+            {
+                if (strings.LanguageIsDraft(i)) drafts++;
+            }
+            return drafts;
+        }
+
+        // Automatic, the languages a speaker has read, a heading, and the drafts.
+        public int _LanguageAt(int row)
+        {
+            if (row == 0) return LANGUAGE_AUTO;
+            int read = strings.LanguageCount - _Drafts();
+            if (row == read + 1) return LANGUAGE_HEADING;
+            bool draft = row > read;
+            int left = draft ? row - read - 2 : row - 1;
+            for (int i = 0; i < strings.LanguageCount; i++)
+            {
+                if (strings.LanguageIsDraft(i) == draft && left-- == 0) return i;
+            }
+            return LANGUAGE_AUTO;
         }
 
         private void _PlacePick()
@@ -342,12 +392,15 @@ namespace Asoyon
             ScrollRect scroll = poolScroll[pool];
             if (!Utilities.IsValid(scroll)) return;
             _Validate();
+            if (slot == LAYOUT_DESKTOP && which == POOL_LIST) _PlaceForm();
             listCount = _RowCount(_RowKind());
             float pitch = poolPitch[pool];
             float most = Mathf.Max(0f, (listCount - poolVisible[pool]) * pitch);
             scroll.content.sizeDelta = new Vector2(scroll.content.sizeDelta.x, listCount * pitch);
             scroll.vertical = most > 0f;
-            if (scroll.content.anchoredPosition.y > most) _ScrollTo(which, most);
+            if (wantedTop >= 0f) _ScrollTo(which, Mathf.Min(wantedTop * pitch, most));
+            else if (scroll.content.anchoredPosition.y > most) _ScrollTo(which, most);
+            wantedTop = -1f;
             for (int r = poolStart[pool]; r < poolStart[pool + 1]; r++) boundIndex[r] = -1;
             _BindRows(pool);
             _DrawStrip();
@@ -360,13 +413,37 @@ namespace Asoyon
         {
             if (!ready || slot < 0 || _PoolOf(page) != which || !Utilities.IsValid(player)) return;
             _BindRows(slot * 2 + which);
+            if (page == PG_PLAYLIST) _DrawPageKeys();
+        }
+
+        private float _TopRow(int pool)
+        {
+            return Mathf.Max(0f, poolScroll[pool].content.anchoredPosition.y) / poolPitch[pool];
+        }
+
+        private void _DrawPageKeys()
+        {
+            int pool = slot * 2 + POOL_LIST;
+            float top = _TopRow(pool);
+            _Key(K_PAGE_UP, top > 0.01f ? 0 : ST_OFF);
+            _Key(K_PAGE_DOWN, top < listCount - poolVisible[pool] - 0.01f ? 0 : ST_OFF);
+        }
+
+        public void _UI_PageUp() { _TurnPage(-1); }
+        public void _UI_PageDown() { _TurnPage(1); }
+
+        private void _TurnPage(int by)
+        {
+            int pool = slot * 2 + POOL_LIST;
+            wantedTop = Mathf.Max(0f, Mathf.Round(_TopRow(pool)) + by * poolVisible[pool]);
+            _Mark(D_LIST);
         }
 
         private void _BindRows(int pool)
         {
             float pitch = poolPitch[pool];
             int visible = poolVisible[pool];
-            float offset = Mathf.Max(0f, poolScroll[pool].content.anchoredPosition.y) / pitch;
+            float offset = _TopRow(pool);
             int first = Mathf.Clamp(Mathf.FloorToInt(offset), 0, Mathf.Max(0, listCount - visible));
             int start = poolStart[pool];
             int size = poolStart[pool + 1] - start;
@@ -397,7 +474,7 @@ namespace Asoyon
             thumb.anchoredPosition = new Vector2(thumb.anchoredPosition.x, view.anchoredPosition.y - 4f - y);
         }
 
-        // A selection belongs to an entry, not to a place in the list, and ends with the entry.
+        // A selection belongs to an entry, not to a list position, and ends with the entry.
         private void _Validate()
         {
             if (selectedEntry != 0 && player.Queue.IndexOf(selectedEntry) < 0) selectedEntry = 0;
@@ -429,6 +506,9 @@ namespace Asoyon
             }
             else if (kind == ROW_PLAYLIST)
             {
+                // The playlist that plays opens with its current track in the middle.
+                if (index == player.ListIndex) listTop[PG_PLAYLIST] = Mathf.Max(0f, player.TrackIndex - poolVisible[slot * 2 + POOL_LIST] / 2);
+                else if (index != openList) listTop[PG_PLAYLIST] = 0f;
                 openList = index;
                 selectedTrack = -1;
                 _ShowPage(PG_PLAYLIST);
@@ -445,23 +525,33 @@ namespace Asoyon
             _Mark(D_LIST | D_SETTINGS);
         }
 
-        // Strip under the list
+        // The rest of the form opens once there is a link, and not while someone is still typing it.
+        private void _PlaceForm()
+        {
+            if (focused == F_MAIN) return;
+            bool error = _LinkError() != "";
+            bool open = error || _HoldsText(F_MAIN) || _HoldsText(F_ALTERNATE);
+            int form = (error ? 2 : open ? 1 : 0) * 3;
+            linkErrorBox[slot].SetActive(error);
+            linkRest.SetActive(open);
+            int pool = slot * 2 + POOL_LIST;
+            poolVisible[pool] = Mathf.RoundToInt(linkShape[form]);
+            RectTransform view = poolScroll[pool].GetComponent<RectTransform>();
+            view.sizeDelta = new Vector2(view.sizeDelta.x, poolPitch[pool] * poolVisible[pool]);
+            strips.anchoredPosition = new Vector2(0f, -linkShape[form + 1]);
+            RectTransform main = field[F_MAIN].GetComponent<RectTransform>();
+            main.anchoredPosition = new Vector2(main.anchoredPosition.x, -linkShape[form + 2]);
+        }
 
         private void _DrawStrip()
         {
-            if (page != PG_QUEUE && page != PG_PLAYLISTS && page != PG_HISTORY && page != PG_PLAYLIST) return;
-            bool error = false;
-            if (slot == LAYOUT_DESKTOP)
-            {
-                _DrawLink();
-                error = linkError != "";
-                linkErrorBox[slot].SetActive(error);
-                keyButton[slot * K_COUNT + K_HISTORY_PLAY].gameObject.SetActive(!error);
-                keyButton[slot * K_COUNT + K_TRACK_PLAY].gameObject.SetActive(!error);
-            }
+            if (!_IsListPage(page)) return;
+            _Key(K_ADD_LINK, player.CanDo(AsoK.ACT_ENQUEUE) || player.CanDo(AsoK.ACT_PLAY_URL) ? 0 : ST_OFF);
+            if (slot == LAYOUT_DESKTOP) _DrawLink();
             if (page == PG_HISTORY)
             {
                 _Key(K_HISTORY_PLAY, selectedHistory != 0 ? _Allow(AsoK.ACT_PLAY_ENTRY) : ST_OFF);
+                _Key(K_HISTORY_ADD, selectedHistory != 0 ? _Allow(AsoK.ACT_ENQUEUE) : ST_OFF);
                 return;
             }
             if (page == PG_PLAYLIST)
@@ -469,12 +559,14 @@ namespace Asoyon
                 _Text(T_LIST_NAME, _Plain(player.Content.ListName(openList)));
                 _Text(T_LIST_COUNT, strings._Format1(AsoStr.UI_TRACKS, player.Content.TrackCount(openList).ToString()));
                 _Key(K_TRACK_PLAY, selectedTrack >= 0 ? _Allow(AsoK.ACT_PLAY_TRACK) : ST_OFF);
+                _Key(K_TRACK_ADD, selectedTrack >= 0 ? _Allow(AsoK.ACT_ENQUEUE) : ST_OFF);
+                _DrawPageKeys();
                 return;
             }
 
             bool row = page == PG_QUEUE && selectedEntry != 0;
-            stripRow[slot].SetActive(row && !error);
-            stripRest[slot].SetActive(!row && !error);
+            stripRow[slot].SetActive(row);
+            stripRest[slot].SetActive(!row);
             if (row) _DrawRowActions();
             _DrawRest();
         }
@@ -495,14 +587,8 @@ namespace Asoyon
 
         private void _DrawRest()
         {
-            int list = player.ListIndex;
-            AsoContent content = player.Content;
-            int next = -1;
-            if (list >= 0 && Utilities.IsValid(content) && list < content.ListCount)
-            {
-                next = AsoShuffle.Next(content.TrackCount(list), player.TrackIndex, player.Shuffle, player.shuffleSeed, player.RepeatMode == AsoK.REPEAT_ALL);
-            }
-            _Text(T_THEN_LIST, next >= 0 ? strings._Format1(AsoStr.UI_THEN_LIST, _Plain(content.ListName(list))) : "");
+            int next = _NextTrack();
+            _Text(T_THEN_LIST, next >= 0 ? strings._Format1(AsoStr.UI_THEN_LIST, _Plain(player.Content.ListName(player.ListIndex))) : "");
             _Text(T_THEN_TRACK, next >= 0 ? strings._Format1(AsoStr.UI_THEN_TRACK, (next + 1).ToString()) : "");
 
             int waiting = player.Queue.Count;
@@ -511,7 +597,6 @@ namespace Asoyon
             if (slot == LAYOUT_DESKTOP) keyIcon[slot * K_COUNT + K_CLEAR].gameObject.SetActive(!clearAsked);
             _KeyText(K_CLEAR, clearAsked ? strings._Format1(AsoStr.UI_CLEAR_CONFIRM, waiting.ToString()) : strings._Get(AsoStr.UI_CLEAR));
             _Key(K_CLEAR, (waiting > 0 ? 0 : ST_OFF) | (clearAsked ? ST_WARN : 0) | _Allow(AsoK.ACT_QUEUE_CLEAR));
-            _Key(K_ADD_LINK, player.CanDo(AsoK.ACT_ENQUEUE) || player.CanDo(AsoK.ACT_PLAY_URL) ? 0 : ST_OFF);
         }
 
         public void _UI_RowPlay()
@@ -543,9 +628,27 @@ namespace Asoyon
             if (selectedHistory != 0) _Track(player.PlayEntry(selectedHistory), K_HISTORY_PLAY);
         }
 
+        public void _UI_HistoryAdd()
+        {
+            AsoHistoryStore history = player.History;
+            int at = selectedHistory != 0 ? _HistoryIndex(selectedHistory) : -1;
+            if (at < 0) return;
+            int flags = history.FlagsAt(at) & AsoK.EF_REQUEST_MASK;
+            _Track(player.EnqueueWithSubtitle(history.MainAt(at), history.AltAt(at), history.TitleAt(at), flags, history.SubtitleAt(at), history.SubtitleLangAt(at)), K_HISTORY_ADD);
+        }
+
         public void _UI_TrackPlay()
         {
             if (selectedTrack >= 0) _Track(player.PlayTrack(openList, selectedTrack), K_TRACK_PLAY);
+        }
+
+        // AsoSubtitles finds the subtitles of the playlist by the link, so they are not sent along.
+        public void _UI_TrackAdd()
+        {
+            if (selectedTrack < 0) return;
+            AsoContent content = player.Content;
+            int flags = content.TrackFlags(openList, selectedTrack) & AsoK.EF_REQUEST_MASK;
+            _Track(player.Enqueue(content.TrackMain(openList, selectedTrack), content.TrackAlt(openList, selectedTrack), content.TrackTitle(openList, selectedTrack), flags), K_TRACK_ADD);
         }
 
         public void _UI_Clear()
@@ -569,11 +672,10 @@ namespace Asoyon
             _Mark(D_LIST);
         }
 
-        // Link fields
-
         public void _UI_FocusMain() { _Focus(F_MAIN); }
         public void _UI_FocusAlternate() { _Focus(F_ALTERNATE); }
         public void _UI_FocusSubtitle() { _Focus(F_SUBTITLE); }
+        public void _UI_FocusCurrent() { _Focus(F_CURRENT); }
         public void _UI_Blur() { _Focus(-1); }
 
         private void _Focus(int f)
@@ -589,10 +691,14 @@ namespace Asoyon
 
         public void _UI_LinkChanged()
         {
-            linkError = "";
-            // An answer to the link that was sent does not empty the one typed since.
+            // An answer to the link already sent must not clear the one typed since.
             linkSent = false;
-            _Mark(D_LIST | D_SETTINGS);
+            _ShowLinkError("", false);
+            // Only a change of the answer moves the switch, so what the person chose for this link stays.
+            bool known = AsoUrl.IsKnownLive(_FieldText(F_MAIN));
+            if (known == linkKnownLive) return;
+            linkKnownLive = known;
+            linkLive = known;
         }
 
         public void _UI_LinkLive()
@@ -614,6 +720,31 @@ namespace Asoyon
             return AsoHost.Host(_FieldText(f)) != null;
         }
 
+        private bool _HoldsText(int f)
+        {
+            return _FieldText(f).Trim() != "";
+        }
+
+        // The string id of what is wrong with a text, or -1. A field in which someone is typing is not judged yet.
+        private int _LinkFault(int f)
+        {
+            if (focused == f || !_HoldsText(f) || _HoldsLink(f)) return -1;
+            return AsoUrl.Scheme(_FieldText(f)) == "" ? AsoStr.UI_LINK_SCHEME : AsoStr.UI_RES_INVALID;
+        }
+
+        private string _LinkError()
+        {
+            if (linkError != "") return linkError;
+            int fault = _LinkFault(F_MAIN);
+            if (fault < 0) fault = _LinkFault(F_ALTERNATE);
+            return fault < 0 ? "" : strings._Get(fault);
+        }
+
+        private bool _LinksFit()
+        {
+            return !linkRefused && _HoldsLink(F_MAIN) && (_HoldsLink(F_ALTERNATE) || !_HoldsText(F_ALTERNATE));
+        }
+
         private void _DrawField(int f, bool usable, bool error)
         {
             int i = slot * F_COUNT + f;
@@ -622,7 +753,7 @@ namespace Asoyon
             bool focus = focused == f && usable;
             input.interactable = usable;
             fieldRing[i].enabled = focus || error;
-            fieldRing[i].color = palette[error ? PAL_WARN : PAL_ACCENT];
+            fieldRing[i].color = palette[error ? PAL_WARN : PAL_LIT];
             fieldIcon[i].color = palette[error ? PAL_WARN : usable ? PAL_SOFT : PAL_OFF];
             fieldHint[i].SetActive(!focus && _FieldText(f) == "");
             fieldHint[i].GetComponent<TextMeshProUGUI>().color = palette[usable ? PAL_SOFT : PAL_OFF];
@@ -633,38 +764,40 @@ namespace Asoyon
             bool play = player.CanDo(AsoK.ACT_PLAY_URL);
             bool add = player.CanDo(AsoK.ACT_ENQUEUE);
             bool usable = play || add;
-            bool good = linkError == "" && _HoldsLink(F_MAIN);
-            _DrawField(F_MAIN, usable, linkError != "");
-            _DrawField(F_ALTERNATE, usable, false);
+            bool good = _LinksFit();
+            string error = _LinkError();
+            _DrawField(F_MAIN, usable, linkRefused || _LinkFault(F_MAIN) >= 0);
+            _DrawField(F_ALTERNATE, usable, _LinkFault(F_ALTERNATE) >= 0);
             _Switch(W_LIVE, linkLive, usable);
             _Key(K_LINK_PLAY, good && play ? 0 : ST_OFF);
             _Key(K_LINK_ADD, good && add ? 0 : ST_OFF);
-            if (slot != LAYOUT_DESKTOP) linkErrorBox[slot].SetActive(linkError != "");
+            if (slot != LAYOUT_DESKTOP) linkErrorBox[slot].SetActive(error != "");
             TextMeshProUGUI line = texts[slot * T_COUNT + T_LINK_ERROR];
-            if (linkError == "" || !Utilities.IsValid(line)) return;
-            string text = SEMIBOLD + linkError;
+            if (error == "" || !Utilities.IsValid(line)) return;
+            string text = SEMIBOLD + error;
             if (line.text == text) return;
             line.text = text;
             _Refit(line);
         }
 
-        // The field keeps the link until the answer comes, and a second press would add it twice.
-        private bool _MaySend()
+        // The field keeps the link until the answer comes, so a second press would add it twice.
+        private bool _StartSending()
         {
-            return _HoldsLink(F_MAIN) && !(linkSent && (_Pending(K_LINK_PLAY) || _Pending(K_LINK_ADD)));
+            if (!_LinksFit() || linkSent && (_Pending(K_LINK_PLAY) || _Pending(K_LINK_ADD))) return false;
+            linkSent = true;
+            _ShowLinkError("", false);
+            return true;
         }
 
         public void _UI_LinkPlay()
         {
-            if (!_MaySend()) return;
-            linkSent = true;
+            if (!_StartSending()) return;
             _Track(player.PlayUrlAt(_Link(F_MAIN), _Link(F_ALTERNATE), linkLive ? AsoK.EF_LIVE : 0, -1f), K_LINK_PLAY);
         }
 
         public void _UI_LinkAdd()
         {
-            if (!_MaySend()) return;
-            linkSent = true;
+            if (!_StartSending()) return;
             _Track(player.Enqueue(_Link(F_MAIN), _Link(F_ALTERNATE), "", linkLive ? AsoK.EF_LIVE : 0), K_LINK_ADD);
         }
 
@@ -684,25 +817,28 @@ namespace Asoyon
             if (k != K_LINK_PLAY && k != K_LINK_ADD || !linkSent) return;
             linkSent = false;
             linkLive = false;
-            linkError = "";
+            linkKnownLive = false;
+            _ShowLinkError("", false);
             _ClearField(F_MAIN);
             _ClearField(F_ALTERNATE);
             if (page == PG_ADD_LINK) _ShowPage(PG_QUEUE);
         }
 
-        // True when the refusal is about the link itself and its field shows, which says it instead of the status line.
+        // True when the page with the link shows the refusal instead of the status line. The phone has no status line on that page.
         private bool _LinkRefused(int k, int result)
         {
             if (k != K_LINK_PLAY && k != K_LINK_ADD) return false;
             linkSent = false;
-            if (result != AsoK.RES_FILTER && result != AsoK.RES_INVALID && result != AsoK.RES_QUEUE_BYTES) return false;
-            _ShowLinkError(strings._Get(_ResultText(result)));
+            bool aboutLink = result == AsoK.RES_FILTER || result == AsoK.RES_INVALID || result == AsoK.RES_QUEUE_BYTES;
+            if (!aboutLink && !(slot == LAYOUT_MOBILE && page == PG_ADD_LINK)) return false;
+            _ShowLinkError(strings._Get(_ResultText(result)), aboutLink);
             return slot == LAYOUT_DESKTOP ? _IsListPage(page) : page == PG_ADD_LINK;
         }
 
-        public void _ShowLinkError(string text)
+        public void _ShowLinkError(string text, bool aboutLink)
         {
             linkError = text;
+            linkRefused = aboutLink;
             _Mark(D_LIST | D_SETTINGS);
         }
 

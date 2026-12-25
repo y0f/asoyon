@@ -16,37 +16,49 @@ namespace Asoyon
         private const int TAG_LIVE = 2;
         private const int TAG_FAILED = 3;
 
+        // Text starts and ends this far from the edge of the row.
+        private const float PAD = 12f;
+        // Left edge of the ink in the lead icons, of 24.
+        private const float INK_PLAYING = 7.5f;
+        private const float INK_CHECK = 4f;
+        private const float INK_WARNING = 1.7f;
+        private const string SEMIBOLD = "<font-weight=600>";
+
         public AsoUI ui;
+        public Button button;
         public RectTransform body;
         public Image fill;
-        public Image bar;
         public Image leadIcon;
         public TextMeshProUGUI leadText;
         public TextMeshProUGUI title;
         public TextMeshProUGUI sub;
-        public Image tagFill;
         public Image tagIcon;
+        public Image tagDot;
         public TextMeshProUGUI tagText;
         public Image chevron;
-        public Image granted;
+        public Image statusIcon;
         public TextMeshProUGUI status;
 
-        // Geometry of this layout, from the builder.
+        // Geometry of this layout, set by the builder.
         public float width;
-        public float textLeft;
         public float leadWidth;
         public float titleLine;
         public float subLine;
-        public float tagWidth;
-        public float tagWideWidth;
+        public float subSize;
+        public float languageWidth;
+        public float liveWidth;
+        public float failedWidth;
         public float statusWidth;
+        public float statusGap;
         public float iconSize;
-        public float tagGap;
 
         private int kind;
         private int index;
         private int tagKind;
+        private string number;
         private bool now;
+        private bool chosen;
+        private bool heading;
         private bool selected;
         private bool warn;
 
@@ -60,18 +72,15 @@ namespace Asoyon
             body.anchoredPosition = new Vector2(body.anchoredPosition.x, y);
         }
 
-        public void _Shape(float height, float titleSize, float subSize)
+        public void _Shape(float height, float titleSize, float secondSize)
         {
             body.sizeDelta = new Vector2(body.sizeDelta.x, height);
+            subSize = secondSize;
             titleLine = Mathf.Round(titleSize * 1.28f);
             subLine = Mathf.Round(subSize * 1.3f);
             _Size(title, titleSize);
             _Size(sub, subSize);
             _Limit(status, subSize);
-            float lead = Mathf.Round(subSize * 1.35f);
-            leadIcon.rectTransform.sizeDelta = new Vector2(lead, lead);
-            float mark = Mathf.Round(subSize * 1.5f);
-            granted.rectTransform.sizeDelta = new Vector2(mark, mark);
         }
 
         private void _Size(TMP_Text label, float size)
@@ -84,19 +93,24 @@ namespace Asoyon
             label.fontSizeMax = size;
         }
 
+        // Only a bold title reads tags: a name, a title or a link may look like one.
+        private void _Rich(TMP_Text label, bool rich)
+        {
+            label.richText = rich;
+        }
+
         public void _Bind(int rowKind, int rowIndex)
         {
             kind = rowKind;
             index = rowIndex;
             tagKind = TAG_NONE;
             now = false;
+            chosen = false;
+            heading = false;
             selected = false;
             warn = false;
-            chevron.gameObject.SetActive(kind == AsoUI.ROW_PLAYLIST);
-            granted.gameObject.SetActive(false);
-            status.gameObject.SetActive(false);
-            leadText.text = "";
-            leadIcon.gameObject.SetActive(false);
+            number = "";
+            Status("", -1);
 
             if (kind == AsoUI.ROW_QUEUE) BindQueue();
             else if (kind == AsoUI.ROW_HISTORY) BindHistory();
@@ -122,7 +136,7 @@ namespace Asoyon
             }
             selected = queue.IdAt(at) == ui.SelectedEntry;
             Fill(Name(queue.TitleAt(at), queue.MainAt(at)), Added(queue.AddedByAt(at), queue.FlagsAt(at)));
-            leadText.text = (at + 1).ToString();
+            number = (at + 1).ToString();
             Tag((queue.FlagsAt(at) & AsoK.EF_LIVE) != 0 ? TAG_LIVE : TAG_LANGUAGE, queue.SubtitleLangAt(at));
         }
 
@@ -133,8 +147,7 @@ namespace Asoyon
             warn = (flags & AsoK.EF_FAILED) != 0;
             selected = ui.SelectedHistory != 0 && history.IdAt(index) == ui.SelectedHistory;
             Fill(Name(history.TitleAt(index), history.MainAt(index)), Added(history.AddedByAt(index), flags));
-            if (warn) Lead(AsoUI.IC_WARNING);
-            else leadText.text = (index + 1).ToString();
+            if (!warn) number = (index + 1).ToString();
             Tag(warn ? TAG_FAILED : (flags & AsoK.EF_LIVE) != 0 ? TAG_LIVE : TAG_LANGUAGE, history.SubtitleLangAt(index));
         }
 
@@ -154,7 +167,7 @@ namespace Asoyon
             else
             {
                 Fill(name, "");
-                leadText.text = (index + 1).ToString();
+                number = (index + 1).ToString();
             }
             bool live = (content.TrackFlags(list, index) & AsoK.EF_LIVE) != 0;
             Tag(live ? TAG_LIVE : TAG_LANGUAGE, content.SubtitleTrackCount(list, index) > 0 ? content.SubtitleLang(list, index, 0) : "");
@@ -163,40 +176,50 @@ namespace Asoyon
         private void BindLanguage()
         {
             AsoStrings strings = ui.strings;
-            bool current = index == 0 ? !strings.LanguageIsManual : strings.LanguageIsManual && strings.LanguageIndex == index - 1;
-            if (current) Lead(AsoUI.IC_CHECK);
-            if (index == 0)
+            int language = ui._LanguageAt(index);
+            if (language == AsoUI.LANGUAGE_HEADING)
             {
-                Fill(strings._Get(AsoStr.UI_VALUE_AUTO), strings.LanguageIsManual ? "" : strings._Format1(AsoStr.UI_LANGUAGE_AUTO, strings.LanguageName(strings.LanguageIndex)));
+                heading = true;
+                Fill("", strings._Get(AsoStr.UI_LANGUAGE_DRAFT));
                 return;
             }
-            Fill(strings.LanguageName(index - 1), strings.LanguageIsDraft(index - 1) ? strings._Get(AsoStr.UI_LANGUAGE_DRAFT) : "");
+            if (language != AsoUI.LANGUAGE_AUTO)
+            {
+                chosen = strings.LanguageIsManual && strings.LanguageIndex == language;
+                Fill(strings.LanguageName(language), "");
+                return;
+            }
+            chosen = !strings.LanguageIsManual;
+            string name = strings.LanguageName(strings.LanguageIndex);
+            Fill(strings._Get(AsoStr.UI_VALUE_AUTO), "");
+            if (chosen) Status(strings.LanguageIsFallback ? name : strings._Format1(AsoStr.UI_LANGUAGE_AUTO, name), -1);
         }
 
         private void BindSubtitle()
         {
             AsoSubtitles subs = ui.player.Subtitles;
-            // Without a track in the viewer's language nothing is chosen, "Off" included.
-            if (index == 0 ? !subs.Enabled : index - 1 == subs.SelectedTrack) Lead(AsoUI.IC_CHECK);
+            // When no track is in the viewer's language, nothing is checked, not even "Off".
+            chosen = index == 0 ? !subs.Enabled : index - 1 == subs.SelectedTrack;
             if (index == 0)
             {
                 Fill(ui.strings._Get(AsoStr.UI_VALUE_OFF), "");
                 return;
             }
+            Fill(Plain(subs.TrackName(index - 1)), "");
             int url = subs.TrackUrlIndex(index - 1);
-            Fill(Plain(subs.TrackName(index - 1)), url < 0 ? ui.strings._Get(AsoStr.UI_TRACK_FROMLIST) : Added(ui.player.SubtitleAddedByAt(url), 0));
+            Status(url < 0 ? ui.strings._Get(AsoStr.UI_TRACK_FROMLIST) : Added(ui.player.SubtitleAddedByAt(url), 0), -1);
         }
 
-        // A summary is "platform and backend \n state"; a state that needs attention starts with '!', one that still works on it with '~'.
+        // See AsoDiagnostics.RollSummary: the state after the line break starts with '!' for attention, '~' while still working.
         private void BindPlayer()
         {
             int id = ui._RosterId(index);
             selected = id == ui.SelectedPlayer;
-            granted.gameObject.SetActive(ui.player.IsGranted(id));
+            string may = ui.player.IsGranted(id) ? ui.strings._Get(AsoStr.UI_HOST_MAY) : "";
             AsoDiagnostics diagnostics = ui.player.diagnostics;
             if (!ui.RollStarted || !Utilities.IsValid(diagnostics))
             {
-                Fill(ui._PlayerName(id), "");
+                Fill(ui._PlayerName(id), may);
                 return;
             }
             bool answered = diagnostics.RollAnswered(id);
@@ -213,18 +236,14 @@ namespace Asoyon
             warn = state.IndexOf('!') == 0;
             bool busy = state.IndexOf('~') == 0;
             if (warn || busy) state = state.Substring(1);
-            status.gameObject.SetActive(true);
-            status.text = warn ? "<font-weight=600>" + state : state;
-            status.color = ui.palette[warn ? AsoUI.PAL_WARN : AsoUI.PAL_SOFT];
-            Fill(ui._PlayerName(id), detail);
-            Lead(warn ? AsoUI.IC_WARNING : busy ? AsoUI.IC_WAIT : AsoUI.IC_CHECK);
+            Status(state, warn ? AsoUI.IC_WARNING : busy ? AsoUI.IC_WAIT : -1);
+            Fill(ui._PlayerName(id), may != "" && detail != "" ? may + " \u00B7 " + detail : may + detail);
         }
 
         private void Now(string name)
         {
             now = true;
             Fill(name, ui.strings._Get(AsoStr.UI_NOWPLAYING));
-            Lead(AsoUI.IC_PLAY);
         }
 
         private string Plain(string text)
@@ -246,15 +265,23 @@ namespace Asoyon
 
         private void Fill(string first, string second)
         {
-            title.text = first;
-            sub.text = second;
-            bool two = second != "";
-            sub.gameObject.SetActive(two);
-            _Rect(title).anchoredPosition = new Vector2(kind == AsoUI.ROW_PLAYLIST ? textLeft - leadWidth : textLeft, two ? subLine * 0.5f : 0f);
-            _Rect(sub).anchoredPosition = new Vector2(_Rect(title).anchoredPosition.x, -titleLine * 0.5f);
+            bool bold = now || chosen;
+            _Rich(title, bold);
+            title.text = bold ? SEMIBOLD + ui._Safe(first) : first;
+            sub.text = heading || now ? SEMIBOLD + second : second;
+            _Rich(sub, heading || now);
+            sub.gameObject.SetActive(second != "");
         }
 
-        // Udon has neither rectTransform nor preferredWidth of a TextMeshPro text.
+        private void Status(string text, int icon)
+        {
+            status.gameObject.SetActive(text != "" || icon >= 0);
+            status.text = warn ? SEMIBOLD + text : text;
+            statusIcon.gameObject.SetActive(icon >= 0);
+            if (icon >= 0) statusIcon.sprite = ui.icons[icon];
+        }
+
+        // Udon exposes no rectTransform or preferredWidth on a TextMeshPro text.
         private RectTransform _Rect(TextMeshProUGUI label)
         {
             return (RectTransform)label.transform;
@@ -265,18 +292,12 @@ namespace Asoyon
             return LayoutUtility.GetPreferredWidth((RectTransform)label.transform);
         }
 
-        private void Lead(int icon)
-        {
-            leadIcon.gameObject.SetActive(true);
-            leadIcon.sprite = ui.icons[icon];
-        }
-
         private void Tag(int wanted, string language)
         {
             if (wanted == TAG_LANGUAGE && string.IsNullOrEmpty(language)) return;
             tagKind = wanted;
-            if (tagKind == TAG_LIVE) tagText.text = ui.strings._Get(AsoStr.UI_LIVE);
-            else if (tagKind == TAG_FAILED) tagText.text = ui.strings._Get(AsoStr.UI_FAILED);
+            if (tagKind == TAG_LIVE) tagText.text = SEMIBOLD + ui.strings._Get(AsoStr.UI_LIVE);
+            else if (tagKind == TAG_FAILED) tagText.text = SEMIBOLD + ui.strings._Get(AsoStr.UI_FAILED);
             else
             {
                 int dash = language.IndexOf('-');
@@ -286,50 +307,94 @@ namespace Asoyon
 
         private void Paint()
         {
-            Color back = ui.palette[now ? AsoUI.PAL_NOW : AsoUI.PAL_SEL];
-            if (!now && !selected) back.a = 0f;
+            Color back = ui.palette[selected || chosen ? AsoUI.PAL_SEL : AsoUI.PAL_KEY];
+            if (!now && !selected && !chosen) back.a = 0f;
             fill.color = back;
-            bar.enabled = now;
-            sub.color = ui.palette[now ? AsoUI.PAL_NOWTEXT : AsoUI.PAL_SOFT];
-            leadIcon.color = ui.palette[now ? AsoUI.PAL_ACCENT : warn ? AsoUI.PAL_WARN : AsoUI.PAL_SOFT];
+            button.interactable = !heading;
+            chevron.gameObject.SetActive(kind == AsoUI.ROW_PLAYLIST);
+            // Set once, because an unchanged value does not rebuild the list.
+            leadText.text = number;
+            sub.color = ui.palette[now ? AsoUI.PAL_LIT : AsoUI.PAL_SOFT];
+            PaintLead();
 
-            float right = width - 12f;
-            tagFill.gameObject.SetActive(tagKind != TAG_NONE);
-            if (tagKind != TAG_NONE)
+            bool two = title.text != "" && sub.gameObject.activeSelf;
+            bool wide = heading || kind == AsoUI.ROW_PLAYLIST || kind == AsoUI.ROW_PLAYER;
+            float left = wide ? PAD : PAD + leadWidth;
+            float right = width - PAD;
+            float titleEnd = right;
+            float subEnd = right;
+            float second = two ? -titleLine * 0.5f : 0f;
+            float tag = PaintTag(right, second);
+            if (tag > 0f)
             {
-                PaintTag(right);
-                right -= (tagKind == TAG_LANGUAGE ? tagWidth : tagWideWidth) + 12f;
+                subEnd -= tag + PAD;
+                if (!two) titleEnd -= tag + PAD;
             }
-            if (kind == AsoUI.ROW_PLAYLIST) right -= iconSize + 12f;
-            if (status.gameObject.activeSelf) right -= statusWidth + 12f;
-            else if (kind == AsoUI.ROW_PLAYER) right -= 13f;
-            if (granted.gameObject.activeSelf)
+            if (kind == AsoUI.ROW_PLAYLIST)
             {
-                RectTransform mark = granted.rectTransform;
-                mark.anchoredPosition = new Vector2(right + 2f - mark.sizeDelta.x * 0.4667f, mark.anchoredPosition.y);
-                right -= mark.sizeDelta.x + 10f;
+                titleEnd -= iconSize + PAD;
+                subEnd = titleEnd;
             }
-            float room = right - _Rect(title).anchoredPosition.x;
-            _Rect(title).sizeDelta = new Vector2(room, _Rect(title).sizeDelta.y);
-            _Rect(sub).sizeDelta = new Vector2(room, _Rect(sub).sizeDelta.y);
+            if (status.gameObject.activeSelf) titleEnd -= PaintStatus(right, two ? subLine * 0.5f : 0f) + PAD;
+            Lay(title, left, titleEnd - left, two ? subLine * 0.5f : 0f);
+            Lay(sub, left, subEnd - left, second);
         }
 
-        private void PaintTag(float right)
+        private void Lay(TextMeshProUGUI label, float x, float room, float y)
         {
+            RectTransform rect = _Rect(label);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(room, rect.sizeDelta.y);
+        }
+
+        private void PaintLead()
+        {
+            // The state of a player stands at the right end.
+            int icon = now ? AsoUI.IC_PLAYING : chosen ? AsoUI.IC_CHECK : warn && kind != AsoUI.ROW_PLAYER ? AsoUI.IC_WARNING : -1;
+            leadIcon.gameObject.SetActive(icon >= 0);
+            if (icon < 0) return;
+            float size = Mathf.Round(subSize * (warn ? 1.35f : 1.6f));
+            float ink = now ? INK_PLAYING : chosen ? INK_CHECK : INK_WARNING;
+            leadIcon.sprite = ui.icons[icon];
+            leadIcon.color = ui.palette[now ? AsoUI.PAL_LIT : chosen ? AsoUI.PAL_TEXT : AsoUI.PAL_WARN];
+            leadIcon.rectTransform.sizeDelta = new Vector2(size, size);
+            leadIcon.rectTransform.anchoredPosition = new Vector2(PAD + size * (0.5f - ink / 24f), 0f);
+        }
+
+        // The width of the tag, or 0.
+        private float PaintTag(float right, float y)
+        {
+            bool shown = tagKind != TAG_NONE;
+            bool live = tagKind == TAG_LIVE;
             bool language = tagKind == TAG_LANGUAGE;
-            float w = language ? tagWidth : tagWideWidth;
-            tagFill.color = ui.palette[tagKind == TAG_LIVE ? AsoUI.PAL_ACCENT : tagKind == TAG_FAILED ? AsoUI.PAL_WARN : now || selected ? AsoUI.PAL_PANEL : AsoUI.PAL_KEY];
-            tagText.color = ui.palette[language ? AsoUI.PAL_SOFT : AsoUI.PAL_INK];
-            tagFill.rectTransform.sizeDelta = new Vector2(w, tagFill.rectTransform.sizeDelta.y);
-            tagFill.rectTransform.anchoredPosition = new Vector2(right - w, 0f);
+            tagText.gameObject.SetActive(shown);
+            tagDot.gameObject.SetActive(live);
             tagIcon.gameObject.SetActive(language);
-            float icon = language ? tagIcon.rectTransform.sizeDelta.x + tagGap : 0f;
-            float room = w - 6f - icon;
-            float text = Mathf.Min(_Wide(tagText), room);
-            float left = (w - icon - text) * 0.5f;
-            tagIcon.rectTransform.anchoredPosition = new Vector2(left, 0f);
-            _Rect(tagText).anchoredPosition = new Vector2(left + icon, 0f);
-            _Rect(tagText).sizeDelta = new Vector2(text + 1f, _Rect(tagText).sizeDelta.y);
+            if (!shown) return 0f;
+            float w = live ? liveWidth : language ? languageWidth : failedWidth;
+            float icon = tagIcon.rectTransform.sizeDelta.x;
+            float dot = tagDot.rectTransform.sizeDelta.x;
+            float lead = live ? dot * 1.8f : language ? icon : 0f;
+            tagText.color = ui.palette[live ? AsoUI.PAL_TEXT : language ? AsoUI.PAL_SOFT : AsoUI.PAL_WARN];
+            Lay(tagText, right - w + lead, w - lead, y);
+            tagIcon.rectTransform.anchoredPosition = new Vector2(right - w + icon * 0.5f, y);
+            tagDot.rectTransform.anchoredPosition = new Vector2(right - Mathf.Min(_Wide(tagText), w - lead) - dot * 1.3f, y);
+            return w;
+        }
+
+        // The width of the state of a player, or of what belongs to a single line.
+        private float PaintStatus(float right, float y)
+        {
+            bool icon = statusIcon.gameObject.activeSelf;
+            float w = kind != AsoUI.ROW_PLAYER ? subSize * 11f : icon ? statusWidth * 2f : statusWidth;
+            float size = statusIcon.rectTransform.sizeDelta.x;
+            float lead = icon ? size + statusGap : 0f;
+            Color colour = ui.palette[warn ? AsoUI.PAL_WARN : AsoUI.PAL_SOFT];
+            status.color = colour;
+            statusIcon.color = colour;
+            Lay(status, right - w + lead, w - lead, y);
+            statusIcon.rectTransform.anchoredPosition = new Vector2(right - Mathf.Min(_Wide(status), w - lead) - statusGap - size * 0.5f, y);
+            return w;
         }
     }
 }

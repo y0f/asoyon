@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
+using VRC.Udon;
 using VRC.Udon.Common.Interfaces;
 using VRC.Udon.Serialization.OdinSerializer;
 using Debug = UnityEngine.Debug;
@@ -18,13 +19,11 @@ using SerializationUtility = VRC.Udon.Serialization.OdinSerializer.Serialization
 
 namespace Asoyon.Editor
 {
-    // UdonSharp numbers parameters and orders fields differently from one compile to the next, so a compile of unchanged source
-    // rewrites serialized programs that do the same. Check, for CI, fails only on one that does something else. DropNoise, before
-    // a commit, puts the others back.
+    // UdonSharp numbers parameters and orders fields differently in each compile, so programs change without a change in the source.
+    // Check, for CI, fails only on a program that does something else. DropNoise, before a commit, restores what is the same.
     public static class AsoProgramCheck
     {
         private const string Assets = "Assets";
-        private const string Package = "Packages/io.github.y0f.asoyon";
 
         private static readonly Regex Number = new Regex(@"(?<=_)\d+(?=_|$)");
         private static readonly Regex ParameterName = new Regex(@"__\d+_(?=\w+__(param|ret)\b)");
@@ -33,39 +32,48 @@ namespace Asoyon.Editor
 
         public static void Check()
         {
-            int stale = Compare(path => { });
+            int stale = Compare().stale;
             if (stale > 0) Debug.LogError("[asoyon] " + stale + " serialized programs do not belong to their source. Compile and commit them.");
             if (stale > 0 && Application.isBatchMode) EditorApplication.Exit(1);
         }
 
-        // One program sets the parameters of another by their numbered names, so the mixed set runs only after another compile.
+        // One program sets the parameters of another by their numbered names, so the programs are restored together or not at all.
         [MenuItem("Tools/asoyon/Dev/Drop compile noise")]
         public static void DropNoise()
         {
-            Compare(path => Git("checkout -- \"" + path + "\""));
-            Debug.Log("[asoyon] Compile the programs again before you run them.");
+            (List<string> same, int stale, int stalePrograms) = Compare();
+            foreach (string path in same.Where(p => stalePrograms == 0 || !IsProgram(p))) Git("checkout -- \"" + path + "\"");
         }
 
-        private static int Compare(Action<string> same)
+        private static bool IsProgram(string path)
         {
-            string[] changed = Git("diff --name-only -z -- " + Assets + " " + Package).Split('\0').Where(p => p.EndsWith(".asset", StringComparison.Ordinal) && File.Exists(p)).ToArray();
+            Type type = AssetDatabase.GetMainAssetTypeAtPath(path);
+            return typeof(AbstractUdonProgramSource).IsAssignableFrom(type) || typeof(AbstractSerializedUdonProgramAsset).IsAssignableFrom(type);
+        }
+
+        private static (List<string> same, int stale, int stalePrograms) Compare()
+        {
+            string[] changed = Git("diff --name-only -z -- " + Assets + " " + AsoAssets.Pkg).Split('\0').Where(p => p.EndsWith(".asset", StringComparison.Ordinal) && File.Exists(p)).ToArray();
+            List<string> same = new List<string>();
             int stale = 0;
+            int stalePrograms = 0;
             foreach (string path in changed)
             {
                 string difference = Difference(Git("show \":" + path + "\""), File.ReadAllText(path));
                 if (difference == null)
                 {
-                    same(path);
+                    same.Add(path);
                     continue;
                 }
                 stale++;
+                if (IsProgram(path)) stalePrograms++;
                 Debug.Log("[asoyon] " + path + " differs: " + difference);
             }
             Debug.Log("[asoyon] " + (changed.Length - stale) + " of " + changed.Length + " changed assets differ only in what a compile renumbers.");
-            return stale;
+            return (same, stale, stalePrograms);
         }
 
-        // The first thing in which two versions of an asset really differ, or null.
+        // The first real difference between two versions of an asset, or null.
         public static string Difference(string before, string after)
         {
             using (IEnumerator<string> a = Describe(before).GetEnumerator())
@@ -201,7 +209,7 @@ namespace Asoyon.Editor
             public uint from, to;
         }
 
-        // The copies that follow each other from here on and may trade places: UdonSharp writes the arguments of a call in no fixed order.
+        // UdonSharp writes the arguments of a call in no fixed order, so the copies that follow each other may trade places.
         private static List<Copy> Copies(byte[] code, uint at, Func<uint, bool> target)
         {
             List<Copy> run = new List<Copy>();
@@ -322,7 +330,7 @@ namespace Asoyon.Editor
         private const string ENTRY_START_ARRAY = "12";
         private const string ENTRY_END_ARRAY = "13";
 
-        private static string Git(string arguments)
+        public static string Git(string arguments)
         {
             ProcessStartInfo start = new ProcessStartInfo("git", arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
             using (Process git = Process.Start(start))

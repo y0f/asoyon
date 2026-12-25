@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using Asoyon.Core;
 using Asoyon.Editor;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 
 namespace Asoyon.Tests
@@ -41,6 +44,24 @@ namespace Asoyon.Tests
             keys._Press(keys.fullscreenKey);
             Assert.IsFalse(overlay.Fullscreen);
             Assert.IsFalse(overlay.enabled, "the event per frame costs nothing when nothing shows");
+        }
+
+        [Test]
+        public void FullscreenKeepsAnUnreadPictureMovingUntilItCloses()
+        {
+            AsoOutput output = twin.player.output;
+            output.outputUnread = true;
+            Texture2D frame = new Texture2D(16, 9);
+            output._SetAnimating(true);
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(frame, false, false, 16, 9);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, output.outputTexture.updateMode);
+            overlay._SetFullscreen(true);
+            overlay._Place(Vector3.zero, Quaternion.identity, 0.03f, 60f, 16f / 9f);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.Realtime, output.outputTexture.updateMode);
+            overlay._SetFullscreen(false);
+            Assert.AreEqual(CustomRenderTextureUpdateMode.OnDemand, output.outputTexture.updateMode);
+            Object.DestroyImmediate(frame);
         }
 
         [Test]
@@ -102,6 +123,44 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void TheSubtitlesAreDrawnOverThePicture()
+        {
+            overlay._SetFullscreen(true);
+            overlay._Place(Vector3.zero, Quaternion.identity, 0.03f, 60f, 16f / 9f);
+            TMP_Text line = overlay.subtitles.Find("Subtitle Overlay/Text").GetComponent<TMP_Text>();
+            line.gameObject.SetActive(true);
+            line.text = "Subtitles";
+            line.ForceMeshUpdate();
+            Canvas.ForceUpdateCanvases();
+            Assert.Greater(BrightPixels(), 100);
+        }
+
+        // Counts in the lower half, where no message shows.
+        private static int BrightPixels()
+        {
+            Camera eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.nearClipPlane = 0.02f;
+            eye.fieldOfView = 60f;
+            RenderTexture view = eye.targetTexture = RenderTexture.GetTemporary(640, 360, 24);
+            RenderTexture before = RenderTexture.active;
+            Texture2D shot = new Texture2D(640, 360, TextureFormat.RGB24, false);
+            try
+            {
+                eye.Render();
+                RenderTexture.active = view;
+                shot.ReadPixels(new Rect(0, 0, 640, 360), 0, 0);
+                return shot.GetPixels32().Take(640 * 180).Count(pixel => pixel.r > 200 && pixel.g > 200 && pixel.b > 200);
+            }
+            finally
+            {
+                RenderTexture.active = before;
+                Object.DestroyImmediate(shot);
+                Object.DestroyImmediate(eye.gameObject);
+                RenderTexture.ReleaseTemporary(view);
+            }
+        }
+
+        [Test]
         public void SmallControlsLeaveThePictureItsSize()
         {
             ui.transform.localScale = Vector3.one * 0.3f;
@@ -138,9 +197,162 @@ namespace Asoyon.Tests
             Assert.IsTrue(twin.audioOut.Muted);
             keys._Press(keys.volumeUpKey);
             Assert.IsFalse(twin.audioOut.Muted);
+            twin.audioOut._SetVolume(0f);
+            keys._Press(keys.muteKey);
+            Assert.Greater(twin.audioOut.Volume, 0f, "the key brings the sound back");
             keys._Press(keys.resyncKey);
             CollectionAssert.Contains(twin.calls, "_Resync()");
             keys._Press(KeyCode.None);
+        }
+
+        [Test]
+        public void FullscreenSaysHowToLeaveAndThenShowsOnlyThePicture()
+        {
+            overlay.exitKeys = "F8 / Esc";
+            overlay._SetFullscreen(true);
+            AsoUiExample.Settle(ui);
+            StringAssert.StartsWith("F8 / Esc", Line());
+            StringAssert.EndsWith(Said(AsoStr.UI_FULLSCREEN_EXIT), Line());
+            overlay._MessageOver();
+            StringAssert.StartsWith("F8 / Esc", Line());
+            Over();
+            Assert.AreEqual("", Line());
+            overlay._SetFullscreen(false);
+            overlay._SetFullscreen(true);
+            StringAssert.StartsWith("F8 / Esc", Line());
+            overlay._SetFullscreen(false);
+            Assert.AreEqual("", Line());
+        }
+
+        [Test]
+        public void FullscreenShowsAChangeOfTheVolume()
+        {
+            ui.OnAsoVolumeChanged(twin.player, 0.45f, false);
+            Assert.AreEqual("", Line());
+            overlay._SetFullscreen(true);
+            ui.OnAsoVolumeChanged(twin.player, 0.45f, false);
+            Assert.AreEqual("Volume 45", Line());
+            ui.OnAsoVolumeChanged(twin.player, 0.45f, true);
+            Assert.AreEqual("Volume 0", Line());
+        }
+
+        [Test]
+        public void FullscreenSaysWhyThePictureStandsStill()
+        {
+            overlay._SetFullscreen(true);
+            Over();
+            State("AsoPlayer.LocalState", AsoK.L_LOADING);
+            Assert.AreEqual(Said(AsoStr.UI_STATE_LOADING), Line());
+            State("AsoPlayer.LocalState", AsoK.L_PLAYING);
+            Assert.AreEqual("", Line());
+            State("AsoPlayer.IsBuffering", true);
+            Assert.AreEqual(Said(AsoStr.UI_STATE_BUFFERING), Line());
+            State("AsoPlayer.IsBuffering", false);
+            State("AsoPlayer.LocalFailClass", AsoK.FAIL_TIMEOUT);
+            Assert.AreEqual(Said(AsoStr.UI_FAIL_TIMEOUT), Line());
+            State("AsoPlayer.LocalFailClass", AsoK.FAIL_NONE);
+            State("AsoPlayer.FollowsShared", false);
+            Assert.AreEqual("", Line(), "this can last the whole video");
+        }
+
+        private string Line()
+        {
+            return overlay.line.gameObject.activeInHierarchy ? overlay.line.text : "";
+        }
+
+        private void Over()
+        {
+            Thread.Sleep(Mathf.CeilToInt(AsoOverlay.MESSAGE_SECONDS * 1000));
+            overlay._MessageOver();
+        }
+
+        private void State(string member, object value)
+        {
+            twin[member] = value;
+            Draw();
+        }
+
+        // Another player in the scene, or another panel of this one, this far from the viewer. The own screen is 3 m away.
+        private AsoShortcuts Neighbour(float distance, bool samePlayer = false)
+        {
+            AsoLoadScheduler scheduler = twin.host.AddComponent<AsoLoadScheduler>();
+            twin.player.scheduler = scheduler;
+            GameObject host = new GameObject("Neighbour");
+            host.transform.SetParent(twin.host.transform);
+            AsoShortcuts neighbour = host.AddComponent<AsoShortcuts>();
+            neighbour.player = samePlayer ? twin.player : host.AddComponent<AsoPlayer>();
+            neighbour.radius = keys.radius;
+            neighbour.screens = new[] { At(distance) };
+            keys.screens = new[] { At(3f) };
+            scheduler._JoinKeys(neighbour);
+            scheduler._JoinKeys(keys);
+            return neighbour;
+        }
+
+        private Transform At(float distance)
+        {
+            Transform screen = new GameObject("Screen").transform;
+            screen.SetParent(twin.host.transform);
+            screen.position = new Vector3(0, 0, distance);
+            return screen;
+        }
+
+        private bool Answers()
+        {
+            twin.audioOut.Volume = 0.5f;
+            keys._Press(keys.volumeUpKey);
+            return twin.audioOut.Volume > 0.5f;
+        }
+
+        [TestCase(1f, false)]
+        [TestCase(5f, true)]
+        [TestCase(50f, true)]
+        public void OnlyTheNearestPlayerAnswersAKey(float distance, bool answers)
+        {
+            AsoShortcuts neighbour = Neighbour(distance);
+            Assert.AreEqual(answers, Answers());
+            Assert.AreEqual(!answers, twin.player.scheduler._TakeKey(neighbour, Vector3.zero));
+        }
+
+        [Test]
+        public void ANearerPlayerThatIsSwitchedOffLeavesTheKeysToTheNext()
+        {
+            AsoShortcuts neighbour = Neighbour(1f);
+            neighbour._SetEnabled(false);
+            Assert.IsTrue(Answers());
+        }
+
+        [Test]
+        public void ANearerPlayerWithoutKeysLeavesThemToTheNext()
+        {
+            AsoShortcuts neighbour = Neighbour(1f);
+            neighbour.fullscreenKey = neighbour.resyncKey = neighbour.subtitlesKey = neighbour.volumeDownKey = neighbour.volumeUpKey = neighbour.muteKey = KeyCode.None;
+            Assert.IsTrue(Answers());
+        }
+
+        [Test]
+        public void AnotherPanelOfTheSamePlayerIsNoRival()
+        {
+            Neighbour(3f, true);
+            Assert.IsTrue(Answers());
+        }
+
+        [Test]
+        public void ThePlayerInFullscreenAnswersBeforeANearerOne()
+        {
+            AsoShortcuts neighbour = Neighbour(1f);
+            overlay._SetFullscreen(true);
+            keys._Press(keys.fullscreenKey);
+            Assert.IsFalse(overlay.Fullscreen);
+            Assert.IsFalse(twin.player.scheduler._TakeKey(neighbour, Vector3.zero), "the press that closed it opens no other");
+        }
+
+        [Test]
+        public void TypingInAFieldKeepsTheKeysFromANearerPlayer()
+        {
+            AsoShortcuts neighbour = Neighbour(1f);
+            ui._UI_FocusMain();
+            Assert.IsFalse(twin.player.scheduler._TakeKey(neighbour, Vector3.zero));
         }
     }
 }

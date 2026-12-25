@@ -12,14 +12,11 @@ using UnityEngine.TextCore.LowLevel;
 
 namespace Asoyon.Editor
 {
-    // Turns the design's icons and shapes into one sprite sheet, and the source fonts into static TextMeshPro atlases.
     public static class AsoUiAssets
     {
-        public const string Pkg = "Packages/io.github.y0f.asoyon";
-        public const string SheetPath = Pkg + "/Runtime/Textures/asoyon UI.png";
-        public const string TrailPath = Pkg + "/Runtime/Textures/asoyon UI Trail.png";
-        public const string MaterialPath = Pkg + "/Runtime/Materials/asoyon UI.mat";
-        public const string FontFolder = Pkg + "/Runtime/Fonts";
+        public const string SheetPath = AsoAssets.Pkg + "/Runtime/Textures/asoyon UI.png";
+        public const string MaterialPath = AsoAssets.Pkg + "/Runtime/Materials/asoyon UI.mat";
+        public const string FontFolder = AsoAssets.Pkg + "/Runtime/Fonts";
         public const string InputFontPath = FontFolder + "/asoyon Sans Input.ttf";
         public const string FontSourceVariable = "ASO_FONT_SOURCE";
 
@@ -30,8 +27,8 @@ namespace Asoyon.Editor
         private const int Gutter = 8;
         private const float UnitsPerEm = 1000f;
 
-        // The line of the design: ascent, descent and line height of IBM Plex Sans in em, used for every script so that a
-        // fallback glyph never moves a line. The cap line is chosen so that centring on it gives the browser's baseline.
+        // Ascent, descent and line height of IBM Plex Sans in em, used for every script so that a fallback glyph never moves a line.
+        // Centring on the cap line gives the baseline of the browser.
         private const float Ascent = 1.025f;
         private const float Descent = -0.275f;
         private const float LineHeight = 1.3f;
@@ -79,7 +76,6 @@ namespace Asoyon.Editor
                 foreach (string file in files)
                 {
                     string name = Path.GetFileNameWithoutExtension(file);
-                    if (name == "seek_trail") continue;
                     Texture2D source = Read(file);
                     if (x + source.width + Gutter > SheetSize)
                     {
@@ -104,33 +100,68 @@ namespace Asoyon.Editor
             }
             File.WriteAllBytes(SheetPath, sheet.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(sheet);
-            File.Copy(DesignIcons + "/sprites/seek_trail.png", TrailPath, true);
 
             AssetDatabase.ImportAsset(SheetPath);
             TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(SheetPath);
-            Common(importer, SpriteImportMode.Multiple);
+            Common(importer);
             importer.mipmapEnabled = true;
             importer.filterMode = FilterMode.Trilinear;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
 #pragma warning disable 618 // The replacement lives in the 2D Sprite package, which a world project does not have.
             importer.spritesheet = sprites.ToArray();
 #pragma warning restore 618
+            NumberNewSprites(importer);
             importer.SaveAndReimport();
-
-            AssetDatabase.ImportAsset(TrailPath);
-            TextureImporter trail = (TextureImporter)AssetImporter.GetAtPath(TrailPath);
-            Common(trail, SpriteImportMode.Single);
-            trail.mipmapEnabled = false;
-            trail.filterMode = FilterMode.Point;
-            trail.textureCompression = TextureImporterCompression.Uncompressed;
-            trail.SaveAndReimport();
 
             Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (material == null) AsoDevSkeleton.CreateInPackage(new Material(FindShader(SpriteShader)), MaterialPath);
+            ResetGrounds();
             Debug.Log("[asoyon] Interface sprites: " + sprites.Count + ".");
         }
 
-        // The source fonts are not in the repository (23 MB). ASO_FONT_SOURCE names a folder with the IBM Plex files.
+        // Unity numbers only the sprites of a new sheet. A prefab cannot refer to one without a number.
+        private static void NumberNewSprites(TextureImporter importer)
+        {
+            SerializedObject data = new SerializedObject(importer);
+            SerializedProperty names = data.FindProperty("m_SpriteSheet.m_NameFileIdTable");
+            Dictionary<string, long> numbers = new Dictionary<string, long>();
+            for (int i = 0; i < names.arraySize; i++)
+            {
+                SerializedProperty entry = names.GetArrayElementAtIndex(i);
+                numbers[entry.FindPropertyRelative("first").stringValue] = entry.FindPropertyRelative("second").longValue;
+            }
+            names.ClearArray();
+            SerializedProperty sprites = data.FindProperty("m_SpriteSheet.m_Sprites");
+            for (int i = 0; i < sprites.arraySize; i++)
+            {
+                SerializedProperty sprite = sprites.GetArrayElementAtIndex(i);
+                string name = sprite.FindPropertyRelative("m_Name").stringValue;
+                if (!numbers.TryGetValue(name, out long number) || number == 0) number = AsoPrefabIds.Number(name);
+                sprite.FindPropertyRelative("m_InternalID").longValue = number;
+                names.InsertArrayElementAtIndex(i);
+                SerializedProperty entry = names.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("first").stringValue = name;
+                entry.FindPropertyRelative("second").longValue = number;
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // A material keeps the values it was saved with, so a new default of the shader does not reach it by itself.
+        private static void ResetGrounds()
+        {
+            IEnumerable<Material> fonts = Scripts.SelectMany(script => Weights.Select(weight => LoadFont(script, weight).material));
+            foreach (Material material in fonts.Append(Load<Material>(MaterialPath)))
+            {
+                foreach (string ground in new[] { "_AsoGroundDark", "_AsoGroundLight" })
+                {
+                    material.SetFloat(ground, material.shader.GetPropertyDefaultFloatValue(material.shader.FindPropertyIndex(ground)));
+                }
+                EditorUtility.SetDirty(material);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        // The source fonts are not in the repository: ASO_FONT_SOURCE names a folder with the IBM Plex files.
         [MenuItem("Tools/asoyon/Dev/Rebuild interface fonts")]
         public static void BuildFonts()
         {
@@ -161,8 +192,8 @@ namespace Asoyon.Editor
             }
         }
 
-        // What each atlas holds: whole blocks for the alphabets, and the characters of the interface for the others.
-        // A character that an earlier font of the fallback order has is left out of the later ones.
+        // Whole blocks for the alphabets, and only the characters of the interface for the other scripts.
+        // A later font of the fallback order omits the characters of an earlier one.
         public static Dictionary<string, string> CharacterSets()
         {
             SortedSet<char> latin = new SortedSet<char>();
@@ -279,8 +310,8 @@ namespace Asoyon.Editor
             Debug.Log("[asoyon] " + name + ": " + characters.Length + " characters in " + built.atlasWidth + " x " + built.atlasHeight + ".");
         }
 
-        // TextMeshPro reads only the old kerning table, and these fonts keep their pairs in GPOS. Pairs of plain ASCII that
-        // move less than a hundredth of the size are left out: nobody sees them, and each takes room in the package.
+        // TextMeshPro reads only the old kerning table, and these fonts keep their pairs in GPOS.
+        // ASCII pairs that move less than a hundredth of the size are left out to keep the package small.
         private static void AddKerning(TMP_FontAsset asset, Font font, int point)
         {
             FontEngine.LoadFontFace(font, point);
@@ -300,9 +331,8 @@ namespace Asoyon.Editor
             Debug.Log("[asoyon] " + font.name + ": " + pairs.Count + " kerning pairs.");
         }
 
-        // Thai stacks a tone on a vowel, and the font keeps those places as anchors that TextMeshPro does not read. A pair
-        // can say the same: the mark that comes second is moved. Its own place depends on the letter below the vowel, which a
-        // pair of marks cannot see, so there it takes the shift most letters share.
+        // Thai stacks a tone on a vowel with anchors that TextMeshPro does not read, so a pair moves the second mark instead.
+        // Its sideways place depends on the letter below the vowel, which the pair cannot see: it takes the shift most letters share.
         private static void AddMarks(TMP_FontAsset asset, Font font, int point)
         {
             FontEngine.LoadFontFace(font, point);
@@ -434,10 +464,10 @@ namespace Asoyon.Editor
             return shader;
         }
 
-        private static void Common(TextureImporter importer, SpriteImportMode mode)
+        private static void Common(TextureImporter importer)
         {
             importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = mode;
+            importer.spriteImportMode = SpriteImportMode.Multiple;
             importer.spritePixelsPerUnit = 100;
             importer.sRGBTexture = true;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
@@ -452,9 +482,8 @@ namespace Asoyon.Editor
         // Left, bottom, right, top.
         private static Vector4 Border(string name)
         {
-            if (name == "square") return new Vector4(3, 3, 3, 3);
             if (name == "ab_bracket") return new Vector4(13, 0, 13, 13);
-            foreach (string sliced in new[] { "round", "hover", "press", "field_ring" })
+            foreach (string sliced in new[] { "round", "ring", "press", "field_ring", "line" })
             {
                 if (name.StartsWith(sliced, StringComparison.Ordinal)) return new Vector4(31, 31, 31, 31);
             }
@@ -477,7 +506,7 @@ namespace Asoyon.Editor
             return texture;
         }
 
-        // Repeats the border texels into the gutter: a shape reaches the edge of its sprite, and a mipmap would fade it out there.
+        // Repeats the border texels into the gutter, because a mipmap would fade a shape at the edge of its sprite.
         private static void Stamp(Texture2D sheet, Texture2D source, int left, int bottom)
         {
             for (int y = -Gutter; y < source.height + Gutter; y++)

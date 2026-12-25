@@ -509,10 +509,31 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: plus
+      name: playing
       rect:
         serializedVersion: 2
         x: 120
+        y: 232
+        width: 96
+        height: 96
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 556df8a257464e930800000000000000
+      internalID: 4171569609239942741
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: plus
+      rect:
+        serializedVersion: 2
+        x: 232
         y: 232
         width: 96
         height: 96
@@ -533,7 +554,7 @@ TextureImporter:
       name: previous
       rect:
         serializedVersion: 2
-        x: 232
+        x: 344
         y: 232
         width: 96
         height: 96
@@ -554,7 +575,7 @@ TextureImporter:
       name: queue
       rect:
         serializedVersion: 2
-        x: 344
+        x: 456
         y: 232
         width: 96
         height: 96
@@ -575,7 +596,7 @@ TextureImporter:
       name: reload
       rect:
         serializedVersion: 2
-        x: 456
+        x: 568
         y: 232
         width: 96
         height: 96
@@ -596,7 +617,7 @@ TextureImporter:
       name: reload_all
       rect:
         serializedVersion: 2
-        x: 568
+        x: 680
         y: 232
         width: 96
         height: 96
@@ -617,7 +638,7 @@ TextureImporter:
       name: remove
       rect:
         serializedVersion: 2
-        x: 680
+        x: 792
         y: 232
         width: 96
         height: 96
@@ -638,7 +659,7 @@ TextureImporter:
       name: repeat_all
       rect:
         serializedVersion: 2
-        x: 792
+        x: 904
         y: 232
         width: 96
         height: 96
@@ -659,8 +680,8 @@ TextureImporter:
       name: repeat_one
       rect:
         serializedVersion: 2
-        x: 904
-        y: 232
+        x: 8
+        y: 344
         width: 96
         height: 96
       alignment: 0
@@ -680,7 +701,7 @@ TextureImporter:
       name: resync
       rect:
         serializedVersion: 2
-        x: 8
+        x: 120
         y: 344
         width: 96
         height: 96
@@ -701,7 +722,7 @@ TextureImporter:
       name: revoke
       rect:
         serializedVersion: 2
-        x: 120
+        x: 232
         y: 344
         width: 96
         height: 96
@@ -722,7 +743,7 @@ TextureImporter:
       name: roll_call
       rect:
         serializedVersion: 2
-        x: 232
+        x: 344
         y: 344
         width: 96
         height: 96
@@ -743,7 +764,7 @@ TextureImporter:
       name: settings
       rect:
         serializedVersion: 2
-        x: 344
+        x: 456
         y: 344
         width: 96
         height: 96
@@ -764,7 +785,7 @@ TextureImporter:
       name: shuffle
       rect:
         serializedVersion: 2
-        x: 456
+        x: 568
         y: 344
         width: 96
         height: 96
@@ -785,7 +806,7 @@ TextureImporter:
       name: stop
       rect:
         serializedVersion: 2
-        x: 568
+        x: 680
         y: 344
         width: 96
         height: 96
@@ -806,7 +827,7 @@ TextureImporter:
       name: subtitles
       rect:
         serializedVersion: 2
-        x: 680
+        x: 792
         y: 344
         width: 96
         height: 96
@@ -824,11 +845,32 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
+      name: undo
+      rect:
+        serializedVersion: 2
+        x: 904
+        y: 344
+        width: 96
+        height: 96
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f2fda7584e8edb460800000000000000
+      internalID: 7259214242580717359
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
       name: unlock
       rect:
         serializedVersion: 2
-        x: 792
-        y: 344
+        x: 8
+        y: 456
         width: 96
         height: 96
       alignment: 0
@@ -848,8 +890,8 @@ TextureImporter:
       name: up
       rect:
         serializedVersion: 2
-        x: 904
-        y: 344
+        x: 120
+        y: 456
         width: 96
         height: 96
       alignment: 0
@@ -869,7 +911,7 @@ TextureImporter:
       name: volume
       rect:
         serializedVersion: 2
-        x: 8
+        x: 232
         y: 456
         width: 96
         height: 96
@@ -890,7 +932,7 @@ TextureImporter:
       name: volume_low
       rect:
         serializedVersion: 2
-        x: 120
+        x: 344
         y: 456
         width: 96
         height: 96
@@ -911,7 +953,7 @@ TextureImporter:
       name: wait
       rect:
         serializedVersion: 2
-        x: 232
+        x: 456
         y: 456
         width: 96
         height: 96
@@ -932,7 +974,7 @@ TextureImporter:
       name: warning
       rect:
         serializedVersion: 2
-        x: 344
+        x: 568
         y: 456
         width: 96
         height: 96
@@ -953,7 +995,7 @@ TextureImporter:
       name: ab_bracket
       rect:
         serializedVersion: 2
-        x: 456
+        x: 680
         y: 456
         width: 48
         height: 56
@@ -974,7 +1016,7 @@ TextureImporter:
       name: empty
       rect:
         serializedVersion: 2
-        x: 520
+        x: 744
         y: 456
         width: 8
         height: 8
@@ -995,7 +1037,7 @@ TextureImporter:
       name: field_ring
       rect:
         serializedVersion: 2
-        x: 544
+        x: 768
         y: 456
         width: 64
         height: 64
@@ -1013,10 +1055,10 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: hover
+      name: line
       rect:
         serializedVersion: 2
-        x: 624
+        x: 848
         y: 456
         width: 64
         height: 64
@@ -1027,71 +1069,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 30402a4715731d0d0800000000000000
-      internalID: -3399875420699360253
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: hover_left
-      rect:
-        serializedVersion: 2
-        x: 704
-        y: 456
-        width: 64
-        height: 64
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 31, y: 31, z: 31, w: 31}
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 5439d1567f980f830800000000000000
-      internalID: 4102930956180886341
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: hover_right
-      rect:
-        serializedVersion: 2
-        x: 784
-        y: 456
-        width: 64
-        height: 64
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 31, y: 31, z: 31, w: 31}
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 1db0654f907bb5560800000000000000
-      internalID: 7303632474093259729
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: hover_square
-      rect:
-        serializedVersion: 2
-        x: 864
-        y: 456
-        width: 64
-        height: 64
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 31, y: 31, z: 31, w: 31}
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: d49d0c75eb4c033e0800000000000000
-      internalID: -2075943106422711987
+      spriteID: 7095f496da5ab4f30800000000000000
+      internalID: 4560921211857492231
       vertices: []
       indices: 
       edges: []
@@ -1100,7 +1079,7 @@ TextureImporter:
       name: press
       rect:
         serializedVersion: 2
-        x: 944
+        x: 928
         y: 456
         width: 64
         height: 64
@@ -1118,7 +1097,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: press_square
+      name: ring_inner
       rect:
         serializedVersion: 2
         x: 8
@@ -1132,8 +1111,50 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 38a060074187ddd30800000000000000
-      internalID: 4457851235340782211
+      spriteID: c9de567e8d6ee7310800000000000000
+      internalID: 1404813953055714716
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ring_inner_tray
+      rect:
+        serializedVersion: 2
+        x: 88
+        y: 568
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 31, y: 31, z: 31, w: 31}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 99206654bc9b3d670800000000000000
+      internalID: 8562391599255257753
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ring_pressed
+      rect:
+        serializedVersion: 2
+        x: 168
+        y: 568
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 31, y: 31, z: 31, w: 31}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 26e94d65c74368720800000000000000
+      internalID: 2848021522995781218
       vertices: []
       indices: 
       edges: []
@@ -1142,7 +1163,7 @@ TextureImporter:
       name: round
       rect:
         serializedVersion: 2
-        x: 88
+        x: 248
         y: 568
         width: 64
         height: 64
@@ -1163,7 +1184,7 @@ TextureImporter:
       name: round_bottom
       rect:
         serializedVersion: 2
-        x: 168
+        x: 328
         y: 568
         width: 64
         height: 64
@@ -1184,7 +1205,7 @@ TextureImporter:
       name: round_left
       rect:
         serializedVersion: 2
-        x: 248
+        x: 408
         y: 568
         width: 64
         height: 64
@@ -1202,31 +1223,10 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: round_right
-      rect:
-        serializedVersion: 2
-        x: 328
-        y: 568
-        width: 64
-        height: 64
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 31, y: 31, z: 31, w: 31}
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: cdb883a113bc7b790800000000000000
-      internalID: -7514314041490633764
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
       name: round_top
       rect:
         serializedVersion: 2
-        x: 408
+        x: 488
         y: 568
         width: 64
         height: 64
@@ -1239,27 +1239,6 @@ TextureImporter:
       bones: []
       spriteID: 8e0e3bf344ae0d420800000000000000
       internalID: 2652877759368650984
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: square
-      rect:
-        serializedVersion: 2
-        x: 488
-        y: 568
-        width: 8
-        height: 8
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 3, y: 3, z: 3, w: 3}
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 7b4c24b0b21c8be10800000000000000
-      internalID: 2213731607469278391
       vertices: []
       indices: 
       edges: []
@@ -1289,10 +1268,7 @@ TextureImporter:
       fullscreen: 8309154742205251095
       fullscreen_exit: 3108357934482341204
       grant: -388583400936828930
-      hover: -3399875420699360253
-      hover_left: 4102930956180886341
-      hover_right: 7303632474093259729
-      hover_square: -2075943106422711987
+      line: 4560921211857492231
       link: 1172070924593965957
       link_alternate: -706820554013738901
       lock: 8464627282614862601
@@ -1301,9 +1277,9 @@ TextureImporter:
       next: 5894280180633288258
       pause: 7429914694830084677
       play: 4904439665288990146
+      playing: 4171569609239942741
       plus: 1558698868822982226
       press: -6803302680047074895
-      press_square: 4457851235340782211
       previous: 7743766354403245797
       queue: -759235527943663987
       reload: -3717915019134638135
@@ -1313,17 +1289,19 @@ TextureImporter:
       repeat_one: 8726818820312838423
       resync: -3864522504816743570
       revoke: -4650934250861565434
+      ring_inner: 1404813953055714716
+      ring_inner_tray: 8562391599255257753
+      ring_pressed: 2848021522995781218
       roll_call: 3535880362232595400
       round: 4008559263570148050
       round_bottom: 8093106225889987990
       round_left: 8220514544868846354
-      round_right: -7514314041490633764
       round_top: 2652877759368650984
       settings: 4230216764240656230
       shuffle: -896146956752252498
-      square: 2213731607469278391
       stop: -6828495266836858598
       subtitles: 257538388435446882
+      undo: 7259214242580717359
       unlock: 2988090094233564578
       up: -4260524475504733713
       volume: -3906900490362430169

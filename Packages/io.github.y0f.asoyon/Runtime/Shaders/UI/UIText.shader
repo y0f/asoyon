@@ -1,13 +1,13 @@
 // asoyon by y0f (jonathan)
-// TextMeshPro text of the panels. The property names are the ones TextMeshPro reads and copies to fallback fonts.
+// Text of the panels. TextMeshPro reads these property names and copies them to fallback fonts.
 Shader "asoyon/UI Text"
 {
     Properties
     {
         _MainTex ("Font Atlas", 2D) = "white" {}
-        _AsoGroundDark ("Lightness behind light text", Range(0, 1)) = 0.14
-        _AsoGroundLight ("Lightness behind dark text", Range(0, 1)) = 0.72
-        // A browser thickens small text a little. This is half a hundredth of the font size on every edge.
+        _AsoGroundDark ("Lightness behind light text", Range(0, 1)) = 0.10
+        _AsoGroundLight ("Lightness behind dark text", Range(0, 1)) = 0.93
+        // Browsers thicken small text slightly. The default adds about 0.5% of the font size to every edge.
         _AsoWeight ("Added weight", Range(0, 0.1)) = 0.018
 
         [HideInInspector] _FaceDilate ("Face Dilate", Float) = 0

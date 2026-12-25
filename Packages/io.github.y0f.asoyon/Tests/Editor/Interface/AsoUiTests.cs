@@ -13,8 +13,6 @@ namespace Asoyon.Tests
     {
         private static readonly int[] Layouts = { AsoUI.LAYOUT_DESKTOP, AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE };
 
-        // Requests
-
         [Test]
         public void ARequestIsPendingUntilItsResult()
         {
@@ -74,7 +72,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // The event scheduler counts from the start of a frame and the deadline is taken later in it, so an event can come early.
+        // A delayed event counts from the start of the frame and the deadline is taken later in it, so an event can come early.
         [Test]
         public void ATimerThatComesEarlyIsSetAgain()
         {
@@ -120,16 +118,10 @@ namespace Asoyon.Tests
             twin["AsoPlayer.RepeatMode"] = AsoK.REPEAT_ALL;
             ui.OnAsoRepeatChanged(twin.player, AsoK.REPEAT_ALL, false);
             Assert.AreEqual(Said(AsoStr.UI_REPEAT_ALL), Text(AsoUI.T_TIP));
-            ui._UI_TipResync();
-            twin["AsoPlayer.FollowsShared"] = false;
-            Draw();
-            Assert.AreEqual(Said(AsoStr.UI_FOLLOW), Text(AsoUI.T_TIP));
             ui._UI_TipOff();
             AsoUiExample.Settle(ui);
             Assert.IsFalse(ui.tip.gameObject.activeSelf);
         }
-
-        // Transport
 
         [Test]
         public void PlayFollowsTheSharedStateAndTheLocalOneOfAViewerWhoDoesNot()
@@ -155,13 +147,86 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void AfterAStopPlayAndNextGoOnWithTheQueue([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            Stopped();
+            Queue(11, 12);
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_PLAY));
+            Assert.IsTrue(Usable(AsoUI.K_NEXT));
+            Assert.IsFalse(Usable(AsoUI.K_PREVIOUS));
+            Assert.IsFalse(Usable(AsoUI.K_STOP));
+            Assert.AreEqual("", Status());
+            ui._UI_Play();
+            Assert.AreEqual("Advance(1)", LastCall());
+            Assert.IsTrue(Pending(AsoUI.K_PLAY));
+        }
+
+        [Test]
+        public void AfterAStopPlayStartsTheStoppedTrackAndNextTheOneAfterIt()
+        {
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 3 });
+            twin["AsoPlayer.ListIndex"] = 0;
+            twin["AsoPlayer.TrackIndex"] = 1;
+            Stopped();
+            Assert.IsTrue(Usable(AsoUI.K_NEXT));
+            ui._UI_Play();
+            Assert.AreEqual("PlayTrack(0, 1)", LastCall());
+            twin["AsoPlayer.TrackIndex"] = 2;
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_PLAY));
+            Assert.IsFalse(Usable(AsoUI.K_NEXT), "the last track");
+            twin["AsoPlayer.RepeatMode"] = AsoK.REPEAT_ALL;
+            ui.OnAsoRepeatChanged(twin.player, AsoK.REPEAT_ALL, false);
+            Assert.IsTrue(Usable(AsoUI.K_NEXT));
+        }
+
+        [Test]
+        public void AfterAStopPreviousBringsBackTheHistory()
+        {
+            Stopped();
+            Assert.IsFalse(Usable(AsoUI.K_PREVIOUS));
+            twin.History(new AsoUiDouble.Entry { id = 31, title = "First" });
+            ui.OnAsoQueueChanged(twin.player);
+            Assert.IsTrue(Usable(AsoUI.K_PREVIOUS));
+            Assert.IsFalse(Usable(AsoUI.K_PLAY));
+            Assert.IsFalse(Usable(AsoUI.K_NEXT));
+            ui._UI_Previous();
+            Assert.AreEqual("Advance(-1)", LastCall());
+        }
+
+        [TestCase(AsoK.ACT_ADVANCE, true)]
+        [TestCase(AsoK.ACT_PLAY_TRACK, false)]
+        public void AfterAStopPlayNeedsTheRightOfWhatItAsks(int action, bool queued)
+        {
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 3 });
+            twin["AsoPlayer.ListIndex"] = 0;
+            twin["AsoPlayer.TrackIndex"] = 1;
+            if (queued) Queue(11);
+            Stopped();
+            Assert.IsTrue(Usable(AsoUI.K_PLAY));
+            twin.forbidden.Add(action);
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_PLAY));
+        }
+
+        private void Stopped()
+        {
+            twin["AsoPlayer.MediaId"] = 0;
+            twin["AsoPlayer.Phase"] = AsoK.PHASE_IDLE;
+            Draw();
+        }
+
+        [Test]
         public void ALiveStreamHasNoTimeControls()
         {
             twin["AsoPlayer.IsLive"] = true;
             Draw();
             foreach (int k in new[] { AsoUI.K_AB, AsoUI.K_SPEED, AsoUI.K_REPEAT, AsoUI.K_SUBTITLES, AsoUI.K_RESYNC }) Assert.IsFalse(Usable(k), "key " + k);
             Assert.IsTrue(Usable(AsoUI.K_PLAY));
-            Assert.IsTrue(ui.liveBadge[ui.Slot].activeSelf);
+            Assert.IsTrue(ui.liveMark[ui.Slot].activeSelf);
+            Assert.AreEqual(ui.palette[AsoUI.PAL_SEL], ui.seekTrack[ui.Slot].color);
             Assert.IsFalse(ui.seekSlider[ui.Slot].interactable);
             Assert.AreEqual("", Text(AsoUI.T_DURATION));
         }
@@ -235,13 +300,19 @@ namespace Asoyon.Tests
             Assert.IsFalse(On(AsoUI.K_AB));
         }
 
+        private string SpeedShown()
+        {
+            AsoUiExample.Settle(ui);
+            return ui.keyGlyph[ui.Slot * AsoUI.K_COUNT + AsoUI.K_SPEED].text;
+        }
+
         [Test]
         public void SpeedPressesBecomeOneRequest()
         {
             ui._UI_Speed();
             for (int i = 0; i < 5; i++) ui._UI_SpeedPlus();
             ui._UI_SpeedRelease();
-            Assert.AreEqual("1.25\u00D7", Text(AsoUI.T_SPEED));
+            Assert.AreEqual("1.25\u00D7", SpeedShown());
             Assert.IsTrue(Pending(AsoUI.K_SPEED));
             ui._SpeedSend();
             Assert.IsEmpty(twin.calls, "the viewer may still be pressing");
@@ -263,12 +334,10 @@ namespace Asoyon.Tests
             twin["AsoPlayer.SpeedMax"] = 1.1f;
             ui._UI_Speed();
             for (int i = 0; i < 9; i++) ui._UI_SpeedPlus();
-            Assert.AreEqual("1.1\u00D7", Text(AsoUI.T_SPEED));
+            Assert.AreEqual("1.1\u00D7", SpeedShown());
             Assert.IsFalse(Usable(AsoUI.K_SPEED_PLUS));
             Assert.IsTrue(Usable(AsoUI.K_SPEED_MINUS));
         }
-
-        // Time
 
         [Test]
         public void ADragSendsOneSeekOnRelease()
@@ -360,8 +429,6 @@ namespace Asoyon.Tests
             Assert.AreEqual("Added by Tomo_07", Status());
         }
 
-        // Status line
-
         private static IEnumerable<TestCaseData> States()
         {
             TestCaseData Case(string name, string expected, params object[] values) => new TestCaseData(expected, values).SetName("TheStatusSays_" + name);
@@ -374,6 +441,8 @@ namespace Asoyon.Tests
             yield return Case("Alone", "You are not following the others", "FollowsShared", false);
             yield return Case("RateLimited", "Rate limited, retrying in 6 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_RATE_LIMITED, "RetrySeconds", 5.2f);
             yield return Case("RetryWaitsForASlot", "Rate limited, retrying in 5 s", "LocalState", AsoK.L_WAIT_SLOT, "LocalFailClass", AsoK.FAIL_RATE_LIMITED, "RetrySeconds", 4.6f);
+            yield return Case("OfflineAndChecking", "Stream offline, checking again in 60 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STREAM_OFFLINE, "RetrySeconds", 59.5f);
+            yield return Case("KeepsStalling", "Slow connection, trying again in 11 s", "LocalState", AsoK.L_RETRY_WAIT, "LocalFailClass", AsoK.FAIL_STALL, "RetrySeconds", 10.5f);
             yield return Case("SecondAttempt", "Loading", "LocalState", AsoK.L_LOADING, "LocalFailClass", AsoK.FAIL_TIMEOUT);
             yield return Case("Blocked", "This host needs Allow Untrusted URLs", "LocalState", AsoK.L_STOPPED, "LocalFailClass", AsoK.FAIL_BLOCKED);
             yield return Case("Offline", "Stream offline. Press Reload when it is back.", "LocalState", AsoK.L_STOPPED, "LocalFailClass", AsoK.FAIL_STREAM_OFFLINE);
@@ -386,6 +455,34 @@ namespace Asoyon.Tests
             for (int i = 0; i < values.Length; i += 2) twin["AsoPlayer." + values[i]] = values[i + 1];
             Draw();
             Assert.AreEqual(expected, Status());
+        }
+
+        [Test]
+        public void ReloadStartsMediaThatFailedForEveryoneAgain()
+        {
+            twin["AsoPlayer.Phase"] = AsoK.PHASE_FAILED;
+            twin["AsoPlayer.LocalState"] = AsoK.L_STOPPED;
+            twin["AsoPlayer.LocalFailClass"] = AsoK.FAIL_TIMEOUT;
+            twin.forbidden.Add(AsoK.ACT_RELOAD_ALL);
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_RELOAD), "whoever may play a link may start this one again");
+            Assert.AreEqual(Said(AsoStr.UI_FAIL_TIMEOUT), Status());
+            ui._UI_Reload();
+            Assert.AreEqual("_ReloadForEveryone()", LastCall());
+
+            twin.forbidden.Add(AsoK.ACT_PLAY_URL);
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_RELOAD));
+            Assert.AreEqual(Said(AsoStr.UI_FAIL_HOST), Status());
+            twin["AsoPlayer.LocalFailClass"] = AsoK.FAIL_BLOCKED;
+            Draw();
+            Assert.AreEqual(Said(AsoStr.UI_FAIL_BLOCKED), Status(), "a host cannot help with this");
+
+            twin["AsoPlayer.Phase"] = AsoK.PHASE_PLAYING;
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_RELOAD));
+            ui._UI_Reload();
+            Assert.AreEqual("_ReloadLocal()", LastCall());
         }
 
         [Test]
@@ -426,12 +523,10 @@ namespace Asoyon.Tests
             Assert.AreEqual("clips.example/ferry.mp4", Text(AsoUI.T_TITLE));
         }
 
-        // Volume
-
         [Test]
         public void TheVolumeSliderUnmutes()
         {
-            twin.audioOut.Volume = 0.6f;
+            twin.audioOut._SetVolume(0.6f);
             ui._UI_Mute();
             Assert.IsTrue(twin.audioOut.Muted);
             Assert.AreEqual("0", Text(AsoUI.T_VOLUME));
@@ -439,6 +534,17 @@ namespace Asoyon.Tests
             ui._UI_VolumeMove();
             Assert.IsFalse(twin.audioOut.Muted);
             Assert.AreEqual("35", Text(AsoUI.T_VOLUME));
+        }
+
+        [Test]
+        public void TheMuteKeyBringsBackAVolumeOfZero()
+        {
+            ui.volumeSlider[ui.Slot].SetValueWithoutNotify(0f);
+            ui._UI_VolumeMove();
+            Assert.AreEqual("0", Text(AsoUI.T_VOLUME));
+            ui._UI_Mute();
+            Assert.IsFalse(twin.audioOut.Muted);
+            Assert.AreNotEqual("0", Text(AsoUI.T_VOLUME));
         }
 
         [Test]
@@ -459,7 +565,39 @@ namespace Asoyon.Tests
             Assert.AreEqual("untouched", row.title.text);
         }
 
-        // Queue
+        [Test]
+        public void OnlyAChangeOfTheListRebindsItsRows()
+        {
+            Queue(11, 12);
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            AsoUIRow row = Rows(AsoUI.POOL_LIST)[0];
+            row.title.text = "untouched";
+            ui.OnAsoLoading(twin.player);
+            ui.OnAsoLocalStateChanged(twin.player, AsoK.L_PLAYING);
+            ui.OnAsoPause(twin.player);
+            AsoUiExample.Settle(ui);
+            ui._UI_Play();
+            AsoUiExample.Settle(ui);
+            ui.OnAsoRequestResult(twin.player, twin.lastRequest, AsoK.RES_OK);
+            AsoUiExample.Settle(ui);
+            Assert.AreEqual("untouched", row.title.text);
+            ui.OnAsoQueueChanged(twin.player);
+            AsoUiExample.Settle(ui);
+            Assert.AreEqual("Entry 11", row.title.text);
+        }
+
+        [Test]
+        public void ATitleThisViewerFetchedReachesTheRowOfWhatPlays()
+        {
+            twin["AsoPlayer.Title"] = "";
+            twin["AsoQueueStore.PlayingId"] = 11;
+            Queue(11);
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            Draw();
+            twin["AsoTitles.LocalTitle"] = "Fetched";
+            ui.OnAsoLocalStateChanged(twin.player, AsoK.L_PLAYING);
+            Assert.AreEqual("Fetched", Words(Rows(AsoUI.POOL_LIST)[0].title.text));
+        }
 
         [Test]
         public void ASelectedEntryShowsItsActionsUntilItLeavesTheQueue()
@@ -497,21 +635,19 @@ namespace Asoyon.Tests
             Queue(11, 12, 13);
             Draw();
             AsoUIRow[] rows = Rows(AsoUI.POOL_LIST);
-            CollectionAssert.AreEqual(new[] { "Shared title", "Entry 12", "Entry 13" }, rows.Select(r => r.title.text));
+            CollectionAssert.AreEqual(new[] { "Shared title", "Entry 12", "Entry 13" }, rows.Select(r => Words(r.title.text)));
             CollectionAssert.AreEqual(new[] { "", "1", "2" }, rows.Select(r => r.leadText.text));
-            Assert.AreEqual(Said(AsoStr.UI_NOWPLAYING), rows[0].sub.text);
-            Assert.AreEqual(ui.palette[AsoUI.PAL_NOWTEXT], rows[0].sub.color);
-            Assert.AreEqual(ui.palette[AsoUI.PAL_NOW], rows[0].fill.color);
-            Assert.IsTrue(rows[0].bar.enabled);
+            Assert.AreEqual(Said(AsoStr.UI_NOWPLAYING), Words(rows[0].sub.text));
+            Assert.AreEqual(ui.palette[AsoUI.PAL_LIT], rows[0].sub.color);
+            Assert.AreEqual(ui.palette[AsoUI.PAL_KEY], rows[0].fill.color);
             Assert.IsTrue(rows[0].leadIcon.gameObject.activeSelf);
-            Assert.AreEqual(ui.palette[AsoUI.PAL_ACCENT], rows[0].leadIcon.color);
+            Assert.AreEqual(ui.palette[AsoUI.PAL_LIT], rows[0].leadIcon.color);
             Assert.AreEqual("JA", rows[0].tagText.text);
-            Assert.AreEqual(ui.palette[AsoUI.PAL_PANEL], rows[0].tagFill.color);
-            Assert.IsFalse(rows[1].bar.enabled);
+            Assert.AreEqual(0f, rows[1].fill.color.a);
             Assert.AreEqual("3", Text(AsoUI.T_QUEUE_COUNT));
             twin["AsoPlayer.IsLive"] = true;
             ui.OnAsoLiveChanged(twin.player, true);
-            Assert.AreEqual(Said(AsoStr.UI_LIVE), Rows(AsoUI.POOL_LIST)[0].tagText.text);
+            Assert.AreEqual(Said(AsoStr.UI_LIVE), Words(Rows(AsoUI.POOL_LIST)[0].tagText.text));
             twin["AsoQueueStore.PlayingId"] = 0;
             Queue(12, 13);
             ui.OnAsoStop(twin.player);
@@ -657,6 +793,167 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void ATrackIsAddedToTheQueue([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 3 });
+            twin["AsoContent.TrackMain"] = new Func<object[], object>(a => new VRC.SDKBase.VRCUrl("https://clips.example/" + a[1] + ".mp4"));
+            twin["AsoContent.TrackAlt"] = new Func<object[], object>(a => new VRC.SDKBase.VRCUrl("https://clips.example/" + a[1] + ".webm"));
+            twin["AsoContent.TrackFlags"] = AsoK.EF_LIVE | AsoK.EF_PLAYLIST;
+            twin.forbidden.Add(AsoK.ACT_PLAY_TRACK);
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            Assert.IsFalse(Usable(AsoUI.K_TRACK_ADD));
+            ui._PressRow(AsoUI.ROW_TRACK, 1);
+            Assert.IsTrue(Usable(AsoUI.K_TRACK_ADD), "a locked player can still allow the queue");
+            Assert.IsFalse(Usable(AsoUI.K_TRACK_PLAY));
+            ui._UI_TrackAdd();
+            Assert.AreEqual("Enqueue(https://clips.example/1.mp4, https://clips.example/1.webm, Track 2, " + AsoK.EF_LIVE + ")", LastCall());
+            Assert.IsTrue(Pending(AsoUI.K_TRACK_ADD));
+            twin.forbidden.Add(AsoK.ACT_ENQUEUE);
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_TRACK_ADD));
+        }
+
+        [Test]
+        public void AHistoryEntryIsAddedToTheQueueWithItsSubtitles()
+        {
+            twin.History(new AsoUiDouble.Entry { id = 31, title = "First" },
+                new AsoUiDouble.Entry { id = 32, title = "Second", url = "https://clips.example/b.mp4", language = "ja", flags = AsoK.EF_FAILED | AsoK.EF_LIVE });
+            twin["AsoHistoryStore.SubtitleAt"] = AsoUiDouble.Answer<int>(i => new VRC.SDKBase.VRCUrl("https://clips.example/" + i + ".srt"));
+            ui._ShowPage(AsoUI.PG_HISTORY);
+            Assert.IsFalse(Usable(AsoUI.K_HISTORY_ADD));
+            ui._UI_HistoryAdd();
+            Assert.IsEmpty(twin.calls);
+            ui._PressRow(AsoUI.ROW_HISTORY, 1);
+            Assert.IsTrue(Usable(AsoUI.K_HISTORY_ADD));
+            ui._UI_HistoryAdd();
+            Assert.AreEqual("EnqueueWithSubtitle(https://clips.example/b.mp4, , Second, " + AsoK.EF_LIVE + ", https://clips.example/1.srt, ja)", LastCall());
+        }
+
+        [Test]
+        public void TheDesktopFormOpensWithALink([Values(AsoUI.PG_QUEUE, AsoUI.PG_PLAYLISTS, AsoUI.PG_HISTORY, AsoUI.PG_PLAYLIST)] int page)
+        {
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 30 });
+            ui._ShowPage(page);
+            AsoUiExample.Settle(ui);
+            int pool = ui.Slot * 2 + AsoUI.POOL_LIST;
+            int rest = ui.poolVisible[pool];
+            Assert.IsFalse(ui.linkRest.activeSelf);
+
+            ui._UI_FocusMain();
+            Type(AsoUI.F_MAIN, "https://clips.example/a.mp4");
+            Assert.IsFalse(ui.linkRest.activeSelf, "the field would move under the pointer");
+            ui._UI_Blur();
+            AsoUiExample.Settle(ui);
+            Assert.IsTrue(ui.linkRest.activeSelf);
+            int open = ui.poolVisible[pool];
+            Assert.Less(open, rest);
+
+            ui._ShowLinkError("No", true);
+            AsoUiExample.Settle(ui);
+            Assert.IsTrue(ui.linkErrorBox[ui.Slot].activeSelf);
+            Assert.Less(ui.poolVisible[pool], open);
+            Assert.AreEqual(ui.poolVisible[pool] * ui.poolPitch[pool], ui.poolScroll[pool].GetComponent<RectTransform>().rect.height);
+
+            Type(AsoUI.F_MAIN, "");
+            Assert.IsFalse(ui.linkRest.activeSelf);
+            Assert.AreEqual(rest, ui.poolVisible[pool]);
+        }
+
+        [Test]
+        public void ThePlaylistThatPlaysOpensAtItsTrack([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 500 }, new AsoUiDouble.List { name = "Two", count = 500 });
+            twin["AsoPlayer.ListIndex"] = 1;
+            twin["AsoPlayer.TrackIndex"] = 400;
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            int above = ui.poolVisible[layout * 2 + AsoUI.POOL_LIST] / 2;
+            Assert.AreEqual("<font-weight=600>Track 401", Rows(AsoUI.POOL_LIST)[above].title.text);
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            Assert.AreEqual("Track 1", FirstRow());
+            twin["AsoPlayer.TrackIndex"] = 499;
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            Assert.AreEqual("<font-weight=600>Track 500", Rows(AsoUI.POOL_LIST).Last().title.text);
+        }
+
+        [Test]
+        public void AListIsWhereItWasLeft([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            twin.Lists(Enumerable.Range(1, 40).Select(i => new AsoUiDouble.List { name = "List " + i, count = 100 }).ToArray());
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ScrollTo(20);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 22);
+            Assert.AreEqual("Track 1", FirstRow());
+            ScrollTo(50);
+            ui._UI_Settings();
+            AsoUiExample.Settle(ui);
+            if (layout == AsoUI.LAYOUT_DESKTOP) ui._UI_Settings();
+            else ui._UI_Close();
+            Assert.AreEqual(AsoUI.PG_PLAYLIST, ui.Page);
+            Assert.AreEqual("Track 51", FirstRow());
+            ui._UI_Back();
+            Assert.AreEqual("List 21", FirstRow());
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 22);
+            Assert.AreEqual("Track 51", FirstRow());
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 21);
+            Assert.AreEqual("Track 1", FirstRow(), "another playlist");
+        }
+
+        [Test]
+        public void ClosingTheSettingsClosesTheSidePanelThatWasClosedBefore()
+        {
+            ui._UI_Settings();
+            ui._UI_Settings();
+            Assert.AreEqual(AsoUI.PG_NONE, ui.Page);
+        }
+
+        [Test]
+        public void ThePageKeysTurnALongPlaylist([Values(AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE)] int layout)
+        {
+            ui._Activate(layout);
+            int visible = ui.poolVisible[layout * 2 + AsoUI.POOL_LIST];
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 2 * visible + 1 }, new AsoUiDouble.List { name = "Two", count = visible });
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            Assert.IsFalse(Usable(AsoUI.K_PAGE_UP));
+            Assert.IsTrue(Usable(AsoUI.K_PAGE_DOWN));
+            ui._UI_PageDown();
+            Assert.AreEqual("Track " + (visible + 1), FirstRow());
+            Assert.IsTrue(Usable(AsoUI.K_PAGE_UP));
+            ui._UI_PageDown();
+            Assert.AreEqual("Track " + (visible + 2), FirstRow());
+            Assert.IsFalse(Usable(AsoUI.K_PAGE_DOWN));
+            ScrollTo(1);
+            Assert.IsTrue(Usable(AsoUI.K_PAGE_DOWN));
+            ui._UI_PageUp();
+            Assert.AreEqual("Track 1", FirstRow());
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            Assert.IsFalse(Usable(AsoUI.K_PAGE_UP));
+            Assert.IsFalse(Usable(AsoUI.K_PAGE_DOWN));
+        }
+
+        private string FirstRow()
+        {
+            return Rows(AsoUI.POOL_LIST)[0].title.text;
+        }
+
+        private void ScrollTo(int row)
+        {
+            AsoUiExample.Settle(ui);
+            int pool = ui.Slot * 2 + AsoUI.POOL_LIST;
+            ui.poolScroll[pool].content.anchoredPosition = new Vector2(0, row * ui.poolPitch[pool]);
+            ui._UI_ScrollList();
+        }
+
+        [Test]
         public void TheTrackThatPlaysSaysSo()
         {
             twin.Lists(new AsoUiDouble.List { name = "One", count = 3 });
@@ -665,9 +962,9 @@ namespace Asoyon.Tests
             ui._ShowPage(AsoUI.PG_PLAYLISTS);
             ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
             AsoUIRow[] rows = Rows(AsoUI.POOL_LIST);
-            CollectionAssert.AreEqual(new[] { false, true, false }, rows.Select(r => r.sub.gameObject.activeSelf && r.sub.text == Said(AsoStr.UI_NOWPLAYING)));
-            Assert.AreEqual(ui.palette[AsoUI.PAL_NOWTEXT], rows[1].sub.color);
-            Assert.AreEqual(15f, rows[1].sub.fontSize);
+            CollectionAssert.AreEqual(new[] { false, true, false }, rows.Select(r => r.sub.gameObject.activeSelf && Words(r.sub.text) == Said(AsoStr.UI_NOWPLAYING)));
+            Assert.AreEqual(ui.palette[AsoUI.PAL_LIT], rows[1].sub.color);
+            Assert.AreEqual(16f, rows[1].sub.fontSize);
         }
 
         [Test]
@@ -678,7 +975,7 @@ namespace Asoyon.Tests
             Assert.IsFalse(Usable(AsoUI.K_HISTORY_PLAY));
             ui._PressRow(AsoUI.ROW_HISTORY, 1);
             Assert.IsTrue(Usable(AsoUI.K_HISTORY_PLAY));
-            Assert.AreEqual(Said(AsoStr.UI_FAILED), Rows(AsoUI.POOL_LIST)[1].tagText.text);
+            Assert.AreEqual(Said(AsoStr.UI_FAILED), Words(Rows(AsoUI.POOL_LIST)[1].tagText.text));
             ui._UI_HistoryPlay();
             Assert.AreEqual("PlayEntry(32)", LastCall());
         }
@@ -690,8 +987,6 @@ namespace Asoyon.Tests
             ui._ShowPage(AsoUI.PG_HISTORY);
             Assert.AreEqual(0f, Rows(AsoUI.POOL_LIST)[0].fill.color.a);
         }
-
-        // Links
 
         [Test]
         public void TheDesktopLinkKeysSleepWithoutALinkOnEveryListPage([Values(AsoUI.PG_QUEUE, AsoUI.PG_PLAYLISTS, AsoUI.PG_HISTORY, AsoUI.PG_PLAYLIST)] int page)
@@ -758,6 +1053,121 @@ namespace Asoyon.Tests
             Assert.AreEqual(Said(AsoStr.UI_RES_FILTER), Status());
         }
 
+        [TestCase(AsoK.RES_DUPLICATE, AsoStr.UI_RES_DUPLICATE)]
+        [TestCase(AsoK.RES_QUEUE_FULL, AsoStr.UI_RES_QUEUEFULL)]
+        [TestCase(AsoK.RES_LOCKED, AsoStr.UI_RES_LOCKED)]
+        [TestCase(AsoK.RES_TIMEOUT, AsoStr.UI_RES_TIMEOUT)]
+        public void ThePhoneSaysAtTheLinkWhyItWasRefusedAndLetsItBeSentAgain(int result, int said)
+        {
+            ui._Activate(AsoUI.LAYOUT_MOBILE);
+            ui._ShowPage(AsoUI.PG_ADD_LINK);
+            Type(AsoUI.F_MAIN, "https://clips.example/a.mp4");
+            ui._UI_LinkAdd();
+            ui.OnAsoRequestResult(twin.player, twin.lastRequest, result);
+            Assert.AreEqual("<font-weight=600>" + Said(said), Text(AsoUI.T_LINK_ERROR));
+            Assert.IsTrue(ui.linkErrorBox[ui.Slot].activeInHierarchy);
+            Assert.IsTrue(Usable(AsoUI.K_LINK_ADD), "nothing is wrong with the link");
+            ui._UI_LinkAdd();
+            AsoUiExample.Settle(ui);
+            Assert.IsFalse(ui.linkErrorBox[ui.Slot].activeSelf);
+            Assert.AreEqual(2, twin.calls.Count);
+        }
+
+        [TestCase(AsoUI.PG_TRACKS, AsoUI.T_PAGE_TITLE, AsoStr.UI_TRACK_TITLE, AsoUI.PAL_TEXT)]
+        [TestCase(AsoUI.PG_ADD_SUBTITLE, AsoUI.T_PAGE_TITLE, AsoStr.UI_SUB_TITLE, AsoUI.PAL_TEXT)]
+        [TestCase(AsoUI.PG_HOST, AsoUI.T_ANSWERED, -1, AsoUI.PAL_SOFT)]
+        public void ThePhoneSaysARefusalOnThePageThatIsOpen(int page, int line, int usual, int colour)
+        {
+            twin["AsoPlayer._ReloadForEveryone"] = new Func<object[], object>(a => -1);
+            twin["AsoPlayer.LastRefusal"] = AsoK.RES_RATE_LIMITED;
+            ui._Activate(AsoUI.LAYOUT_MOBILE);
+            ui._ShowPage(page);
+            string before = Text(line);
+            if (usual >= 0) Assert.AreEqual(Said(usual), before);
+            ui._UI_ReloadAll();
+            Assert.AreEqual(Said(AsoStr.UI_RES_RATELIMITED), Text(line));
+            Assert.AreEqual(ui.palette[AsoUI.PAL_WARN], ui.texts[ui.Slot * AsoUI.T_COUNT + line].color);
+            Thread.Sleep(Mathf.CeilToInt(AsoUI.REFUSAL_SECONDS * 1000));
+            ui._RefusalOver();
+            Assert.AreEqual(before, Text(line));
+            Assert.AreEqual(ui.palette[colour], ui.texts[ui.Slot * AsoUI.T_COUNT + line].color);
+        }
+
+        [Test]
+        public void ALinkWithoutASchemeSaysWhatIsMissing([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            ui._ShowPage(layout == AsoUI.LAYOUT_DESKTOP ? AsoUI.PG_QUEUE : AsoUI.PG_ADD_LINK);
+            ui._UI_FocusMain();
+            Type(AsoUI.F_MAIN, "youtu.be/abc");
+            Assert.IsFalse(ui.linkErrorBox[ui.Slot].activeSelf, "the person is still typing");
+            ui._UI_Blur();
+            Assert.AreEqual("<font-weight=600>" + Said(AsoStr.UI_LINK_SCHEME), Text(AsoUI.T_LINK_ERROR));
+            Assert.IsTrue(ui.linkErrorBox[ui.Slot].activeInHierarchy);
+            Assert.IsTrue(ui.fieldRing[ui.Slot * AsoUI.F_COUNT + AsoUI.F_MAIN].enabled);
+            Type(AsoUI.F_MAIN, "https://");
+            Assert.AreEqual("<font-weight=600>" + Said(AsoStr.UI_RES_INVALID), Text(AsoUI.T_LINK_ERROR));
+            Type(AsoUI.F_MAIN, "https://youtu.be/abc");
+            Assert.IsFalse(ui.linkErrorBox[ui.Slot].activeSelf);
+            Assert.IsTrue(Usable(AsoUI.K_LINK_PLAY));
+        }
+
+        [Test]
+        public void AnAlternateLinkThatCannotWorkIsNotDroppedInSilence([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            ui._ShowPage(layout == AsoUI.LAYOUT_DESKTOP ? AsoUI.PG_QUEUE : AsoUI.PG_ADD_LINK);
+            Type(AsoUI.F_MAIN, "https://clips.example/a.mp4");
+            Type(AsoUI.F_ALTERNATE, "clips.example/b.mp4");
+            Assert.AreEqual("<font-weight=600>" + Said(AsoStr.UI_LINK_SCHEME), Text(AsoUI.T_LINK_ERROR));
+            Assert.IsTrue(ui.fieldRing[ui.Slot * AsoUI.F_COUNT + AsoUI.F_ALTERNATE].enabled);
+            Assert.IsFalse(ui.fieldRing[ui.Slot * AsoUI.F_COUNT + AsoUI.F_MAIN].enabled);
+            Assert.IsFalse(Usable(AsoUI.K_LINK_ADD));
+            ui._UI_LinkAdd();
+            Assert.IsEmpty(twin.calls);
+            Type(AsoUI.F_ALTERNATE, "");
+            Assert.IsTrue(Usable(AsoUI.K_LINK_ADD));
+        }
+
+        [Test]
+        public void AKnownStreamTurnsLiveOnAndThePersonCanTurnItOff()
+        {
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            Type(AsoUI.F_MAIN, "https://www.twitch.tv/someone");
+            Type(AsoUI.F_ALTERNATE, "https://clips.example/b.mp4");
+            ui._UI_LinkAdd();
+            Assert.AreEqual("Enqueue(https://www.twitch.tv/someone, https://clips.example/b.mp4, , " + AsoK.EF_LIVE + ")", LastCall());
+            ui.OnAsoRequestResult(twin.player, twin.lastRequest, AsoK.RES_LOCKED);
+            ui._UI_LinkLive();
+            Type(AsoUI.F_ALTERNATE, "");
+            ui._UI_LinkAdd();
+            Assert.AreEqual("Enqueue(https://www.twitch.tv/someone, , , 0)", LastCall());
+            ui.OnAsoRequestResult(twin.player, twin.lastRequest, AsoK.RES_OK);
+            Type(AsoUI.F_MAIN, "https://www.twitch.tv/someone");
+            Type(AsoUI.F_MAIN, "https://clips.example/a.mp4");
+            ui._UI_LinkAdd();
+            Assert.AreEqual("Enqueue(https://clips.example/a.mp4, , , 0)", LastCall());
+        }
+
+        [Test]
+        public void TheDesktopSettingsHoldTheLinkOfWhatPlays()
+        {
+            VRC.SDK3.Components.VRCUrlInputField field = ui.field[ui.Slot * AsoUI.F_COUNT + AsoUI.F_CURRENT];
+            Assert.IsTrue(field.readOnly);
+            twin["AsoPlayer.UrlMain"] = new VRC.SDKBase.VRCUrl("https://clips.example/ferry.mp4");
+            ui._ShowPage(AsoUI.PG_GENERAL);
+            AsoUiExample.Settle(ui);
+            Assert.AreEqual("https://clips.example/ferry.mp4", field.text);
+            ui._UI_FocusCurrent();
+            Assert.IsTrue(ui._Typing(), "the shortcuts would answer while the link is selected");
+            ui._UI_Blur();
+            twin["AsoPlayer.MediaId"] = 0;
+            Draw();
+            Assert.AreEqual("", field.text);
+            Assert.IsTrue(ui.fieldHint[ui.Slot * AsoUI.F_COUNT + AsoUI.F_CURRENT].activeSelf);
+            foreach (int layout in new[] { AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE }) Assert.IsTrue(ui.field[layout * AsoUI.F_COUNT + AsoUI.F_CURRENT] == null);
+        }
+
         [Test]
         public void TheKeyboardBelongsToALinkField()
         {
@@ -767,8 +1177,6 @@ namespace Asoyon.Tests
             ui._UI_Blur();
             Assert.IsFalse(ui._Typing());
         }
-
-        // Subtitles
 
         [Test]
         public void APlayerWithoutSubtitlesHasNothingToSetThere([ValueSource(nameof(Layouts))] int layout)
@@ -900,6 +1308,9 @@ namespace Asoyon.Tests
             twin.player.cfgTrustedHosts = new[] { "*.githubusercontent.com" };
             ui._ShowPage(AsoUI.PG_ADD_SUBTITLE);
             Assert.IsFalse(Usable(AsoUI.K_SUB_ADD));
+            Type(AsoUI.F_SUBTITLE, "files.example/a.srt");
+            Assert.AreEqual(Said(AsoStr.UI_LINK_SCHEME), Text(AsoUI.T_SUB_NOTICE));
+            Assert.IsFalse(Usable(AsoUI.K_SUB_ADD));
             Type(AsoUI.F_SUBTITLE, "https://gist.githubusercontent.com/a.srt");
             Assert.AreEqual(Said(AsoStr.UI_SUB_TRUSTED), Text(AsoUI.T_SUB_NOTICE));
             Type(AsoUI.F_SUBTITLE, "https://files.example/a.srt");
@@ -918,7 +1329,7 @@ namespace Asoyon.Tests
             twin.forbidden.Add(AsoK.ACT_SUBTITLE);
             twin.Tracks(new KeyValuePair<string, int>("Japanese", 0), new KeyValuePair<string, int>("English", Other), new KeyValuePair<string, int>("Korean", Me));
             ui._ShowPage(AsoUI.PG_TRACKS);
-            CollectionAssert.AreEqual(new[] { "Off", "Japanese", "English", "Korean" }, Rows(AsoUI.POOL_PICK).Select(r => r.title.text));
+            CollectionAssert.AreEqual(new[] { "Off", "Japanese", "English", "Korean" }, Rows(AsoUI.POOL_PICK).Select(r => Words(r.title.text)));
             ui._PressRow(AsoUI.ROW_SUBTITLE, 0);
             Assert.AreEqual("_SelectTrack(-1)", LastCall());
             twin["AsoSubtitles.SelectedTrack"] = 1;
@@ -930,8 +1341,6 @@ namespace Asoyon.Tests
             ui._UI_SubRemove();
             Assert.AreEqual("RemoveSubtitleUrl(1)", LastCall());
         }
-
-        // Settings
 
         [Test]
         public void TheViewerSettingsAskForOneStep()
@@ -988,7 +1397,7 @@ namespace Asoyon.Tests
         {
             ui._ShowPage(AsoUI.PG_LANGUAGE);
             int german = Array.IndexOf(twin.strings.codes, "de");
-            ui._PressRow(AsoUI.ROW_LANGUAGE, german + 1);
+            ui._PressRow(AsoUI.ROW_LANGUAGE, Enumerable.Range(0, twin.strings.codes.Length + 2).First(row => ui._LanguageAt(row) == german));
             ui._OnAsoLanguageChanged();
             Assert.AreEqual("de", twin.strings.Language);
             Assert.AreEqual(Said(AsoStr.UI_SET_LANGUAGE), Text(AsoUI.T_PAGE_TITLE));
@@ -1007,8 +1416,6 @@ namespace Asoyon.Tests
             ui._ShowPage(AsoUI.PG_GENERAL);
             StringAssert.EndsWith(expected, Text(AsoUI.T_STEP + AsoUI.S_OFFSET));
         }
-
-        // Host page
 
         [Test]
         public void TheHostPageClosesWhenTheViewerLosesTheRight()
@@ -1071,12 +1478,12 @@ namespace Asoyon.Tests
             ui._UI_RollCall();
             AsoUIRow row = Rows(AsoUI.POOL_PICK)[0];
             Assert.AreEqual("", row.status.text);
-            Assert.AreSame(ui.icons[AsoUI.IC_WAIT], row.leadIcon.sprite);
+            Assert.AreSame(ui.icons[AsoUI.IC_WAIT], row.statusIcon.sprite);
             twin["AsoDiagnostics.RollCallDone"] = true;
             ui._RollTick();
             row = Rows(AsoUI.POOL_PICK)[0];
             StringAssert.EndsWith(Said(AsoStr.UI_HOST_NOANSWER), row.status.text);
-            Assert.AreSame(ui.icons[AsoUI.IC_WARNING], row.leadIcon.sprite);
+            Assert.AreSame(ui.icons[AsoUI.IC_WARNING], row.statusIcon.sprite);
         }
 
         [Test]
@@ -1091,8 +1498,6 @@ namespace Asoyon.Tests
             Assert.IsFalse(Usable(AsoUI.K_DIAGNOSTICS));
             Assert.AreEqual("2 players", Text(AsoUI.T_ANSWERED));
         }
-
-        // Layouts and the hand-held remote
 
         [Test]
         public void TheLayoutFollowsTheInput()
@@ -1120,6 +1525,75 @@ namespace Asoyon.Tests
             Assert.AreEqual(AsoUI.HAND_OFF, remote.Hand);
         }
 
+        private Color Fill(AsoUI panel, int key)
+        {
+            return panel.keyFill[panel.Slot * AsoUI.K_COUNT + key].color;
+        }
+
+        [Test]
+        public void AViewerChoosesTheColoursOfEveryPanel()
+        {
+            AsoUI hand = Panel(AsoUiBuilder.RemotePath);
+            hand._Activate(0);
+            twin.prefs.subscribers = new UdonSharp.UdonSharpBehaviour[] { ui, hand };
+            Color[] light = AsoPalette.Derive(AsoPalette.Light);
+            Queue(11, 12);
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            AsoUiExample.Settle(ui);
+
+            ui._SetColours(AsoColours.LIGHT);
+            Assert.AreEqual(AsoColours.LIGHT, ui.Colours);
+            Assert.AreEqual(AsoColours.LIGHT, hand.Colours);
+            Assert.AreEqual(AsoColours.LIGHT, twin.prefs._GetInt(AsoPrefs.KEY_UI_COLOURS, AsoColours.WORLD));
+            Assert.AreEqual(light[AsoUI.PAL_ACCENT], Fill(ui, AsoUI.K_PLAY));
+            Assert.AreEqual(light[AsoUI.PAL_ACCENT], Fill(hand, AsoUI.K_PLAY));
+            foreach (AsoUIRow row in ui.poolRows) Assert.AreEqual(light[AsoUI.PAL_TEXT], row.title.color);
+            foreach (VRC.SDK3.Components.VRCUrlInputField field in ui.field.Where(field => field != null)) Assert.AreEqual(light[AsoUI.PAL_LIT], field.caretColor);
+
+            ui._SetColours(AsoColours.WORLD);
+            Assert.AreEqual(AsoPalette.Default()[AsoUI.PAL_ACCENT], Fill(ui, AsoUI.K_PLAY));
+        }
+
+        // What is on must not fall back to the look at rest.
+        [Test]
+        public void AStateStaysWhenTheColoursChange()
+        {
+            twin.prefs.subscribers = new UdonSharp.UdonSharpBehaviour[] { ui };
+            ui._ShowPage(AsoUI.PG_GENERAL);
+            AsoUiExample.Settle(ui);
+            Color[] light = AsoPalette.Derive(AsoPalette.Light);
+            int follow = ui.Slot * AsoUI.W_COUNT + AsoUI.W_FOLLOW;
+            Assert.AreEqual(ui.palette[AsoUI.PAL_ACCENT], ui.switchTrack[follow].color);
+            ui._SetColours(AsoColours.LIGHT);
+            Assert.AreEqual(light[AsoUI.PAL_ACCENT], ui.switchTrack[follow].color);
+            Assert.AreEqual(light[AsoUI.PAL_INK], ui.switchHead[follow].color);
+        }
+
+        [Test]
+        public void AHiddenPanelHasTheColoursWhenItIsShown()
+        {
+            twin.prefs.subscribers = new UdonSharp.UdonSharpBehaviour[] { ui };
+            Color[] light = AsoPalette.Derive(AsoPalette.Light);
+            ui.gameObject.SetActive(false);
+            ui._SetColours(AsoColours.LIGHT);
+            ui.gameObject.SetActive(true);
+            Draw();
+            Assert.AreEqual(light[AsoUI.PAL_ACCENT], Fill(ui, AsoUI.K_PLAY));
+
+            AsoUI late = Panel(AsoUiBuilder.RemotePath);
+            late._Activate(0);
+            Assert.AreEqual(AsoColours.LIGHT, late.Colours, "the choice was restored before this panel started");
+        }
+
+        [Test]
+        public void AnUnknownChoiceChangesNothing()
+        {
+            twin.prefs.subscribers = new UdonSharp.UdonSharpBehaviour[] { ui };
+            ui._SetColours(7);
+            Assert.AreEqual(AsoColours.WORLD, ui.Colours);
+            CollectionAssert.AreEqual(AsoPalette.Default(), ui.palette);
+        }
+
         [Test]
         public void ThePhoneColumnStandsUnderAnUprightScreen()
         {
@@ -1129,6 +1603,118 @@ namespace Asoyon.Tests
             ui._PlaceColumn(false);
             Assert.AreEqual(ui.columnBeside, ui.mobileRoot.transform.localPosition);
             Assert.AreEqual(ui.columnBesideScale, ui.mobileRoot.transform.localScale.x);
+        }
+
+        private bool Offered()
+        {
+            AsoUiExample.Settle(ui);
+            return ui.offerKey[ui.Slot].gameObject.activeInHierarchy;
+        }
+
+        [Test]
+        public void AKeyOffersTheDraftInTheLanguageOfVRChat([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            Assert.IsFalse(Offered());
+            RectTransform title = ui.texts[layout * AsoUI.T_COUNT + AsoUI.T_TITLE].rectTransform;
+            float wide = title.rect.width;
+            for (int i = 0; i < twin.strings.LanguageCount; i++)
+            {
+                if (!twin.strings.LanguageIsDraft(i)) continue;
+                twin.strings.OnLanguageChanged(twin.strings.LanguageCode(i));
+                ui._OnAsoLanguageChanged();
+                Assert.IsTrue(Offered(), twin.strings.LanguageCode(i));
+                TMPro.TextMeshProUGUI label = ui.offerLabel[layout];
+                Assert.AreEqual(twin.strings.LanguageName(i), label.text);
+                label.ForceMeshUpdate();
+                Assert.IsFalse(label.isTextTruncated, label.text);
+            }
+            Assert.AreEqual(layout == AsoUI.LAYOUT_DESKTOP, title.rect.width < wide, "only the desktop title shares its line with the key");
+
+            twin.strings.OnLanguageChanged("de");
+            ui._UI_OfferedLanguage();
+            ui._OnAsoLanguageChanged();
+            Assert.AreEqual("de", twin.strings.Language);
+            Assert.IsFalse(Offered());
+            Assert.AreEqual(wide, title.rect.width);
+        }
+
+        [Test]
+        public void AutomaticNamesVRChatOnlyWhenItFollowsIt()
+        {
+            ui._ShowPage(AsoUI.PG_LANGUAGE);
+            Assert.AreEqual("English, from VRChat", Rows(AsoUI.POOL_PICK)[0].status.text);
+            twin.strings.OnLanguageChanged("de");
+            ui._OnAsoLanguageChanged();
+            Assert.AreEqual("English", Rows(AsoUI.POOL_PICK)[0].status.text);
+        }
+
+        [Test]
+        public void DraftsStandUnderAHeadingThatCannotBeChosen([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            ui._ShowPage(AsoUI.PG_LANGUAGE);
+            int drafts = Enumerable.Range(0, twin.strings.LanguageCount).Count(twin.strings.LanguageIsDraft);
+            int heading = twin.strings.LanguageCount - drafts + 1;
+            Assert.AreEqual(AsoUI.LANGUAGE_AUTO, ui._LanguageAt(0));
+            Assert.AreEqual(AsoUI.LANGUAGE_HEADING, ui._LanguageAt(heading));
+            int[] order = Enumerable.Range(1, twin.strings.LanguageCount + 1).Where(row => row != heading).Select(ui._LanguageAt).ToArray();
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, twin.strings.LanguageCount), order);
+            Assert.IsTrue(order.Take(heading - 1).All(language => !twin.strings.LanguageIsDraft(language)));
+
+            AsoUIRow row = Rows(AsoUI.POOL_PICK)[heading];
+            Assert.IsFalse(row.button.interactable);
+            Assert.AreEqual(Said(AsoStr.UI_LANGUAGE_DRAFT), Words(row.sub.text));
+        }
+
+        [Test]
+        public void TheColoursShowTheChoice([ValueSource(nameof(Layouts))] int layout)
+        {
+            twin.prefs.subscribers = new UdonSharp.UdonSharpBehaviour[] { ui };
+            ui._Activate(layout);
+            ui._ShowPage(AsoUI.PG_GENERAL);
+            ui._UI_ColoursLight();
+            AsoUiExample.Settle(ui);
+            Assert.AreEqual(AsoColours.LIGHT, ui.Colours);
+            for (int choice = AsoColours.WORLD; choice <= AsoColours.LIGHT; choice++) Assert.AreEqual(choice == AsoColours.LIGHT ? 1f : 0f, Fill(ui, AsoUI.K_COLOURS + choice).a);
+            ui._UI_ColoursWorld();
+            Assert.AreEqual(AsoColours.WORLD, ui.Colours);
+        }
+
+        [Test]
+        public void ABoldTitleShowsAPersonsTagsAsText()
+        {
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            twin["AsoQueueStore.PlayingId"] = 11;
+            twin["AsoPlayer.Title"] = "<size=900>big";
+            Queue(11, 12);
+            Draw();
+            AsoUIRow[] rows = Rows(AsoUI.POOL_LIST);
+            Assert.IsFalse(Words(rows[0].title.text).Contains("<"));
+            Assert.IsFalse(rows[1].title.richText);
+        }
+
+        [Test]
+        public void AViewerWhoCannotLockReadsWhoMayControl()
+        {
+            Assert.IsFalse(ui.lockTold.activeSelf);
+            twin.forbidden.Add(AsoK.ACT_LOCK);
+            Draw();
+            Assert.IsFalse(Key(AsoUI.K_LOCK).gameObject.activeSelf);
+            Assert.IsTrue(ui.lockTold.activeSelf);
+            Assert.AreEqual(Said(AsoStr.UI_OPEN), ui.lockWord.text);
+            twin["AsoPlayer.IsLocked"] = true;
+            twin.forbidden.Add(AsoK.ACT_PAUSE);
+            Draw();
+            Assert.IsFalse(ui.lockTold.activeSelf, "the status says it");
+        }
+
+        [Test]
+        public void AGrantedPlayerIsNamedAsSuch()
+        {
+            twin["AsoPlayer.IsGranted"] = AsoUiDouble.Answer<int>(id => id == Other);
+            ui._ShowPage(AsoUI.PG_HOST);
+            CollectionAssert.AreEqual(new[] { "", Said(AsoStr.UI_HOST_MAY) }, Rows(AsoUI.POOL_PICK).Select(r => r.sub.text));
         }
     }
 }

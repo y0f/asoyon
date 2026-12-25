@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace Asoyon.Editor
 {
-    // TextMeshPro does nothing in the editor without its settings asset, and it opens an import window instead. The package
-    // needs none of the TextMeshPro resources, so the tools make settings that live as long as the editor.
+    // Without its settings asset TextMeshPro does nothing in the editor and opens an import window. The package needs none
+    // of the TextMeshPro resources, so these settings live only as long as the editor.
     public static class AsoUiText
     {
         public static void Ensure()
@@ -28,13 +28,13 @@ namespace Asoyon.Editor
             instance.SetValue(null, settings);
         }
 
-        // Characters that may not end a line, and those that may not begin one.
+        // Characters that may not end a line, or may not begin one.
         private static TextAsset Rule(string characters)
         {
             return new TextAsset(characters) { hideFlags = HideFlags.HideAndDontSave };
         }
 
-        // TextMeshPro takes its own shader for the material of a new font, and a world project need not have imported it.
+        // TextMeshPro uses its own shader for the material of a new font, which a world project may not have imported.
         public static void UseOwnShader()
         {
             typeof(ShaderUtilities).GetField("k_ShaderRef_MobileSDF", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AsoUiAssets.FindShader(AsoUiAssets.TextShader));

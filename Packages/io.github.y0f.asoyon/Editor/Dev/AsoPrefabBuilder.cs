@@ -1,9 +1,11 @@
 // asoyon by y0f (jonathan)
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Animations;
 using UnityEngine.Rendering;
 using VRC.SDK3.Components;
 using VRC.SDK3.Video.Components.AVPro;
@@ -13,17 +15,16 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // asoyon.prefab and its presets. Every step sets a state and creates only what is missing, so the command can be
-    // run again after a part has been added, and object ids stay as they are.
+    // Every step sets a state and creates only what is missing, so a rebuild keeps the object ids.
     public static class AsoPrefabBuilder
     {
         private const string Parts = AsoAssets.Pkg + "/Runtime/Prefabs/Parts/";
 
-        // Disabled renderers; the layer only keeps them out of a creator's own layer masks.
+        // The renderers are disabled; the layer only keeps them out of the layer masks of a creator.
         private const int CaptureLayer = 21;
 
         private const float ScreenHeight = 1.9f;
-        // Where the origin of the controls belongs.
+        // The height of the origin of the controls.
         private const float ScreenBottom = 1f;
         private const float PackagedScreenHeight = 1.8f;
         public const float PackagedScreenWidth = 3.2f;
@@ -50,7 +51,7 @@ namespace Asoyon.Editor
             {
                 DropLayout(root);
                 change(root);
-                // Overrides of what a rebuilt part no longer has would pile up.
+                // Overrides of parts that were removed would pile up.
                 foreach (Transform part in root.GetComponentsInChildren<Transform>(true).Where(item => PrefabUtility.IsAnyPrefabInstanceRoot(item.gameObject)))
                 {
                     PropertyModification[] changes = PrefabUtility.GetPropertyModifications(part.gameObject);
@@ -65,7 +66,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Sliders and scroll views place their handles whenever a prefab is loaded. Unity would save that as an override, another one in each run.
+        // Sliders and scroll views place their handles on every prefab load, and Unity would save that as a new override each time.
         public static void DropLayout(GameObject root)
         {
             foreach (RectTransform rect in root.GetComponentsInChildren<RectTransform>(true))
@@ -97,6 +98,7 @@ namespace Asoyon.Editor
         private static void Player(GameObject root)
         {
             AsoConfig config = root.GetComponent<AsoConfig>();
+            config.theme = new AsoTheme();
             config.outputTexture = AsoAssets.Load<CustomRenderTexture>(AsoAssets.OutputTexture);
             config.globalTexture = AsoAssets.Load<CustomRenderTexture>(AsoAssets.GlobalTexture);
             config.rawTexture = AsoAssets.Load<CustomRenderTexture>(AsoAssets.RawTexture);
@@ -114,13 +116,13 @@ namespace Asoyon.Editor
             Dress(screen);
             screen.transform.localPosition = new Vector3(0f, ScreenHeight, 0f);
             Nest(root.transform, "Controls", Parts + "Controls.prefab");
-            // Out of sight until a VR player asks for it in the settings.
+            // Hidden until a VR player turns it on in the settings.
             Nest(root.transform, "Remote", Parts + "Remote.prefab");
             Transform debugPanel = Nest(Child(root, "Diagnostics").transform, "Debug Panel", Parts + "Debug Panel.prefab");
             if (debugPanel != null)
             {
                 ((RectTransform)debugPanel).pivot = Vector2.one;
-                // Left of the screen: the lists open on the right.
+                // Left of the screen, because the lists open on the right.
                 debugPanel.localPosition = new Vector3(-PackagedScreenWidth / 2f - 16f * AsoUiBuilder.DesktopScale, ScreenBottom + PackagedScreenHeight, 0f);
                 debugPanel.localScale = Vector3.one * AsoUiBuilder.DesktopScale;
                 AsoDebugPanelBuilder.Wire(root.GetComponentInChildren<AsoDiagnostics>(true), debugPanel.gameObject);
@@ -187,7 +189,7 @@ namespace Asoyon.Editor
             screen.transform.localScale = part.transform.localScale;
         }
 
-        // Puts a part under a parent. A plain object of that name, the stand-in of an unfinished part, gives its place to it.
+        // Replaces a plain object of that name, the placeholder of an unfinished part.
         public static Transform Nest(Transform parent, string name, string path)
         {
             GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -217,24 +219,19 @@ namespace Asoyon.Editor
             if (view != null) ViewLines(view, part);
         }
 
-        // The fullscreen view hangs its subtitles on a picture that is one unit high.
+        // The picture of the fullscreen view is one unit high, and the text is drawn after it.
         public static void ViewLines(Transform view, string part = AsoScreenEditor.OverlayPart)
         {
             Transform lines = Nest(view, AsoBakeText.OverlayName, part);
-            if (lines != null) lines.localScale = AssetDatabase.LoadAssetAtPath<GameObject>(part).transform.localScale / PackagedScreenHeight;
+            if (lines == null) return;
+            lines.localScale = AssetDatabase.LoadAssetAtPath<GameObject>(part).transform.localScale / PackagedScreenHeight;
+            lines.GetComponent<Canvas>().sortingOrder = AsoUiBuilder.OverlayOrder + 1;
         }
 
-        // The preset plays something before the creator adds videos.
+        // The presets play something before the creator adds videos.
         private static void WithPlaylist(GameObject root)
         {
-            Transform content = root.transform.Find("Content");
-            Transform holder = content.Find("Playlist");
-            if (holder == null)
-            {
-                holder = new GameObject("Playlist").transform;
-                holder.SetParent(content, false);
-            }
-            AsoPlaylist list = Need<AsoPlaylist>(holder.gameObject);
+            AsoPlaylist list = Need<AsoPlaylist>(Holder(root.transform.Find("Content"), "Playlist").gameObject);
             list.playlistName = "Blender films";
             list.entries = new[]
             {
@@ -267,7 +264,7 @@ namespace Asoyon.Editor
             // Clear of the side panel, which is a metre wide.
             SideScreen(root, "Screen Left", new Vector3(-4.1f, ScreenHeight, -0.9f), -35f);
             SideScreen(root, "Screen Right", new Vector3(4.1f, ScreenHeight, -0.9f), 35f);
-            // The left screen stands where the debug panel does in the other presets, so it goes above the middle one.
+            // The left screen takes the usual place of the debug panel, so the panel goes above the middle screen.
             RectTransform debugPanel = root.GetComponentsInChildren<RectTransform>(true).First(item => item.name == "Debug Panel");
             Vector2 size = debugPanel.rect.size * AsoUiBuilder.DesktopScale;
             debugPanel.localPosition = new Vector3(size.x / 2f, ScreenBottom + PackagedScreenHeight + 0.1f + size.y, 0f);
@@ -303,6 +300,16 @@ namespace Asoyon.Editor
             Transform controls = Child(root, "Controls").transform;
             controls.localPosition = new Vector3(0f, 1.3f - size.y / 2f, 0f);
             controls.localScale = Vector3.one * (size.x / PackagedScreenWidth);
+            Transform edge = Holder(screen.transform, "Controls Anchor");
+            edge.localPosition = new Vector3(0f, -0.5f, 0f);
+            Follow(controls, edge);
+
+            Transform audio = Child(root, "Audio").transform;
+            audio.localPosition = screen.transform.localPosition;
+            audio.Find("Left").localPosition = new Vector3(-size.x / 2f, 0f, 0f);
+            audio.Find("Right").localPosition = new Vector3(size.x / 2f, 0f, 0f);
+            audio.Find("Center").localPosition = Vector3.zero;
+            Follow(audio, screen.transform);
 
             BoxCollider collider = Need<BoxCollider>(screen);
             collider.size = new Vector3(1f, 1f, 0.03f);
@@ -318,7 +325,29 @@ namespace Asoyon.Editor
             Overlays(root);
         }
 
-        private static T Need<T>(GameObject target) where T : Component
+        // The follower stands exactly on its leader, so no offset has to deal with the uneven scale of the screen.
+        private static void Follow(Transform follower, Transform leader)
+        {
+            ParentConstraint constraint = Need<ParentConstraint>(follower.gameObject);
+            constraint.SetSources(new List<ConstraintSource> { new ConstraintSource { sourceTransform = leader, weight = 1f } });
+            constraint.translationOffsets = new Vector3[1];
+            constraint.rotationOffsets = new Vector3[1];
+            constraint.translationAtRest = follower.localPosition;
+            constraint.rotationAtRest = follower.localEulerAngles;
+            constraint.locked = true;
+            constraint.constraintActive = true;
+        }
+
+        private static Transform Holder(Transform parent, string name)
+        {
+            Transform holder = parent.Find(name);
+            if (holder != null) return holder;
+            holder = new GameObject(name).transform;
+            holder.SetParent(parent, false);
+            return holder;
+        }
+
+        internal static T Need<T>(GameObject target) where T : Component
         {
             T found = target.GetComponent<T>();
             return found != null ? found : target.AddComponent<T>();

@@ -15,17 +15,10 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // Parts/Debug Panel. The part is the view alone: Wire connects it to the
-    // AsoDiagnostics of the player it is placed in.
+    // Parts/Debug Panel holds only the view: Wire connects it to the AsoDiagnostics of its player.
     public static class AsoDebugPanelBuilder
     {
-        public const string PartPath = Pkg + "/Runtime/Prefabs/Parts/Debug Panel.prefab";
-
-        private const string Pkg = "Packages/io.github.y0f.asoyon";
-        private const string SheetPath = Pkg + "/Runtime/Textures/asoyon UI.png";
-        private const string MaterialPath = Pkg + "/Runtime/Materials/asoyon UI.mat";
-        private const string MediumPath = Pkg + "/Runtime/Fonts/asoyon Sans Medium.asset";
-        private const string SemiBoldPath = Pkg + "/Runtime/Fonts/asoyon Sans SemiBold.asset";
+        public const string PartPath = AsoAssets.Pkg + "/Runtime/Prefabs/Parts/Debug Panel.prefab";
 
         // The corners of the shapes in the sheet are 32 units wide.
         private const float SpriteRadius = 32f;
@@ -33,18 +26,13 @@ namespace Asoyon.Editor
         private const float RowPitch = 26f;
         private const float NoteSize = 17f;
         private const float LogPitch = 28f;
-        // The design is drawn by a browser, which rounds the baseline of this size up to a pixel.
+        // The design comes from a browser, which rounds the baseline of this size up to a pixel.
         private const float NoteRise = 1.5f;
         private const float HeaderHeight = 36f;
         // Line height of the interface fonts in em.
         private const float LineHeight = 1.3f;
 
-        private static readonly Color32 Panel = new Color32(0x23, 0x18, 0x29, 0xff);
-        private static readonly Color32 Key = new Color32(0x3d, 0x2c, 0x47, 0xff);
-        private static readonly Color32 Well = new Color32(0x16, 0x0f, 0x19, 0xff);
-        private static readonly Color32 Bright = new Color32(0xf5, 0xea, 0xf2, 0xff);
-        private static readonly Color32 Soft = new Color32(0xca, 0xba, 0xd2, 0xff);
-        private static readonly Color32 Accent = new Color32(0xff, 0x8f, 0xc0, 0xff);
+        private static readonly Color[] Palette = AsoPalette.Default();
 
         // In the order of AsoDiagnostics.groupTitles.
         private static readonly string[] Groups = { "Shared", "Local", "Scheduler", "Network", "Kernel" };
@@ -73,7 +61,7 @@ namespace Asoyon.Editor
             Debug.Log("[asoyon] Rebuilt " + PartPath);
         }
 
-        // Every reference of the behaviour to its panel, and the close key. Safe to repeat.
+        // Also wires the close key. Safe to repeat.
         public static void Wire(AsoDiagnostics diagnostics, GameObject panel)
         {
             Transform root = panel.transform;
@@ -84,6 +72,9 @@ namespace Asoyon.Editor
             diagnostics.groupNames = Array.ConvertAll(Groups, name => Text(root, name + "/Names"));
             diagnostics.groupValues = Array.ConvertAll(Groups, name => Text(root, name + "/Values"));
             diagnostics.logText = Text(root, "Log/Text");
+            diagnostics.palettes = AsoPalette.Choices(Palette);
+            diagnostics.paint = panel.GetComponentsInChildren<Graphic>(true);
+            diagnostics.paintToken = Array.ConvertAll(diagnostics.paint, graphic => Token(graphic.name));
             diagnostics.kernelGroup = (RectTransform)Child(root, "Kernel");
             diagnostics.rowHeight = RowPitch;
             diagnostics.vrScale = AsoUiBuilder.VrScale / AsoUiBuilder.DesktopScale;
@@ -105,83 +96,75 @@ namespace Asoyon.Editor
             area.sizeDelta = new Vector2(1280f, 936f);
             area.localScale = Vector3.one * 0.001f;
 
-            Canvas canvas = Need<Canvas>(root);
+            Canvas canvas = AsoPrefabBuilder.Need<Canvas>(root);
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1;
-            // The shader converts the colours: the canvas would keep eight bits of linear light and shift the dark tones.
+            // The shader converts the colours: the canvas stores eight bits of linear light, which shifts the dark tones.
             canvas.vertexColorAlwaysGammaSpace = true;
-            CanvasScaler scaler = Need<CanvasScaler>(root);
+            CanvasScaler scaler = AsoPrefabBuilder.Need<CanvasScaler>(root);
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.dynamicPixelsPerUnit = 1f;
-            Need<GraphicRaycaster>(root);
-            Need<VRCUiShape>(root);
-            // The SDK would add a collider of its own size at build; this one is the panel.
-            BoxCollider touch = Need<BoxCollider>(root);
+            AsoPrefabBuilder.Need<GraphicRaycaster>(root);
+            AsoPrefabBuilder.Need<VRCUiShape>(root);
+            // Without a collider the SDK adds one of its own size at build.
+            BoxCollider touch = AsoPrefabBuilder.Need<BoxCollider>(root);
             touch.isTrigger = true;
             touch.size = new Vector3(1280f, 936f, 1f);
             touch.center = new Vector3(-640f, -468f, 0f);
 
-            Shape(root, "round", Panel, 24f).raycastTarget = true;
-            Label(area, "Title", new Rect(32f, 20f, 400f, 64f), 28f, true, Bright, TextAlignmentOptions.Left, "Diagnostics");
-            Label(area, "Version", new Rect(660f, 20f - NoteRise, 500f, 64f), NoteSize, false, Soft, TextAlignmentOptions.Right, "");
+            Shape(root, "round", 24f).raycastTarget = true;
+            Label(area, "Title", new Rect(32f, 20f, 400f, 64f), 28f, true, TextAlignmentOptions.Left, "Diagnostics");
+            Label(area, "Version", new Rect(700f, 20f - NoteRise, 500f, 64f), NoteSize, false, TextAlignmentOptions.Right, "");
             Close(area);
             for (int i = 0; i < Groups.Length; i++) Group(area, Groups[i], GroupRects[i]);
 
             RectTransform log = Part(area, "Log", new Rect(32f, 596f, 1216f, 308f));
-            Shape(log.gameObject, "round", Well, 12f).raycastTarget = false;
-            Rows(log, "Text", new Rect(20f, 14f - NoteRise, 1176f, 280f), NoteSize, LogPitch, Soft, TextAlignmentOptions.TopLeft);
+            Rows(log, "Text", new Rect(0f, 14f - NoteRise, 1216f, 280f), NoteSize, LogPitch, TextAlignmentOptions.TopLeft);
 
             root.SetActive(false);
         }
 
         private static void Close(RectTransform area)
         {
-            RectTransform close = Part(area, "Close", new Rect(1176f, 20f, 72f, 64f));
-            Image key = Shape(close.gameObject, "round", Key, 14f);
-            key.raycastTarget = true;
-            RectTransform state = Part(close, "State", new Rect(0f, 0f, 72f, 64f));
-            Image ring = Shape(state.gameObject, "hover", Color.white, 14f);
+            // A bare key: the ink of its icon ends on the margin.
+            RectTransform close = Part(area, "Close", new Rect(1190f, 20f, 72f, 64f));
+            Shape(close.gameObject, "empty", 0f).raycastTarget = true;
+            RectTransform state = Part(close, "State", new Rect(33f, 7f, 50f, 50f));
+            Image ring = Shape(state.gameObject, "empty", 12f);
             ring.raycastTarget = false;
-            RectTransform icon = Part(close, "Icon", new Rect(22f, 18f, 28f, 28f));
-            Image mark = Shape(icon.gameObject, "remove", Bright, 0f);
+            RectTransform icon = Part(close, "Icon", new Rect(44f, 18f, 28f, 28f));
+            Image mark = Shape(icon.gameObject, "remove", 0f);
             mark.raycastTarget = false;
 
-            Button button = Need<Button>(close.gameObject);
-            button.targetGraphic = ring;
-            button.transition = Selectable.Transition.ColorTint;
+            Button button = AsoPrefabBuilder.Need<Button>(close.gameObject);
+            AsoUiPanel.Swap(button, ring, Sprite("field_ring"), Sprite("ring_pressed"));
             button.navigation = new Navigation { mode = Navigation.Mode.None };
-            Color none = Bright;
-            none.a = 0f;
-            button.colors = new ColorBlock
-            {
-                normalColor = none, highlightedColor = Bright, pressedColor = Accent, selectedColor = none, disabledColor = none, colorMultiplier = 1f,
-            };
         }
 
         private static void Group(RectTransform area, string name, Rect rect)
         {
             RectTransform group = Part(area, name, rect);
-            Label(group, "Title", new Rect(0f, 0f, rect.width, 32f), 19f, true, Bright, TextAlignmentOptions.Left, name);
+            Label(group, "Title", new Rect(0f, 0f, rect.width, 32f), 19f, true, TextAlignmentOptions.Left, name);
             float height = rect.height - HeaderHeight;
-            Rows(group, "Names", new Rect(0f, HeaderHeight, rect.width, height), RowSize, RowPitch, Soft, TextAlignmentOptions.TopLeft);
-            Rows(group, "Values", new Rect(0f, HeaderHeight, rect.width, height), RowSize, RowPitch, Bright, TextAlignmentOptions.TopRight);
+            Rows(group, "Names", new Rect(0f, HeaderHeight, rect.width, height), RowSize, RowPitch, TextAlignmentOptions.TopLeft);
+            Rows(group, "Values", new Rect(0f, HeaderHeight, rect.width, height), RowSize, RowPitch, TextAlignmentOptions.TopRight);
         }
 
-        private static void Rows(RectTransform parent, string name, Rect rect, float size, float pitch, Color32 color, TextAlignmentOptions align)
+        private static void Rows(RectTransform parent, string name, Rect rect, float size, float pitch, TextAlignmentOptions align)
         {
             // The extra space of a row belongs half above and half below its line.
             rect.y += (pitch - size * LineHeight) * 0.5f;
-            TextMeshProUGUI text = Label(parent, name, rect, size, false, color, align, "");
+            TextMeshProUGUI text = Label(parent, name, rect, size, false, align, "");
             text.lineSpacing = (pitch / size - LineHeight) * 100f;
         }
 
-        private static TextMeshProUGUI Label(RectTransform parent, string name, Rect rect, float size, bool bold, Color32 color, TextAlignmentOptions align, string sample)
+        private static TextMeshProUGUI Label(RectTransform parent, string name, Rect rect, float size, bool bold, TextAlignmentOptions align, string sample)
         {
             RectTransform part = Part(parent, name, rect);
-            TextMeshProUGUI text = Need<TextMeshProUGUI>(part.gameObject);
-            text.font = Load<TMP_FontAsset>(bold ? SemiBoldPath : MediumPath);
+            TextMeshProUGUI text = AsoPrefabBuilder.Need<TextMeshProUGUI>(part.gameObject);
+            text.font = AsoUiAssets.LoadFont("Sans", bold ? "SemiBold" : "Medium");
             text.fontSize = size;
-            text.color = color;
+            text.color = Palette[Token(name)];
             text.alignment = align;
             text.enableWordWrapping = false;
             text.overflowMode = TextOverflowModes.Overflow;
@@ -191,19 +174,40 @@ namespace Asoyon.Editor
             return text;
         }
 
-        private static Image Shape(GameObject target, string sprite, Color color, float radius)
+        private static Sprite Sprite(string name)
         {
-            Image image = Need<Image>(target);
-            image.sprite = AssetDatabase.LoadAllAssetsAtPath(SheetPath).OfType<Sprite>().FirstOrDefault(candidate => candidate.name == sprite);
-            if (image.sprite == null) throw new InvalidOperationException("No sprite " + sprite + " in " + SheetPath);
-            image.material = Load<Material>(MaterialPath);
-            image.color = color;
+            Sprite sprite = AssetDatabase.LoadAllAssetsAtPath(AsoUiAssets.SheetPath).OfType<Sprite>().FirstOrDefault(candidate => candidate.name == name);
+            if (sprite == null) throw new InvalidOperationException("No sprite " + name + " in " + AsoUiAssets.SheetPath);
+            return sprite;
+        }
+
+        private static Image Shape(GameObject target, string sprite, float radius)
+        {
+            Image image = AsoPrefabBuilder.Need<Image>(target);
+            image.sprite = Sprite(sprite);
+            image.material = AsoUiAssets.Load<Material>(AsoUiAssets.MaterialPath);
+            image.color = Palette[Token(target.name)];
             image.type = radius > 0f ? Image.Type.Sliced : Image.Type.Simple;
             image.pixelsPerUnitMultiplier = radius > 0f ? SpriteRadius / radius : 1f;
             return image;
         }
 
-        // x and y from the top left corner of the parent, as the design gives them.
+        private static int Token(string part)
+        {
+            switch (part)
+            {
+                case "State": return AsoUI.PAL_LIT;
+                case "Version":
+                case "Names":
+                case "Text": return AsoUI.PAL_SOFT;
+                case "Title":
+                case "Values":
+                case "Icon": return AsoUI.PAL_TEXT;
+                default: return AsoUI.PAL_PANEL;
+            }
+        }
+
+        // x and y are measured from the top left corner of the parent.
         private static RectTransform Part(RectTransform parent, string name, Rect rect)
         {
             Transform found = parent.Find(name);
@@ -214,19 +218,6 @@ namespace Asoyon.Editor
             part.anchoredPosition = new Vector2(rect.x, -rect.y);
             part.sizeDelta = rect.size;
             return part;
-        }
-
-        private static T Need<T>(GameObject target) where T : Component
-        {
-            T component = target.GetComponent<T>();
-            return component != null ? component : target.AddComponent<T>();
-        }
-
-        private static T Load<T>(string path) where T : Object
-        {
-            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (asset == null) throw new InvalidOperationException("Missing " + path);
-            return asset;
         }
 
         private static Transform Child(Transform root, string path)

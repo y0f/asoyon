@@ -10,8 +10,8 @@ using VRC.SDKBase;
 
 namespace Asoyon.Editor
 {
-    // Stands in for the player while the interface is rendered or tested: the read API returns what the scene sets, and
-    // every request is written down. The components are the real ones; only their methods are answered here.
+    // Stands in for the player when the interface is rendered or tested. The components are real, but their methods are patched:
+    // the read API returns what the scene sets, and every request is recorded.
     public sealed class AsoUiDouble : IDisposable
     {
         private const string PatchId = "io.github.y0f.asoyon.interface";
@@ -35,7 +35,7 @@ namespace Asoyon.Editor
         public readonly List<string> calls = new List<string>();
         public readonly HashSet<int> forbidden = new HashSet<int>();
         public int lastRequest;
-        // Every event that was put off, with its delay.
+        // Every delayed event, with its delay.
         public static readonly List<KeyValuePair<string, float>> Delayed = new List<KeyValuePair<string, float>>();
 
         private readonly Dictionary<string, object> values = new Dictionary<string, object>();
@@ -64,7 +64,7 @@ namespace Asoyon.Editor
             strings = host.AddComponent<AsoStrings>();
             strings.table = AsoLocFiles.LoadTable(AsoLocFiles.LocalizationPath, out strings.codes, out strings.names, out strings.draft);
             clientLanguage = language;
-            // A language that is still a draft is never chosen by itself.
+            // A draft language is never chosen automatically.
             if (strings.Language != language && !strings._SetLanguage(language)) throw new ArgumentException("No language " + language);
             foreach (object part in new object[] { player, player.queueStore, player.historyStore, player.content, player.titles, subtitles, diagnostics }) Owners[part] = this;
 
@@ -108,7 +108,7 @@ namespace Asoyon.Editor
             public string title, language, url;
         }
 
-        // Like the real store, which keeps the entry that plays and counts and lists only the others.
+        // Like the real store, this counts and lists only the entries that are not playing.
         public void Queue(params Entry[] entries)
         {
             Entry[] Waiting() => entries.Where(e => !e.id.Equals(this["AsoQueueStore.PlayingId"])).ToArray();
@@ -156,7 +156,7 @@ namespace Asoyon.Editor
             return from != null && i < from.Length ? from[i] : missing;
         }
 
-        // Subtitle tracks: a label and who added it, 0 for a track of the playlist.
+        // The value of a track is who added it, 0 for a track of the playlist.
         public void Tracks(params KeyValuePair<string, int>[] tracks)
         {
             this["AsoSubtitles.TrackCount"] = tracks.Length;
@@ -255,6 +255,7 @@ namespace Asoyon.Editor
         private static bool Read2<A, B, T>(object __instance, MethodBase __originalMethod, A __0, B __1, ref T __result) { return Give(__instance, __originalMethod, ref __result, __0, __1); }
         private static bool Read3<A, B, C, T>(object __instance, MethodBase __originalMethod, A __0, B __1, C __2, ref T __result) { return Give(__instance, __originalMethod, ref __result, __0, __1, __2); }
         private static bool Read4<A, B, C, D, T>(object __instance, MethodBase __originalMethod, A __0, B __1, C __2, D __3, ref T __result) { return Give(__instance, __originalMethod, ref __result, __0, __1, __2, __3); }
+        private static bool Read6<A, B, C, D, E, F, T>(object __instance, MethodBase __originalMethod, A __0, B __1, C __2, D __3, E __4, F __5, ref T __result) { return Give(__instance, __originalMethod, ref __result, __0, __1, __2, __3, __4, __5); }
 
         private static bool FindPlayer(int __0, ref VRCPlayerApi __result)
         {
@@ -329,7 +330,7 @@ namespace Asoyon.Editor
             return false;
         }
 
-        // A request returns its id. The read API has no other method with an int, apart from these.
+        // Every other method of the player that returns an int returns a request id.
         private static bool IsRequest(MethodBase method)
         {
             return method.DeclaringType == typeof(AsoPlayer) && !method.IsSpecialName && ((MethodInfo)method).ReturnType == typeof(int)

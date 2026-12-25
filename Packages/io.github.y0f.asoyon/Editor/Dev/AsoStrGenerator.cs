@@ -66,7 +66,7 @@ namespace Asoyon.Editor
                 text.Append("        public const int ").Append(AsoLocFiles.ConstName(entry.Value)).Append(" = ").Append(entry.Key).Append(";\n");
             }
 
-            // The key of every id, for the bake and the validator. UdonSharp allows no static field, and no program needs this one.
+            // For the bake and the validator. UdonSharp allows no static field.
             text.Append("\n#if !COMPILER_UDONSHARP\n        public static readonly string[] Keys =\n        {\n");
             for (int index = 0; index < count; index++)
             {

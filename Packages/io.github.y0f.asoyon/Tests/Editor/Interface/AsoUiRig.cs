@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // The real prefab with a player double behind it.
+    // The real prefab with a stand-in for the player.
     public abstract class AsoUiRig
     {
         protected const int Me = 1;
@@ -84,7 +84,7 @@ namespace Asoyon.Tests
             twin.Queue(ids.Select(id => new AsoUiDouble.Entry { id = id, title = "Entry " + id, addedBy = id % 2 == 0 ? Other : Me }).ToArray());
         }
 
-        // Draws after a change of the media, which redraws everything.
+        // A media change redraws everything.
         protected void Draw()
         {
             ui.OnAsoMediaChanged(twin.player);
@@ -120,14 +120,20 @@ namespace Asoyon.Tests
             return ui.texts[ui.Slot * AsoUI.T_COUNT + id].text;
         }
 
-        // The line that shows: the one-line status, or the one with an icon and two lines.
+        // The status is shown as one line, or as an icon with two lines.
         protected string Status()
         {
             AsoUiExample.Settle(ui);
             int at = ui.Slot * AsoUI.T_COUNT;
             TextMeshProUGUI two = ui.texts[at + AsoUI.T_STATUS_LONG];
             string shown = two != null && two.gameObject.activeSelf ? two.text : ui.texts[at + AsoUI.T_STATUS].text;
-            return shown.Replace("<font-weight=600>", "").Replace("\u00A0", " ");
+            return Words(shown).Replace("\u00A0", " ");
+        }
+
+        // Without the tag that makes a text bold.
+        protected static string Words(string text)
+        {
+            return text.Replace("<font-weight=600>", "");
         }
 
         protected string Said(int id)

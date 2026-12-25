@@ -68,6 +68,8 @@ namespace Asoyon.Tests.Sim
 
         protected override string Failure(string profile)
         {
+            // The sweep is the same under every name, so it runs once, in the job of its own profile.
+            if (profile != "wrap") Assert.Ignore("I12 is checked in the wrap profile");
             return SimProperty.Failure("wrap", 0);
         }
 

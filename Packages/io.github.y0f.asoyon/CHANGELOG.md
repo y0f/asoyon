@@ -7,6 +7,7 @@ All notable changes to this package are listed here. The format follows [Keep a 
 ### Added
 
 - A video player that keeps everyone in a world in sync, with controls for desktop, VR and phones in 19 languages.
+- Four colour themes or your own colours, and a dark and a light one that each viewer can choose.
 - Playlists, a shared queue, history, repeat, shuffle, A-B loop and playback speed.
 - Unity and AVPro backends, with a second link per video for Quest and phones.
 - Subtitles from `.srt` and `.vtt` files or from a link.
@@ -16,4 +17,4 @@ All notable changes to this package are listed here. The format follows [Keep a 
 - Set-up for AudioLink, LTCGI, VRC Light Volumes and VRSL.
 - Listeners, hooks, link filters and an Udon Graph bridge for your own scripts.
 - A check of the scene before every build, and page links such as YouTube in the editor's play mode.
-- The demo scene, a lounge high above a neon city.
+- The demo scene, a neon-lit room high above a rainy city.

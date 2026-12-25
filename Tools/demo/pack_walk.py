@@ -10,10 +10,12 @@ from pathlib import Path
 from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent.parent
-# None keeps every pixel as it is: the light map holds numbers, not a picture.
-QUALITY = {"atlas": 90, "view": 88, "room": 86, "room-dark": 86, "film": 90, "controls": 92, "light": None}
+# None keeps every pixel as it is: the light map holds numbers, not a picture, and lossy WebP halves the colour of sharp edges.
+QUALITY = {"atlas": 90, "view": 88, "room": 86, "room-dark": 86, "film": None, "controls": None, "light": None}
+# AsoDemoWeb.cs writes these at half their size, and at their own under the second name.
+SHARP = {"atlas": None, "view": None, "room": 86, "room-dark": 86, "controls": None}
 
-for name, quality in QUALITY.items():
+for name, quality in list(QUALITY.items()) + [(f"{name}-sharp", quality) for name, quality in SHARP.items()]:
     picture = Image.open(REPO / "Library" / "Walk" / f"{name}.png")
     if picture.mode == "RGBA" and picture.getextrema()[3][0] == 255:
         picture = picture.convert("RGB")

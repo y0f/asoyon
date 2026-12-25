@@ -27,6 +27,9 @@ namespace Asoyon.Editor
         private static Vector2 lightShare;
         // The room shader limits strong light softly, so more than this looks the same.
         private const float LightLimit = 8f;
+        // Every picture but the light map and the film comes twice: at half its size, which is enough to show the room at once
+        // and all a phone gets, and under this name at the size the room uses.
+        private const string Sharp = "-sharp";
         private const int ControlsWide = 2048;
 
         [Serializable]
@@ -35,6 +38,8 @@ namespace Asoyon.Editor
             public string shapesFile = "room.bin";
             public List<Shape> shapes = new List<Shape>();
             public string[] pictures = { "atlas", "view", "room", "room-dark", "light", "film", "controls" };
+            // In the order the page fetches them.
+            public string[] sharp = { "controls", "atlas", "view", "room", "room-dark" };
             // The light map holds the square root of the light, as a share of this.
             public float lightRange;
             public Vector3 spawn;
@@ -101,12 +106,12 @@ namespace Asoyon.Editor
             }
 
             Material floor = room.transform.Find("Floor").GetComponent<MeshRenderer>().sharedMaterial;
-            Picture(floor.GetTexture("_Atlas"), "atlas", 2048, 2048);
-            Picture(RenderSettings.skybox.GetTexture("_View"), "view", 4096, 1024);
-            Picture(floor.GetTexture("_Room"), "room", 1536, 256);
-            Picture(floor.GetTexture("_RoomDark"), "room-dark", 1536, 256);
+            Picture(floor.GetTexture("_Atlas"), "atlas");
+            Picture(RenderSettings.skybox.GetTexture("_View"), "view");
+            Picture(floor.GetTexture("_Room"), "room");
+            Picture(floor.GetTexture("_RoomDark"), "room-dark");
             string film = Environment.GetEnvironmentVariable("ASOYON_WALK_FILM");
-            Picture(string.IsNullOrEmpty(film) ? AsoDemoBuilder.Folder + "/States/asoyon Standby.png" : film, "film", 1920, 1080);
+            Picture(string.IsNullOrEmpty(film) ? AsoDemoBuilder.Folder + "/States/asoyon Standby.png" : film, "film", 1);
             manifest.lightRange = Light(baked);
 
             manifest.screen = new Card { center = floor.GetVector("_ScreenCenter"), right = floor.GetVector("_ScreenRight"), up = floor.GetVector("_ScreenUp") };
@@ -242,17 +247,19 @@ namespace Asoyon.Editor
             return channel;
         }
 
-        private static void Picture(Texture texture, string name, int wide, int high)
+        private static void Picture(Texture texture, string name)
         {
-            Picture(AssetDatabase.GetAssetPath(texture), name, wide, high);
+            string path = AssetDatabase.GetAssetPath(texture);
+            Picture(path, name, 2);
+            Picture(path, name + Sharp, 1);
         }
 
-        // From the file, not from the compressed texture. Each size is the source or half of it, so one bilinear sample is the mean of four pixels.
-        private static void Picture(string path, string name, int wide, int high)
+        // From the file, not from the compressed texture. At half the size one bilinear sample is the mean of four pixels.
+        private static void Picture(string path, string name, int smaller)
         {
             Texture2D source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             source.LoadImage(File.ReadAllBytes(path));
-            Save(Read(source, wide, high, RenderTextureReadWrite.sRGB, TextureFormat.RGBA32), name);
+            Save(Read(source, source.width / smaller, source.height / smaller, RenderTextureReadWrite.sRGB, TextureFormat.RGBA32), name);
             Object.DestroyImmediate(source);
         }
 
@@ -386,8 +393,6 @@ namespace Asoyon.Editor
             Card card = new Card { center = (corners[0] + corners[2]) / 2f, right = (corners[3] - corners[0]) / 2f, up = (corners[1] - corners[0]) / 2f };
             Vector3 front = Vector3.Cross(card.up, card.right).normalized;
 
-            int high = Mathf.RoundToInt(ControlsWide * card.up.magnitude / card.right.magnitude);
-            RenderTexture target = new RenderTexture(ControlsWide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             Camera camera = new GameObject("Eye").AddComponent<Camera>();
             camera.transform.SetPositionAndRotation(card.center + front, Quaternion.LookRotation(-front, card.up));
             camera.orthographic = true;
@@ -397,6 +402,17 @@ namespace Asoyon.Editor
             camera.farClipPlane = 1.5f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.allowHDR = false;
+            Draw(camera, "controls", ControlsWide, card);
+            Draw(camera, "controls" + Sharp, ControlsWide * 2, card);
+            Object.DestroyImmediate(camera.gameObject);
+            twin.Dispose();
+            return card;
+        }
+
+        private static void Draw(Camera camera, string name, int wide, Card card)
+        {
+            int high = Mathf.RoundToInt(wide * card.up.magnitude / card.right.magnitude);
+            RenderTexture target = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             camera.targetTexture = target;
             Color[][] seen = new Color[2][];
             for (int i = 0; i < 2; i++)
@@ -408,9 +424,7 @@ namespace Asoyon.Editor
                 Object.DestroyImmediate(read);
             }
             camera.targetTexture = null;
-            Object.DestroyImmediate(camera.gameObject);
             Object.DestroyImmediate(target);
-            twin.Dispose();
 
             Color[] pixels = new Color[seen[0].Length];
             for (int i = 0; i < pixels.Length; i++)
@@ -420,10 +434,9 @@ namespace Asoyon.Editor
                 Color paint = cover > 0f ? new Color(black.r / cover, black.g / cover, black.b / cover).gamma : Color.black;
                 pixels[i] = new Color(paint.r, paint.g, paint.b, cover);
             }
-            Texture2D picture = new Texture2D(ControlsWide, high, TextureFormat.RGBA32, false);
+            Texture2D picture = new Texture2D(wide, high, TextureFormat.RGBA32, false);
             picture.SetPixels(pixels);
-            Save(picture, "controls");
-            return card;
+            Save(picture, name);
         }
     }
 }

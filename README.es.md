@@ -23,6 +23,14 @@
 - Controles propios para escritorio, VR y móviles, en 19 idiomas. Solo el inglés está revisado. Los demás son borradores que cada espectador puede elegir en los ajustes.
 - Una revisión de la escena antes de cada build. Cada mensaje tiene un código y [una página que lo explica](docs/codes.md).
 
+## ¿Por qué asoyon?
+
+- **No se detiene.** Cuando se va la persona que lleva el tiempo, otra toma el relevo. Un vídeo que falla para un espectador se vuelve a cargar solo mientras los demás siguen viendo.
+- **Todos pueden verlo.** Un segundo enlace por vídeo para Quest y móviles, controles propios para escritorio, VR y móviles, y subtítulos en el idioma que elige cada espectador. [Subtítulos](docs/subtitles.md)
+- **Encuentras los errores antes que tus visitantes.** La escena se revisa antes de cada compilación, a menudo con un botón que corrige el problema. [Mensajes](docs/codes.md)
+- **Sirve para mundos grandes.** Quien está fuera de una sala no carga nada, las listas de miles de pistas tienen búsqueda y cada una de las 24 acciones tiene su propio nivel de permiso. [Permisos](docs/permissions.md)
+- **Está probado.** Más de 3.900 pruebas automáticas, muchas en una sala simulada con retardo, gente que llega tarde y gente que se va.
+
 ## Temas
 
 Elige uno de los cuatro temas en el inspector o define tres colores propios. Cada espectador puede cambiar a oscuro o claro en los ajustes.

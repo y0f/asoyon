@@ -23,6 +23,14 @@
 - Separate controls for desktop, VR and phones, in 19 languages. English is reviewed. The other languages are drafts that a viewer can choose in the settings.
 - A check of your scene before every build. Each message has a code and [a page that explains it](docs/codes.md).
 
+## Why asoyon?
+
+- **It keeps playing.** When the person who keeps the time leaves, someone else takes over. A video that fails for one viewer is tried again by itself while the others watch on.
+- **Everyone can watch.** A second link per video for Quest and phones, separate controls for desktop, VR and phones, and subtitles in the language each viewer picks. [Subtitles](docs/subtitles.md)
+- **You find mistakes before your visitors do.** Your scene is checked before every build, often with a button that fixes the problem. [Messages](docs/codes.md)
+- **It fits large worlds.** Viewers outside a room load nothing, playlists of thousands of tracks can be searched, and each of 24 actions has its own permission level. [Permissions](docs/permissions.md)
+- **It is tested.** More than 3,900 automated tests, many of them in a simulated room with lag, late joiners and people who leave.
+
 ## Themes
 
 Choose one of four themes in the inspector, or set three colours of your own. Every viewer can switch to dark or light in the settings.

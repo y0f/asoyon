@@ -95,6 +95,23 @@ namespace Asoyon.Tests
             return texture;
         }
 
+        // Lines of one texel, alternating between two values.
+        private Texture2D Lines(int size, byte even, byte odd, bool rows, bool linear, FilterMode filter)
+        {
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false, linear);
+            Color32[] pixels = new Color32[size * size];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte value = (rows ? i / size : i % size) % 2 == 0 ? even : odd;
+                pixels[i] = new Color32(value, value, value, 255);
+            }
+            texture.SetPixels32(pixels);
+            texture.filterMode = filter;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.Apply();
+            return texture;
+        }
+
         private void Frame(int width, int height, bool linear)
         {
             if (target != null) Object.DestroyImmediate(target);
@@ -111,10 +128,12 @@ namespace Asoyon.Tests
             RenderTexture.active = null;
         }
 
-        // Draws the Direct screen of the rig head-on, so that the picture fills the target.
-        private void RenderScreen(int width, int height)
+        // Draws the Direct screen of the rig head-on, so that the picture fills the target. The shift moves the camera right and up, in pixels.
+        private void RenderScreen(int width, int height, float shift = 0f, int samples = 1)
         {
             Frame(width, height, false);
+            target.antiAliasing = samples;
+            camera.allowMSAA = samples > 1;
             Transform quad = rig.Direct.transform;
             quad.gameObject.layer = Layer;
             quad.position = Vector3.zero;
@@ -122,7 +141,7 @@ namespace Asoyon.Tests
             quad.localScale = new Vector3(width / (float)height, 1f, 1f);
             camera.orthographic = true;
             camera.orthographicSize = 0.5f;
-            camera.transform.SetPositionAndRotation(new Vector3(0f, 0f, -1f), Quaternion.identity);
+            camera.transform.SetPositionAndRotation(new Vector3(shift / height, shift / height, -1f), Quaternion.identity);
             camera.targetTexture = target;
             camera.Render();
             camera.targetTexture = null;
@@ -285,6 +304,128 @@ namespace Asoyon.Tests
             rig.Direct.sharedMaterial.SetFloat("_AsoEmission", 0.5f);
             RenderScreen(32, 32);
             AssertColour(new Color32(137, 137, 137, 255), 0.5f, 0.5f, "half brightness and half emission");
+            Object.DestroyImmediate(white);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void AMinifiedFinePatternIsAveragedInLinearLight(bool rows, bool gamma)
+        {
+            Texture2D lines = Lines(256, 0, 255, rows, gamma, FilterMode.Point);
+            output.screenFit[0] = AsoK.FIT_STRETCH;
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(lines, false, gamma, 256, 256);
+            RenderScreen(100, 100);
+            // One to three of the four samples are white: 137, 188 or 225.
+            foreach (Color32 seen in readback.GetPixels32()) Assert.That(seen.r, Is.InRange(130, 230));
+            Object.DestroyImmediate(lines);
+        }
+
+        [TestCase(1)]
+        [TestCase(12)]
+        public void APictureAtItsOwnSizeOrLargerIsPlainBilinear(int scale)
+        {
+            Texture2D lines = Lines(8, 100, 200, false, true, FilterMode.Bilinear);
+            output.screenFit[0] = AsoK.FIT_STRETCH;
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(lines, false, false, 8, 8);
+            RenderScreen(8 * scale, 8 * scale);
+            for (int x = 0; x < readback.width; x++)
+            {
+                float texel = Mathf.Clamp((x + 0.5f) / scale - 0.5f, 0f, 7f);
+                float value = Mathf.Lerp(100f, 200f, Mathf.PingPong(texel, 1f)) / 255f;
+                float expected = Mathf.LinearToGammaSpace(value) * 255f;
+                Assert.AreEqual(expected, ((Color32)readback.GetPixel(x, readback.height / 2)).r, Tolerance, "column " + x);
+            }
+            Object.DestroyImmediate(lines);
+        }
+
+        [Test]
+        public void AMinifiedEyeDoesNotReachTheOtherEye()
+        {
+            Texture2D eyes = new Texture2D(256, 128, TextureFormat.RGBA32, false);
+            Color32[] pixels = new Color32[256 * 128];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = i % 256 < 128 ? White : Red;
+            eyes.SetPixels32(pixels);
+            eyes.Apply();
+            output._SetVideoMode(AsoK.STEREO_SBS, false, AsoK.PROJECTION_FLAT);
+            output.screenFit[0] = AsoK.FIT_STRETCH;
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(eyes, false, false, 256, 128);
+            // The last column is a tenth of a pixel from the edge, so some of its samples lie past it.
+            RenderScreen(40, 40, 0.4f);
+            AssertColour(White, 0.99f, 0.5f, "right edge of the left eye");
+            Object.DestroyImmediate(eyes);
+        }
+
+        // The picture ends a quarter of a pixel past or before the middle of the checked pixel.
+        [TestCase(1f, 101, 101, 50, 25, 225)]
+        [TestCase(1f, 101, 101, 50, 75, 225)]
+        [TestCase(4f, 203, 50, 50, 25, 137)]
+        [TestCase(4f, 203, 50, 152, 25, 137)]
+        public void TheEdgeBetweenThePictureAndABarIsSoft(float screenAspect, int width, int height, int x, int y, int expected)
+        {
+            Texture2D white = Solid(255, false);
+            output.screenFit[0] = AsoK.FIT_CONTAIN;
+            output.screenAspect[0] = screenAspect;
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(white, false, false, 64, 32);
+            RenderScreen(width, height);
+            Assert.AreEqual(expected, ((Color32)readback.GetPixel(x, y)).r, Tolerance);
+            Object.DestroyImmediate(white);
+        }
+
+        [Test]
+        public void TheEdgeOfTheStateTextureIsSoft()
+        {
+            output.screenAspect[0] = 1f;
+            output._SetState(AsoK.OUT_ERROR);
+            RenderScreen(98, 98);
+            Assert.That(((Color32)readback.GetPixel(49, 21)).r, Is.InRange(140, 165));
+            Assert.AreEqual(0, ((Color32)readback.GetPixel(49, 20)).r);
+        }
+
+        // An aspect that was measured from a mesh is never exact.
+        [TestCase(1f)]
+        [TestCase(1.0001f)]
+        [TestCase(0.9999f)]
+        public void APictureWithoutBarsIsFullyBrightAtTheEdgeOfTheScreen(float rounding)
+        {
+            Texture2D white = Solid(255, false);
+            output.screenFit[0] = AsoK.FIT_CONTAIN;
+            output.screenAspect[0] = 16f / 9f * rounding;
+            output._SetState(AsoK.OUT_PLAYING);
+            output._SetSource(white, false, false, 1920, 1080);
+            // Both edges are a tenth of a pixel from the middle of a pixel.
+            RenderScreen(160, 90, 0.4f);
+            AssertColour(White, 0.999f, 0.5f, "right edge");
+            AssertColour(White, 0.5f, 0.999f, "top edge");
+            RenderScreen(160, 90, -0.4f);
+            AssertColour(White, 0f, 0.5f, "left edge");
+            AssertColour(White, 0.5f, 0f, "bottom edge");
+            Object.DestroyImmediate(white);
+        }
+
+        // With MSAA the edge of the mesh also draws pixels whose middle lies just outside it, so outside the picture.
+        [TestCase(AsoK.OUT_PLAYING)]
+        [TestCase(AsoK.OUT_ERROR)]
+        public void APictureWithoutBarsHasNoDarkLineWithMsaa(int state)
+        {
+            Texture2D white = Solid(255, false);
+            Fill((Texture2D)rig.StateTextures[AsoK.TEX_ERROR], White);
+            camera.backgroundColor = Color.white;
+            output.screenFit[0] = AsoK.FIT_CONTAIN;
+            output.screenAspect[0] = 16f / 9f;
+            output._SetState(state);
+            output._SetSource(white, false, false, 1920, 1080);
+            RenderScreen(160, 90, 0.6f, 4);
+            AssertColour(White, 0.999f, 0.5f, "right edge");
+            AssertColour(White, 0.5f, 0.999f, "top edge");
+            RenderScreen(160, 90, -0.6f, 4);
+            AssertColour(White, 0f, 0.5f, "left edge");
+            AssertColour(White, 0.5f, 0f, "bottom edge");
             Object.DestroyImmediate(white);
         }
 

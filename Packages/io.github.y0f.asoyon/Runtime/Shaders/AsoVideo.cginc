@@ -18,6 +18,14 @@ float _AsoBrightness;
 #define ASO_FIT_COVER 1
 #define ASO_FIT_STRETCH 2
 
+// Texels per pixel above which one sample is not enough. On Quest it is two, the most a bilinear sample covers,
+// so that only a screen that is small or slanted in view, and not one that fills it, pays for four samples.
+#if defined(SHADER_API_MOBILE)
+#define ASO_ONE_SAMPLE 2
+#else
+#define ASO_ONE_SAMPLE 1
+#endif
+
 float3 AsoSRGBToLinear(float3 c)
 {
     return c <= 0.04045 ? c / 12.92 : pow((abs(c) + 0.055) / 1.055, 2.4);
@@ -44,8 +52,17 @@ float AsoInside(float2 uv)
     return s.x * s.y;
 }
 
-// uv is upright; rect selects the eye (scale xy, offset zw) inside the frame.
-float3 AsoVideoGrad(float2 uv, float4 rect, float2 dx, float2 dy)
+// AsoInside with an edge of one pixel. corner is the picture uv of the surface uv 0.
+float AsoInsideSoft(float2 uv, float2 corner)
+{
+    // Without a bar the edge of the mesh ends the picture, and MSAA draws up to half a pixel past it, so the edge
+    // moves out by a pixel. The margin absorbs the rounding of a measured aspect.
+    float2 shift = corner < -0.001 ? 0.5 : 1.5;
+    float2 s = saturate(min(uv, 1 - uv) / max(fwidth(uv), 1e-6) + shift);
+    return s.x * s.y;
+}
+
+float3 AsoVideoSample(float2 uv, float4 rect, float2 dx, float2 dy)
 {
     float2 st = uv * rect.xy + rect.zw;
     // Half a texel inside the rect, so bilinear taps never reach the other eye or the wrapped edge.
@@ -57,6 +74,35 @@ float3 AsoVideoGrad(float2 uv, float4 rect, float2 dx, float2 dy)
     return c;
 }
 
+// uv is upright; rect selects the eye (scale xy, offset zw) inside the frame.
+float3 AsoVideoGrad(float2 uv, float4 rect, float2 dx, float2 dy)
+{
+    float2 size = rect.xy * _MainTex_TexelSize.zw;
+    float texels = sqrt(max(dot(dx * size, dx * size), dot(dy * size, dy * size)));
+    // The samples move apart gradually, so a slanted screen shows no line where they start.
+    float spread = saturate(texels - ASO_ONE_SAMPLE);
+    float3 c;
+    UNITY_BRANCH
+    if (spread > 0)
+    {
+        float2 x = dx * spread * 0.125;
+        float2 y = dy * spread * 0.125;
+        // Each sample covers half the pixel, which matters for a source with mipmaps.
+        dx *= 1 - 0.5 * spread;
+        dy *= 1 - 0.5 * spread;
+        c = AsoVideoSample(uv + x + 3 * y, rect, dx, dy);
+        c += AsoVideoSample(uv + 3 * x - y, rect, dx, dy);
+        c += AsoVideoSample(uv - x - 3 * y, rect, dx, dy);
+        c += AsoVideoSample(uv - 3 * x + y, rect, dx, dy);
+        c *= 0.25;
+    }
+    else
+    {
+        c = AsoVideoSample(uv, rect, dx, dy);
+    }
+    return c;
+}
+
 float3 AsoVideo(float2 uv, float4 rect)
 {
     return AsoVideoGrad(uv, rect, ddx(uv), ddy(uv));
@@ -65,11 +111,11 @@ float3 AsoVideo(float2 uv, float4 rect)
 float3 AsoPicture(float2 uv, float surface, float fit, float4 rect)
 {
     float2 p = AsoFit(uv, _AsoVideoAspect, surface, fit);
-    float3 video = AsoVideo(p, rect) * AsoInside(p);
+    float3 video = AsoVideo(p, rect) * AsoInsideSoft(p, AsoFit(0, _AsoVideoAspect, surface, fit));
 
     float stateAspect = _AsoStateTex_TexelSize.z * _AsoStateTex_TexelSize.y;
     float2 s = AsoFit(uv, stateAspect, surface, ASO_FIT_CONTAIN);
-    float3 state = tex2D(_AsoStateTex, s).rgb * AsoInside(s);
+    float3 state = tex2D(_AsoStateTex, s).rgb * AsoInsideSoft(s, AsoFit(0, stateAspect, surface, ASO_FIT_CONTAIN));
 
     float3 c = _AsoState < 0.5 ? video : (_AsoState < 1.5 ? state : 0);
     return c * _AsoBrightness;

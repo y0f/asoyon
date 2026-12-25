@@ -192,7 +192,7 @@ class WalkTest(unittest.TestCase):
 
     def test_the_folder_holds_what_the_room_names_and_nothing_else(self):
         self.assertLessEqual(set(self.manifest["sharp"]), set(self.manifest["pictures"]))
-        self.assertEqual({path.name for path in site.WALK.iterdir()}, self.first | self.sharp | {"walk.css", "y0f.js", "src"})
+        self.assertEqual({path.name for path in site.WALK.iterdir()}, self.first | self.sharp | {"walk.css", "y0f.js", "src", "dreamland.mp3"})
         self.assertEqual({path.name for path in bundle_walk.SOURCES.iterdir()}, set(self.scripts))
 
     def test_the_sources_name_their_licence(self):
@@ -252,7 +252,7 @@ class WalkTest(unittest.TestCase):
         size = lambda names: sum((site.WALK / name).stat().st_size for name in names)
         scripts = size(["y0f.js", "walk.css"]) + (site.REPO / ".github" / "demo.jpg").stat().st_size
         self.assertLessEqual(scripts + size(self.first), self.FIRST)
-        self.assertLessEqual(scripts + size(self.first) + size(self.sharp), self.BUDGET)
+        self.assertLessEqual(scripts + size(self.first) + size(self.sharp) + size(["dreamland.mp3"]), self.BUDGET)
 
 
 if __name__ == "__main__":

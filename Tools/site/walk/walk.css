@@ -7,8 +7,8 @@
 .walk-bar .brand { margin-right: auto; font-size: 1.05rem; }
 .walk-by { margin: 0; color: var(--muted); }
 .walk-by a { color: var(--ink); }
-.walk-full { padding: .3rem .8rem; border: 0; border-radius: 6px; background: var(--key); color: var(--ink); font: inherit; cursor: pointer; }
-.walk-full:hover { background: var(--line); }
+.walk-full, .walk-sound { padding: .3rem .8rem; border: 0; border-radius: 6px; background: var(--key); color: var(--ink); font: inherit; cursor: pointer; }
+.walk-full:hover, .walk-sound:hover { background: var(--line); }
 
 /* The colours below lie on the picture of the room, so they are the same in the light theme. Two quick taps are two uses of
    something in the room and select no words. */

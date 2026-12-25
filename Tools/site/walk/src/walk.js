@@ -25,6 +25,8 @@ const tip = box.querySelector('.walk-tip');
 const lamp = box.querySelector('.walk-light');
 const hop = box.querySelector('.walk-jump');
 const full = document.querySelector('.walk-full');
+const sound = document.querySelector('.walk-sound');
+const music = Object.assign(new Audio(), { loop: true, volume: 0.25, preload: 'none' });
 const touch = matchMedia('(pointer: coarse)').matches;
 
 // ?view=x,y,z,x,y,z,angle,light,seconds shows one still and nothing else: from where, at what, how wide in degrees, the state of
@@ -64,6 +66,11 @@ function paced() {
 
 async function begin() {
   start.disabled = true;
+  // A browser lets sound start only from the click itself, so not after the room has loaded.
+  if (!still) {
+    music.src = new URL('walk/dreamland.mp3', location.href).href;
+    if (localStorage.getItem('walk-sound') !== 'off') music.play().catch(() => {});
+  }
   start.textContent = 'Loading the room';
   let room, pace;
   try {
@@ -264,6 +271,22 @@ function run(room, pace) {
       }
     });
   }
+
+  sound.hidden = false;
+  const said = () => sound.textContent = music.paused ? 'Sound on' : 'Sound off';
+  music.addEventListener('play', said);
+  music.addEventListener('pause', said);
+  said();
+  sound.addEventListener('click', event => {
+    localStorage.setItem('walk-sound', music.paused ? 'on' : 'off');
+    if (music.paused) music.play().catch(() => {});
+    else music.pause();
+    back(event);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) music.pause();
+    else if (localStorage.getItem('walk-sound') !== 'off') music.play().catch(() => {});
+  });
 
   if (document.fullscreenEnabled) {
     full.hidden = false;

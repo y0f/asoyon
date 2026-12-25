@@ -681,6 +681,23 @@ namespace Asoyon.Tests
             r.ExpectCount(AsoK.CMD_SEND_REPORT, 1);
         }
 
+        [TestCase(AsoK.L_RETRY_WAIT)]
+        [TestCase(AsoK.L_WAIT_SLOT)]
+        public void ARearmThatArrivesWithTheEndOfTheMediaIsAnsweredByAClientThatGaveUpAndStillTried(int local)
+        {
+            SyncRig r = Client(local, 100.0, 0.0);
+            r.I[AsoK.I_REPORT_STATE] = AsoK.REP_FAILED;
+            r.I[AsoK.I_REPORT_VALUE] = AsoK.FAIL_PLAYER;
+            r.I[AsoK.I_LOCAL_FAIL_CLASS] = AsoK.FAIL_PLAYER;
+            r.I[AsoK.I_PHASE] = AsoK.PHASE_ENDED;
+            r.I[AsoK.I_RELOAD_SEQ] = 5;
+            AsoSync.ApplyCore(r.Bag, false, false);
+            r.ExpectNone(AsoK.CMD_LOAD_REQUEST);
+            Assert.AreEqual(AsoK.L_STOPPED, r.Local);
+            Assert.AreEqual(AsoK.REP_FAILED, r.I[AsoK.I_REPORT_STATE]);
+            r.ExpectCount(AsoK.CMD_SEND_REPORT, 1);
+        }
+
         [Test]
         public void AStoppedClientStaysStoppedWithoutARearm()
         {

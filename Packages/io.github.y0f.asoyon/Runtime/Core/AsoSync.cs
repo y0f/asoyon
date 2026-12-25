@@ -246,8 +246,13 @@ namespace Asoyon.Core
                     else AsoLoad.SendReport(bag);
                 }
                 else if (wantLoad && ReloadHelps(bag)) AsoLoad.Reload(bag, AsoK.PRIO_ACTIVE);
-                // A load that is already under way counts as the new try, and the failure before it no longer stands.
-                else if (wantLoad && bi[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED) AsoLoad.SetReport(bag, AsoK.REP_TRYING, 0);
+                else if (bi[AsoK.I_REPORT_STATE] == AsoK.REP_FAILED)
+                {
+                    // A load that is already under way counts as the new try, and the failure before it no longer stands.
+                    if (wantLoad) AsoLoad.SetReport(bag, AsoK.REP_TRYING, 0);
+                    // A client that gave up while it still tried loads nothing now either, and repeats its report like a stopped one.
+                    else AsoLoad.SendReport(bag);
+                }
             }
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.STOPPED_LATCH)) if (bi[AsoK.I_LOCAL] == AsoK.L_STOPPED) SetLocal(bag, AsoK.L_NONE);

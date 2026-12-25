@@ -53,7 +53,9 @@ jobs:
       - name: Test the release script
         run: python3 -m unittest discover -s Tools/release -p "test_*.py" -v
       - name: Build the zip
-        run: python3 Tools/release/build_release.py --version 0.0.0 --out "$RUNNER_TEMP/dist" --allow-missing-notes
+        run: python3 Tools/release/build_release.py --version 0.0.0 --repository "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/dist" --allow-missing-notes
+      - name: Check the zip against its listing entry
+        run: python3 Tools/release/build_listing.py --dist "$RUNNER_TEMP/dist" --out "$RUNNER_TEMP/index.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-dry-run

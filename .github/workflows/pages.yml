@@ -6,11 +6,14 @@ on:
     paths:
       - docs/**
       - Tools/site/**
+      - Tools/release/build_listing.py
       - .github/logo.svg
       - .github/demo.jpg
       - .github/controls.png
       - README.md
       - .github/workflows/pages.yml
+  # The release workflow starts this run on the main branch after it publishes. A release event would run on the tag,
+  # which the github-pages environment does not let deploy.
   workflow_dispatch:
 
 permissions:
@@ -37,9 +40,11 @@ jobs:
       - name: Build
         run: |
           "$RUNNER_TEMP/venv/bin/python" Tools/site/build_site.py --out _site
-      # The VPM listing belongs here, as _site/index.json: the address the README gives to the Creator Companion.
-      # Nothing writes it yet. Tools/release/build_release.py makes one entry per release (package.json with zipSHA256,
-      # attached to the GitHub release); the listing collects those entries. Until this step exists, index.json is a 404.
+      # The address the README gives to the Creator Companion. Made from the published releases, so nothing is committed.
+      - name: Build the VPM listing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/release/build_listing.py --repository "$GITHUB_REPOSITORY" --out _site/index.json
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

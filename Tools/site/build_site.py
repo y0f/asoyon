@@ -6,7 +6,8 @@
 
 Usage: python Tools/site/build_site.py [--out _site]
 Needs the package 'markdown' (requirements.txt). The result is plain HTML with one style sheet. Only walk.html runs a
-script: the walk through the demo room in Tools/site/walk, which AsoDemoWeb.cs and Tools/demo/pack_walk.py export.
+script: the walk through the demo room in Tools/site/walk, which AsoDemoWeb.cs and Tools/demo/pack_walk.py export. Its
+script y0f.js is made from walk/src by bundle_walk.py and kept in the repository, so that this build needs no other tool.
 """
 
 import argparse
@@ -152,7 +153,7 @@ def build(out):
 
     # The walk has the head of the other pages and a body of its own, which fills the window. A phone loads the pictures
     # at half their size only.
-    first = sum(path.stat().st_size for path in WALK.iterdir() if "-sharp" not in path.name) / 1e6
+    first = sum(path.stat().st_size for path in WALK.iterdir() if path.is_file() and "-sharp" not in path.name) / 1e6
     sharp = sum(path.stat().st_size for path in WALK.glob("*-sharp.*")) / 1e6
     walk = (SITE_DIR / "walk.html").read_text(encoding="utf-8")
     walk = walk.replace("{{walk_first}}", f"{first:.1f}").replace("{{walk_sharp}}", f"{sharp:.1f}")
@@ -162,7 +163,8 @@ def build(out):
     for name, text in pages.items():
         (out / f"{name}.html").write_text(text, encoding="utf-8", newline="\n")
     shutil.copyfile(SITE_DIR / "site.css", out / "site.css")
-    shutil.copytree(WALK, out / "walk", dirs_exist_ok=True)
+    # The readable modules stay in the repository: the page loads the one script made from them.
+    shutil.copytree(WALK, out / "walk", dirs_exist_ok=True, ignore=shutil.ignore_patterns("src"))
     for picture in PICTURES:
         shutil.copyfile(REPO / ".github" / picture, out / picture)
     return sorted(pages)

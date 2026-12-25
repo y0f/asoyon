@@ -2,9 +2,10 @@
 // Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The shaders of the demo room (Packages/io.github.y0f.asoyon/Samples/Demo/Shaders) in GLSL ES 3.0, line by line where the
-// language allows it. The room is left-handed as in Unity, and every colour is linear until present() shows it.
+// language allows it, and two that only the walk has: the trip on the screen and the outline of what can be used. The room is
+// left-handed as in Unity, and every colour is linear until present() shows it. bundle_walk.py packs the texts marked glsl.
 
-const head = `#version 300 es
+const head = /* glsl */`#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -58,7 +59,7 @@ vec3 HazeColour(vec3 dir) { return mix(Srgb(42.0, 42.0, 76.0), Srgb(94.0, 54.0, 
 
 // The baked reflection has plain mip levels here, where Unity blurs each level as a rough mirror would. Four levels more
 // at its full size come closest to that, measured against pictures from Unity, and one less at each halving.
-const mirrored = `
+const mirrored = /* glsl */`
 uniform samplerCube uRoom, uRoomDark;
 vec3 Blurred(samplerCube room, vec3 hit, float blur) {
   return textureLod(room, hit, blur + log2(float(textureSize(room, 0).x)) - 5.0).rgb;
@@ -71,7 +72,7 @@ vec3 Reflection(vec3 hit, float blur) {
 }
 `;
 
-const roomVertex = `
+const roomVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec4 aColor;
@@ -98,7 +99,7 @@ void main() {
 }
 `;
 
-const roomFragment = mirrored + `
+const roomFragment = mirrored + /* glsl */`
 uniform sampler2D uAtlas, uScreen, uLight;
 uniform vec3 uScreenCenter, uScreenRight, uScreenUp;
 uniform float uScreenMirror, uLightRange;
@@ -245,7 +246,7 @@ void main() {
 }
 `;
 
-const glowVertex = `
+const glowVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec4 aColor;
@@ -265,7 +266,7 @@ void main() {
 }
 `;
 
-const glowFragment = `
+const glowFragment = /* glsl */`
 uniform sampler2D uAtlas;
 in vec3 vColor, vNormal, vView, vWorld;
 in vec2 vUv;
@@ -328,7 +329,7 @@ void main() {
 }
 `;
 
-const haloVertex = `
+const haloVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 layout(location = 2) in vec4 aColor;
 layout(location = 3) in vec2 aUv0;
@@ -370,7 +371,7 @@ void main() {
 }
 `;
 
-const haloFragment = `
+const haloFragment = /* glsl */`
 in vec3 vColor;
 in vec2 vUv;
 out vec4 oColor;
@@ -380,7 +381,7 @@ void main() {
 }
 `;
 
-const cityVertex = `
+const cityVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec4 aColor;
@@ -416,7 +417,7 @@ void main() {
 }
 `;
 
-const cityFragment = `
+const cityFragment = /* glsl */`
 uniform sampler2D uAtlas;
 in vec4 vColor;
 in vec2 vUv;
@@ -486,7 +487,7 @@ void main() {
 }
 `;
 
-const waterVertex = `
+const waterVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 out vec3 vTo;
 void main() {
@@ -495,7 +496,7 @@ void main() {
 }
 `;
 
-const waterFragment = `
+const waterFragment = /* glsl */`
 uniform sampler2D uView;
 in vec3 vTo;
 out vec4 oColor;
@@ -525,7 +526,7 @@ void main() {
 `;
 
 // One triangle over the whole picture, at the far end of the depth.
-const nightVertex = `
+const nightVertex = /* glsl */`
 uniform vec3 uForward, uRight, uUp;
 out vec3 vDir;
 void main() {
@@ -535,7 +536,7 @@ void main() {
 }
 `;
 
-const nightFragment = `
+const nightFragment = /* glsl */`
 uniform sampler2D uView;
 in vec3 vDir;
 out vec4 oColor;
@@ -554,7 +555,7 @@ void main() {
 }
 `;
 
-const glassVertex = `
+const glassVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 out vec3 vWorld;
 void main() {
@@ -563,7 +564,7 @@ void main() {
 }
 `;
 
-const glassFragment = mirrored + `
+const glassFragment = mirrored + /* glsl */`
 uniform sampler2D uView;
 in vec3 vWorld;
 out vec4 oColor;
@@ -654,8 +655,137 @@ void main() {
 }
 `;
 
+// What plays on the screen: one slow drift through folded mirrors, a tunnel and running colour, in the colours of the room.
+// Nothing in it flickers: the fastest part turns once in five seconds. uTime is the clock of the player and uSeed the number
+// of the trip, which changes its mirrors, its colours and where it starts.
+const tripVertex = /* glsl */`
+out vec2 vUv;
+void main() {
+  vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  gl_Position = vec4(corner, 0.0, 1.0);
+  vUv = corner * 0.5 + 0.5;
+}
+`;
+
+const tripFragment = /* glsl */`
+uniform float uSeed, uFade;
+in vec2 vUv;
+out vec4 oColor;
+
+#ifdef MOBILE
+const int Folds = 3;
+#else
+const int Folds = 4;
+#endif
+
+mat2 Turned(float angle) { return mat2(cos(angle), -sin(angle), sin(angle), cos(angle)); }
+
+// The outline of the mascot: negative inside a triangle that points to the right, as the key that plays.
+float Body(vec2 p) {
+  const vec2 a = vec2(-0.33, 0.37), b = vec2(0.39, 0.0), c = vec2(-0.33, -0.37);
+  vec2 ab = b - a, bc = c - b, ca = a - c, pa = p - a, pb = p - b, pc = p - c;
+  vec2 da = pa - ab * saturate(dot(pa, ab) / dot(ab, ab));
+  vec2 db = pb - bc * saturate(dot(pb, bc) / dot(bc, bc));
+  vec2 dc = pc - ca * saturate(dot(pc, ca) / dot(ca, ca));
+  float away = sqrt(min(dot(da, da), min(dot(db, db), dot(dc, dc))));
+  bool inside = ab.x * pa.y < ab.y * pa.x && bc.x * pb.y < bc.y * pb.x && ca.x * pc.y < ca.y * pc.x;
+  return (inside ? -away : away) - 0.09;
+}
+
+// The mascot of asoyon, whose eyes have begun to turn. soft is the width of a pixel.
+vec4 Mascot(vec2 p, float t, float soft) {
+  float body = Body(p);
+  vec3 color = mix(Srgb(255.0, 116.0, 176.0), Srgb(255.0, 159.0, 202.0), ramp(-0.42, 0.05, p.y));
+  float lid = 1.0 - 0.9 * ramp(0.985, 1.0, sin(t * 0.83));
+  vec2 eye = vec2(abs(p.x + 0.042) - 0.156, p.y - 0.04) / vec2(0.073, 0.104 * lid);
+  float box = max(abs(eye.x), abs(eye.y));
+  float spiral = 0.5 + 0.5 * sin(atan(eye.y, eye.x * sign(p.x + 0.042)) + length(eye) * 7.0 - t * 1.2);
+  vec3 iris = mix(Srgb(56.0, 32.0, 63.0), Palette(0.02 * t + 0.3 * length(eye)), 0.75 * ramp(0.35, 0.75, spiral));
+  color = mix(color, iris, ramp(1.0 + 12.0 * soft, 1.0 - 12.0 * soft, box));
+  vec2 shine = abs(eye - vec2(-0.42 * sign(p.x + 0.042), 0.36)) - vec2(0.24, 0.28);
+  color = mix(color, vec3(1.0), ramp(12.0 * soft, -12.0 * soft, max(shine.x, shine.y)) * step(box, 1.0));
+  return vec4(color, ramp(soft, -soft, body));
+}
+
+void main() {
+  float t = uTime, seed = uSeed * 7.31;
+  vec2 p = (vUv - 0.5) * vec2(3.5556, 2.0);
+  vec2 q = Turned(0.035 * t + 0.5 * sin(0.031 * t + seed)) * p * (1.0 + 0.18 * sin(0.043 * t + seed * 1.3));
+  float r = length(q);
+
+  // Three to six mirrors around the middle. Their edges meet, so the picture has no seam where they come and go.
+  float slice = 3.14159265 / (3.0 + floor(fract(uSeed * 0.381966 + 0.4) * 4.0));
+  float turn = abs(mod(atan(q.y, q.x), 2.0 * slice) - slice);
+  float mirrors = ramp(-0.35, 0.45, sin(0.037 * t + seed * 1.7));
+  float tunnel = ramp(0.05, 0.85, sin(0.023 * t + seed * 2.3 + 2.0));
+  q = mix(q, r * vec2(cos(turn), sin(turn)), mirrors);
+  float along = 0.55 / (r + 0.13) + 0.11 * t;
+  q = mix(q * 1.25, vec2(turn / slice * 1.5, along), tunnel);
+
+  for (int i = 0; i < Folds; i++) {
+    float fine = 1.0 + 1.15 * float(i);
+    q += 0.5 / fine * sin(q.yx * fine * 1.2 + t * (0.06 + 0.025 * float(i)) * vec2(1.0, -1.3) + seed + 1.9 * float(i));
+  }
+  float ink = sin(q.x * 1.5 + 1.2 * sin(q.y * 1.1 + 0.05 * t)) + sin(q.y * 1.8 - 0.9 * sin(q.x * 0.8 - 0.04 * t));
+  float hue = ink * 0.15 + 0.011 * t + uSeed * 0.21;
+  float band = 0.5 + 0.5 * sin(ink * 3.1 + 0.11 * t);
+  vec3 color = Palette(hue) * (0.05 + 0.5 * band * band);
+  color += Palette(hue + 0.36) * exp(-abs(sin(ink * 1.55 + 0.07 * t)) * 8.0) * 0.45;
+  color += Palette(hue + 0.68) * exp(-abs(sin(ink * 4.65 - 0.05 * t + q.x)) * 11.0) * 0.16;
+  // Rings come up the tunnel, and a light waits at its end.
+  color *= mix(1.0, saturate(r * 1.5 + 0.1) * (0.75 + 0.5 * pow(0.5 + 0.5 * sin(5.0 * along), 3.0)), tunnel);
+  color += Palette(0.5 + 0.013 * t) * tunnel * 0.2 * exp(-r * r * 12.0);
+
+  // Now and then the mascot drifts through from one side to the other, and the colours keep its shape for a while.
+  float visit = t / 67.0 + 0.3, number = floor(visit), soft = fwidth(p.y) / 0.62;
+  float across = (fract(visit) - 0.7) / 0.3;
+  if (across > 0.0 && across < 1.0) {
+    float side = mod(number + uSeed, 2.0) < 0.5 ? 1.0 : -1.0;
+    for (int i = 3; i >= 0; i--) {
+      float past = across - 0.022 * float(i);
+      vec2 at = vec2(side * mix(-2.5, 2.5, past), 0.38 * sin(past * 5.0 + number * 2.1));
+      vec2 local = Turned(0.3 * sin(past * 9.0 + number)) * (p - at) / 0.62;
+      local.x *= side;
+      local += 0.025 * sin(local.yx * 7.0 + 0.5 * t);
+      if (max(abs(local.x), abs(local.y)) > 0.75) continue;
+      if (i > 0) color = mix(color, Palette(hue + 0.2 * float(i)) * 0.6, 0.22 * ramp(0.02, -0.02, Body(local)));
+      else {
+        vec4 mascot = Mascot(local, t, soft);
+        color = mix(color, mascot.rgb * 0.85, mascot.a);
+      }
+    }
+  }
+  color *= (1.0 - 0.07 * dot(p, p)) * uFade;
+  oColor = vec4(color, 1.0);
+}
+`;
+
+// A line around what the visitor can use, as VRChat draws it: a few pixels wide whatever the distance, and soft outside.
+// uBox is half the width, half the height and the corner of the box, and aUv0 the place from its middle.
+const outlineVertex = /* glsl */`
+layout(location = 0) in vec3 aPosition;
+layout(location = 3) in vec2 aUv0;
+out vec2 vAt;
+void main() {
+  gl_Position = uViewProj * vec4(aPosition, 1.0);
+  vAt = aUv0;
+}
+`;
+
+const outlineFragment = /* glsl */`
+uniform vec3 uBox;
+in vec2 vAt;
+out vec4 oColor;
+void main() {
+  vec2 past = abs(vAt) - uBox.xy + uBox.z;
+  float away = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - uBox.z;
+  float pixels = away / max(length(vec2(dFdx(away), dFdy(away))), 1e-6);
+  oColor = vec4(Srgb(79.0, 195.0, 255.0), saturate(pixels + 0.5) * ramp(6.0, 2.0, pixels));
+}
+`;
+
 // The screen and the controls: a picture as it is.
-const cardVertex = `
+const cardVertex = /* glsl */`
 layout(location = 0) in vec3 aPosition;
 layout(location = 3) in vec2 aUv0;
 out vec2 vUv;
@@ -665,7 +795,7 @@ void main() {
 }
 `;
 
-const cardFragment = `
+const cardFragment = /* glsl */`
 uniform sampler2D uPicture;
 in vec2 vUv;
 out vec4 oColor;
@@ -675,13 +805,13 @@ void main() {
 `;
 
 // The room is drawn into a buffer that blends as Unity does, in linear light. This turns it into the colours of the screen.
-const presentVertex = `
+const presentVertex = /* glsl */`
 void main() {
   gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
 }
 `;
 
-const presentFragment = `
+const presentFragment = /* glsl */`
 uniform sampler2D uPicture;
 out vec4 oColor;
 void main() {
@@ -698,6 +828,8 @@ export const sources = {
   water: [waterVertex, waterFragment],
   night: [nightVertex, nightFragment],
   glass: [glassVertex, glassFragment],
+  trip: [tripVertex, tripFragment],
+  outline: [outlineVertex, outlineFragment],
   card: [cardVertex, cardFragment],
   present: [presentVertex, presentFragment],
 };

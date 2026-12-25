@@ -10,11 +10,13 @@
 .walk-full { padding: .3rem .8rem; border: 0; border-radius: 6px; background: var(--key); color: var(--ink); font: inherit; cursor: pointer; }
 .walk-full:hover { background: var(--line); }
 
-/* The colours below lie on the picture of the room, so they are the same in the light theme. */
-main.walk { position: relative; flex: 1; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; background: #0d0a12; color: #f4f2f0; font-size: .95rem; line-height: 1.45; }
+/* The colours below lie on the picture of the room, so they are the same in the light theme. Two quick taps are two uses of
+   something in the room and select no words. */
+main.walk { position: relative; flex: 1; -webkit-user-select: none; user-select: none; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; background: #0d0a12; color: #f4f2f0; font-size: .95rem; line-height: 1.45; }
 .walk > img, .walk canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .walk > img { object-fit: cover; border: 0; border-radius: 0; }
-.walk canvas { display: none; touch-action: none; cursor: pointer; }
+/* A tap is for something in the room, so the browser does not flash the whole picture. */
+.walk canvas { display: none; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .walk-on canvas { display: block; }
 .walk-on > img, .walk-on .walk-begin { display: none; }
 .walk-locked canvas { cursor: none; }
@@ -30,8 +32,6 @@ main.walk { position: relative; flex: 1; width: auto; max-width: none; min-heigh
 .walk canvas:focus-visible { outline: 2px solid rgb(255 255 255 / .4); outline-offset: -2px; border-radius: 0; }
 .walk-locked canvas:focus-visible { outline: 0; }
 .walk-size { font-size: .85rem; }
-/* Nothing loads where the walk stays off. */
-.walk-note:not([hidden]) ~ .walk-size { display: none; }
 
 .walk-hint { position: absolute; left: 50%; bottom: 1rem; display: none; width: max-content; max-width: calc(100% - 2rem); margin: 0; padding: .5rem 1rem; transform: translateX(-50%); border-radius: 6px; background: rgb(23 23 23 / .78); text-align: center; pointer-events: none; transition: opacity 1.5s; }
 .walk-on .walk-hint { display: block; }
@@ -40,12 +40,19 @@ main.walk { position: relative; flex: 1; width: auto; max-width: none; min-heigh
 .walk-light:hover { background: #2c2c2c; }
 .walk-on .walk-light { display: block; }
 
-/* Where the eye points while the mouse is caught, larger on the light switch. */
-.walk-locked::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgb(255 255 255 / .55); pointer-events: none; }
-.walk-locked.walk-aimed::after { width: 14px; height: 14px; margin: -7px; background: #ff9fca; }
+.walk-jump { position: absolute; right: 1.25rem; bottom: 4.5rem; display: none; width: 4.5rem; height: 4.5rem; border: 0; border-radius: 50%; background: rgb(23 23 23 / .6); color: inherit; font: inherit; touch-action: none; }
+.walk-on .walk-jump:not([hidden]) { display: block; }
+
+/* Where the eye points, and under it the name of what it would use. A finger needs neither dot. */
+@media not (pointer: coarse) {
+  .walk-on::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgb(255 255 255 / .55); pointer-events: none; }
+}
+.walk-tip { position: absolute; left: 50%; top: calc(50% + 2.25rem); display: none; margin: 0; padding: .2rem .7rem; transform: translateX(-50%); border-radius: 6px; background: rgb(23 23 23 / .78); white-space: nowrap; pointer-events: none; }
+.walk-on .walk-tip:not(:empty) { display: block; }
 
 /* One still for a comparison with Unity: nothing but the room. */
-.walk-still :is(.walk-bar, .walk-hint, .walk-light, .walk-begin, .walk > img) { display: none; }
+.walk-still :is(.walk-bar, .walk-hint, .walk-tip, .walk-light, .walk-begin, .walk > img) { display: none; }
+.walk-still .walk::after { display: none; }
 @media (max-width: 40rem) {
   .walk-by { display: none; }
 }

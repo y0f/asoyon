@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_site as site  # noqa: E402
+import bundle_walk  # noqa: E402
 
 
 class Page(HTMLParser):
@@ -149,11 +150,12 @@ class BuildTest(unittest.TestCase):
             with self.subTest(page=path.name):
                 # Only the walk runs a script, and no other page loads a byte of it.
                 if path.name == "walk.html":
-                    self.assertEqual(re.findall(r"<script[^>]*>", text), ['<script type="module" src="walk/walk.js">'])
+                    self.assertEqual(re.findall(r"<script[^>]*>", text), ['<script type="module" src="walk/y0f.js">'])
                 else:
                     self.assertNotIn("<script", text)
                     self.assertNotIn("walk/", text)
                 self.assertFalse(re.findall(r'(?:src|href)="https?://[^"]+\.(?:css|js|woff2?|png|jpg|svg)"', text))
+        self.assertEqual([path.relative_to(self.out).as_posix() for path in self.out.rglob("*.js")], ["walk/y0f.js"])
         for sheet in ("site.css", "walk/walk.css"):
             self.assertNotRegex((self.out / sheet).read_text(encoding="utf-8"), r"@import|url\(")
 
@@ -170,6 +172,10 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(text.count("<body"), 1)
         self.assertEqual(self.pages["walk.html"].links[0], "./")
 
+    def test_the_walk_names_its_size_only_where_it_runs(self):
+        # The script shows the sentence together with the start button. Without WebGL 2 nothing loads, and nothing says so.
+        self.assertIn('<p class="walk-size" hidden>', (self.out / "walk.html").read_text(encoding="utf-8"))
+
 
 class WalkTest(unittest.TestCase):
     # What a visitor may have to load after the start button, in bytes: at first, and with the sharp pictures of a computer.
@@ -179,16 +185,40 @@ class WalkTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads((site.WALK / "room.json").read_text(encoding="utf-8"))
-        cls.scripts = {path.name: path.read_text(encoding="utf-8") for path in site.WALK.glob("*.js")}
+        cls.scripts = {path.name: path.read_text(encoding="utf-8") for path in bundle_walk.sources()}
+        cls.bundle = bundle_walk.BUNDLE.read_text(encoding="utf-8")
         cls.first = {"room.json", cls.manifest["shapesFile"]} | {f"{picture}.webp" for picture in cls.manifest["pictures"]}
         cls.sharp = {f"{picture}-sharp.webp" for picture in cls.manifest["sharp"]}
 
     def test_the_folder_holds_what_the_room_names_and_nothing_else(self):
         self.assertLessEqual(set(self.manifest["sharp"]), set(self.manifest["pictures"]))
-        self.assertEqual({path.name for path in site.WALK.iterdir()}, self.first | self.sharp | set(self.scripts) | {"walk.css"})
+        self.assertEqual({path.name for path in site.WALK.iterdir()}, self.first | self.sharp | {"walk.css", "y0f.js", "src"})
+        self.assertEqual({path.name for path in bundle_walk.SOURCES.iterdir()}, set(self.scripts))
+
+    def test_the_sources_name_their_licence(self):
+        header = (site.SITE_DIR / "build_site.py").read_text(encoding="utf-8").split("\n")[1:4]
+        for name, text in self.scripts.items():
+            with self.subTest(script=name):
+                self.assertEqual(text.split("\n")[:3], [line.replace("#", "//", 1) for line in header])
+
+    def test_the_script_is_made_from_the_sources_as_they_are(self):
+        # After a change in walk/src: python Tools/site/bundle_walk.py
+        self.assertIn(f"Sources: {bundle_walk.digest()} */", self.bundle)
+
+    def test_the_script_names_its_licence_and_its_source(self):
+        header = self.bundle[:self.bundle.index("*/")]
+        self.assertTrue(header.startswith("/*! asoyon by y0f (jonathan), https://github.com/y0f/asoyon\n"))
+        for part in ("Mozilla Public", "https://mozilla.org/MPL/2.0/", "https://github.com/y0f/asoyon/tree/main/Tools/site/walk/src"):
+            with self.subTest(part=part):
+                self.assertIn(part, header)
+        self.assertNotRegex(self.bundle, r"""\bfrom\s*["']\./""")
+
+    def test_a_packed_shader_keeps_what_it_needs(self):
+        shader = "#version 300 es\nuniform float a; // one\n#define HALF (a * 0.5)\n\nfloat f(float b) {\n  for (int i = 0; i < 2; i++) b += .5;\n  return a - -b + 1.0e-4 * HALF;\n}\n"
+        self.assertEqual(bundle_walk.squeeze(shader), "#version 300 es\nuniform float a;\n#define HALF (a * 0.5)\nfloat f(float b){for(int i=0;i<2;i++)b+=.5;return a- -b+1.0e-4*HALF;}\n")
 
     def test_the_scripts_load_only_the_room(self):
-        for name, text in self.scripts.items():
+        for name, text in list(self.scripts.items()) + [("y0f.js", self.bundle)]:
             with self.subTest(script=name):
                 self.assertLessEqual(set(re.findall(r"""['"`]([\w\-]+\.(?:webp|json|bin))['"`]""", text)), {"room.json"})
                 for module in re.findall(r"""from '\./([\w\-]+\.js)'""", text):
@@ -205,9 +235,22 @@ class WalkTest(unittest.TestCase):
                 self.assertEqual(len(names), len(set(names)))
                 self.assertEqual(shape["indexCount"] % 3, 0)
 
+    def test_the_controls_are_described(self):
+        panel = self.manifest["panel"]
+        self.assertEqual(panel["title"], "Domain Expansion: Infinite Huff")
+        parts = {part["name"] for part in panel["parts"]}
+        keys = set(re.search(r"const KEYS = \[(.*?)\]", self.scripts["panel.js"]).group(1).replace("'", "").split(", "))
+        self.assertEqual(len(keys), 10)
+        self.assertLessEqual(keys | {"status", "seek", "seekKnob", "seekEnd", "volumeKnob", "volumeEnd"}, parts)
+        self.assertEqual({field["name"] for field in panel["fields"]}, {"elapsed", "duration", "level"})
+        for field in panel["fields"]:
+            for cells in ("cellAt", "cellWide", "lead", "step"):
+                with self.subTest(field=field["name"], cells=cells):
+                    self.assertEqual(len(field[cells]), len(panel["glyphs"]))
+
     def test_the_download_is_within_budget(self):
         size = lambda names: sum((site.WALK / name).stat().st_size for name in names)
-        scripts = size(self.scripts) + size(["walk.css"]) + (site.REPO / ".github" / "demo.jpg").stat().st_size
+        scripts = size(["y0f.js", "walk.css"]) + (site.REPO / ".github" / "demo.jpg").stat().st_size
         self.assertLessEqual(scripts + size(self.first), self.FIRST)
         self.assertLessEqual(scripts + size(self.first) + size(self.sharp), self.BUDGET)
 

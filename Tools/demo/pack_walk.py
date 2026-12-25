@@ -11,7 +11,7 @@ from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent.parent
 # None keeps every pixel as it is: the light map holds numbers, not a picture, and lossy WebP halves the colour of sharp edges.
-QUALITY = {"atlas": 90, "view": 88, "room": 86, "room-dark": 86, "film": None, "controls": None, "light": None}
+QUALITY = {"atlas": 90, "view": 88, "room": 86, "room-dark": 86, "controls": None, "light": None}
 # AsoDemoWeb.cs writes these at half their size, and at their own under the second name.
 SHARP = {"atlas": None, "view": None, "room": 86, "room-dark": 86, "controls": None}
 

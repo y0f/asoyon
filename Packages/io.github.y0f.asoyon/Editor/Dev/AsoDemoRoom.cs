@@ -36,6 +36,7 @@ namespace Asoyon.Editor
         public static readonly Vector2 Link = new Vector2(1f, 0.29f);
         // The light switch, beside the door.
         public static readonly Vector3 SwitchSpot = new Vector3(1.53f, 1.31f, -Z + 0.03f);
+        public static readonly Vector2 SwitchPlate = new Vector2(0.088f, 0.128f);
         // The middle of the neon sign over the counter, and of the lamp with the moving wax on the cupboard.
         public static readonly Vector3 NeonSpot = new Vector3(X - 0.085f, 1.84f, CounterSpot);
         public static readonly Vector3 LavaSpot = new Vector3(Cupboard + 0.86f, 0.66f, -Z + 0.25f);
@@ -460,7 +461,7 @@ namespace Asoyon.Editor
         // A plate with a rocker. The gap around the rocker glows in the dark, so that it can be found.
         private void Switch()
         {
-            Props.Pad(SwitchSpot, OnBack, new Vector2(0.088f, 0.128f), 0.013f, 0.008f, 0.002f, Metal);
+            Props.Pad(SwitchSpot, OnBack, SwitchPlate, 0.013f, 0.008f, 0.002f, Metal);
             Tubes.Skin = AsoDemoAtlas.Phosphor;
             Tubes.Pad(SwitchSpot + Vector3.forward * 0.008f, OnBack, new Vector2(0.059f, 0.095f), 0.0125f, 0.0005f, 0.0002f, AsoDemoMesh.Paint(0x3a3048, 0f));
             Tubes.Skin = AsoDemoAtlas.White;

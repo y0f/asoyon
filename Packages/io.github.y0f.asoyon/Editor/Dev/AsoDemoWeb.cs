@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using Asoyon.Core;
+using TMPro;
 using Unity.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -18,7 +20,6 @@ namespace Asoyon.Editor
     // Writes the built demo scene for the walk on the website: the shapes and a manifest to Tools/site/walk, and the pictures
     // as PNG to Library/Walk, from where Tools/demo/pack_walk.py packs them. The page draws them with ports of the demo shaders.
     //   Unity -batchmode -quit -executeMethod Asoyon.Editor.AsoDemoWeb.Export, then python Tools/demo/pack_walk.py
-    // ASOYON_WALK_FILM names the picture on the screen; without it the screen shows the standby picture.
     public static class AsoDemoWeb
     {
         private const string Out = "Tools/site/walk";
@@ -27,17 +28,22 @@ namespace Asoyon.Editor
         private static Vector2 lightShare;
         // The room shader limits strong light softly, so more than this looks the same.
         private const float LightLimit = 8f;
-        // Every picture but the light map and the film comes twice: at half its size, which is enough to show the room at once
+        // Every picture but the light map comes twice: at half its size, which is enough to show the room at once
         // and all a phone gets, and under this name at the size the room uses.
         private const string Sharp = "-sharp";
         private const int ControlsWide = 2048;
+        private const string Title = "Domain Expansion: Infinite Huff";
+        private const float TripSeconds = 260f;
+        private const string Glyphs = "0123456789:";
+        private static readonly string[] KeyNames = { "previous", "play", "next", "stop", "repeat", "shuffle", "subtitles", "lock", "mute" };
+        private static readonly int[] Keys = { AsoUI.K_PREVIOUS, AsoUI.K_PLAY, AsoUI.K_NEXT, AsoUI.K_STOP, AsoUI.K_REPEAT, AsoUI.K_SHUFFLE, AsoUI.K_SUBTITLES, AsoUI.K_LOCK, AsoUI.K_MUTE };
 
         [Serializable]
         private sealed class Manifest
         {
             public string shapesFile = "room.bin";
             public List<Shape> shapes = new List<Shape>();
-            public string[] pictures = { "atlas", "view", "room", "room-dark", "light", "film", "controls" };
+            public string[] pictures = { "atlas", "view", "room", "room-dark", "light", "controls" };
             // In the order the page fetches them.
             public string[] sharp = { "controls", "atlas", "view", "room", "room-dark" };
             // The light map holds the square root of the light, as a share of this.
@@ -47,9 +53,41 @@ namespace Asoyon.Editor
             public Vector3 floorMin, floorMax;
             public List<Box> boxes = new List<Box>();
             public Vector3 lightSwitch;
+            public Vector2 lightSwitchPlate;
             public float lightSwitchRadius, lightSwitchReach;
             public Card screen, controls;
             public float screenLight, screenMirror;
+            public Panel panel = new Panel();
+        }
+
+        // What the page needs to put the controls together and to use them. Every place is a share of the width and the height
+        // of the bar, from its upper left corner.
+        [Serializable]
+        private sealed class Panel
+        {
+            public string title = Title;
+            public float seconds = TripSeconds;
+            public string glyphs = Glyphs;
+            public List<Part> parts = new List<Part>();
+            public List<Field> fields = new List<Field>();
+        }
+
+        [Serializable]
+        private struct Part
+        {
+            public string name;
+            public float x, y, w, h;
+        }
+
+        // A number on the bar: its box, where its text is anchored and how (0 left, 1 right), and one cell for each of the
+        // glyphs in the fourth picture of the sheet. at and cellAt are the left edges there, lead is the room before a glyph in
+        // its cell and step is how far the glyph moves the pen.
+        [Serializable]
+        private sealed class Field
+        {
+            public string name;
+            public float x, y, w, h, at, anchor, align;
+            public List<float> cellAt = new List<float>(), cellWide = new List<float>(), lead = new List<float>(), step = new List<float>();
         }
 
         [Serializable]
@@ -110,8 +148,6 @@ namespace Asoyon.Editor
             Picture(RenderSettings.skybox.GetTexture("_View"), "view");
             Picture(floor.GetTexture("_Room"), "room");
             Picture(floor.GetTexture("_RoomDark"), "room-dark");
-            string film = Environment.GetEnvironmentVariable("ASOYON_WALK_FILM");
-            Picture(string.IsNullOrEmpty(film) ? AsoDemoBuilder.Folder + "/States/asoyon Standby.png" : film, "film", 1);
             manifest.lightRange = Light(baked);
 
             manifest.screen = new Card { center = floor.GetVector("_ScreenCenter"), right = floor.GetVector("_ScreenRight"), up = floor.GetVector("_ScreenUp") };
@@ -133,7 +169,8 @@ namespace Asoyon.Editor
             manifest.lightSwitch = lamp.position;
             manifest.lightSwitchRadius = lamp.GetComponent<SphereCollider>().radius;
             manifest.lightSwitchReach = lamp.GetComponent<VRC.Udon.UdonBehaviour>().proximity;
-            manifest.controls = Controls();
+            manifest.lightSwitchPlate = AsoDemoRoom.SwitchPlate;
+            manifest.controls = Controls(manifest.panel);
 
             File.WriteAllText(Out + "/room.json", JsonUtility.ToJson(manifest).Replace("\r", "") + "\n");
             Debug.Log("[asoyon] Exported the demo room to " + Out + ": " + string.Join(", ", manifest.shapes.Select(shape => shape.name + " " + shape.vertices + "/" + shape.indexCount / 3)));
@@ -366,24 +403,23 @@ namespace Asoyon.Editor
             }
         }
 
-        // The controls under the screen with a film in the player, as the README picture shows them. Drawn once on black and once
-        // on white: the difference between the two is how much of the wall shows through.
-        private static Card Controls()
+        // The controls under the screen as a sheet of four pictures, one above the other: playing with every toggle on, paused with
+        // every toggle off, nothing playing, and the digits of the clock and the volume. The page puts the bar together from them.
+        private static Card Controls(Panel panel)
         {
             AsoConfig config = Object.FindObjectOfType<AsoConfig>();
-            AsoUI ui = Object.FindObjectsOfType<AsoUI>(true).First(panel => !panel.handheld);
+            AsoUI ui = Object.FindObjectsOfType<AsoUI>(true).First(bar => !bar.handheld);
             Color[] tones = AsoPalette.Derive(config.theme);
             ui._Paint(tones);
             ui.palettes = AsoPalette.Choices(tones);
             AsoUiDouble twin = new AsoUiDouble("en");
             AsoUiExample.Example(twin, "en");
-            twin["AsoPlayer.Position"] = 754.2f;
-            twin["AsoPlayer.Duration"] = 1450f;
+            twin["AsoPlayer.Title"] = Title;
+            twin["AsoPlayer.Duration"] = TripSeconds;
             twin["AsoPlayer.ABStart"] = 0f;
             twin["AsoPlayer.ABEnd"] = 0f;
             AsoUiExample.Connect(ui, twin);
             ui._Activate(AsoUI.LAYOUT_DESKTOP);
-            AsoUiExample.Settle(ui);
 
             foreach (GameObject other in ui.gameObject.scene.GetRootGameObjects()) other.SetActive(other == config.transform.root.gameObject);
             config.transform.Find("Screen").gameObject.SetActive(false);
@@ -402,16 +438,132 @@ namespace Asoyon.Editor
             camera.farClipPlane = 1.5f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.allowHDR = false;
-            Draw(camera, "controls", ControlsWide, card);
-            Draw(camera, "controls" + Sharp, ControlsWide * 2, card);
+
+            TextMeshProUGUI[] clocks = { ui.texts[AsoUI.T_ELAPSED], ui.texts[AsoUI.T_DURATION], ui.texts[AsoUI.T_VOLUME] };
+            string[] names = { "elapsed", "duration", "level" };
+            int[] sizes = { ControlsWide, ControlsWide * 2 };
+            Color[][] sheets = new Color[2][];
+            int[] highs = new int[2];
+            for (int size = 0; size < 2; size++)
+            {
+                int wide = sizes[size], high = highs[size] = Mathf.RoundToInt(wide * card.up.magnitude / card.right.magnitude);
+                Color[] sheet = sheets[size] = new Color[wide * high * 4];
+                void Row(int row) { Array.Copy(Seen(camera, wide, high), 0, sheet, (3 - row) * wide * high, wide * high); }
+
+                State(ui, twin, true, 412, false, 1f);
+                if (size == 0)
+                {
+                    for (int key = 0; key < Keys.Length; key++) panel.parts.Add(Place(KeyNames[key], card, (RectTransform)ui.keyButton[Keys[key]].transform));
+                    panel.parts.Add(Place("seek", card, (RectTransform)ui.seekSlider[0].transform));
+                    panel.parts.Add(Place("volume", card, (RectTransform)ui.volumeSlider[0].transform));
+                    panel.parts.Add(Place("seekEnd", card, ui.seekSlider[0].handleRect));
+                    panel.parts.Add(Place("volumeEnd", card, ui.volumeSlider[0].handleRect));
+                }
+                Row(0);
+                State(ui, twin, false, 412, true, 1f);
+                if (size == 0)
+                {
+                    panel.parts.Add(Place("seekKnob", card, ui.seekSlider[0].handleRect));
+                    panel.parts.Add(Place("volumeKnob", card, ui.volumeSlider[0].handleRect));
+                    // The title and the line beside it, up to the key of the lock.
+                    Part key = panel.parts.First(part => part.name == "lock");
+                    panel.parts.Add(new Part { name = "status", x = 0f, y = key.y, w = key.x, h = key.h });
+                }
+                Row(1);
+                // A fifth of the volume shows the quiet speaker on its key.
+                State(ui, twin, false, 0, false, 0.2f);
+                Row(2);
+
+                State(ui, twin, true, 412, false, 1f);
+                float at = 0f;
+                for (int glyph = -1; glyph < Glyphs.Length; glyph++)
+                {
+                    foreach (TextMeshProUGUI clock in clocks)
+                    {
+                        clock.text = glyph < 0 ? "" : Glyphs.Substring(glyph, 1);
+                        clock.ForceMeshUpdate();
+                    }
+                    Canvas.ForceUpdateCanvases();
+                    Color[] seen = Seen(camera, wide, high);
+                    for (int i = 0; i < clocks.Length; i++)
+                    {
+                        Part box = Place(names[i], card, clocks[i].rectTransform);
+                        float left = Mathf.Floor(box.x * ControlsWide), right = Mathf.Ceil((box.x + box.w) * ControlsWide);
+                        if (size == 0 && glyph < 0) panel.fields.Add(new Field { name = names[i], x = left / ControlsWide, y = box.y, w = (right - left) / ControlsWide, h = box.h, at = at / ControlsWide });
+                        Field field = panel.fields[i];
+                        if (glyph >= 0)
+                        {
+                            TMP_CharacterInfo drawn = clocks[i].textInfo.characterInfo[0];
+                            float origin = Along(card, clocks[i].transform.TransformPoint(new Vector3(drawn.origin, 0f, 0f))) * ControlsWide;
+                            float advance = Along(card, clocks[i].transform.TransformPoint(new Vector3(drawn.xAdvance, 0f, 0f))) * ControlsWide;
+                            left = Mathf.Floor(origin) - 1f;
+                            right = Mathf.Ceil(advance) + 1f;
+                            if (size == 0)
+                            {
+                                float align = clocks[i].horizontalAlignment == HorizontalAlignmentOptions.Right ? 1f : clocks[i].horizontalAlignment == HorizontalAlignmentOptions.Center ? 0.5f : 0f;
+                                field.align = align;
+                                field.anchor = (origin + align * (advance - origin)) / ControlsWide;
+                                field.cellAt.Add(at / ControlsWide);
+                                field.cellWide.Add((right - left) / ControlsWide);
+                                field.lead.Add((origin - left) / ControlsWide);
+                                field.step.Add((advance - origin) / ControlsWide);
+                            }
+                        }
+                        // Each cell keeps the rows it has in the bar, so the page copies whole pixels. The rows of a picture run upwards.
+                        int scale = wide / ControlsWide, cells = Mathf.RoundToInt((right - left) * scale);
+                        for (int y = high - Mathf.CeilToInt((box.y + box.h) * high); y < high - Mathf.FloorToInt(box.y * high); y++)
+                        {
+                            Array.Copy(seen, y * wide + Mathf.RoundToInt(left * scale), sheet, y * wide + Mathf.RoundToInt(at * scale), cells);
+                        }
+                        at += right - left + 2f;
+                    }
+                }
+            }
             Object.DestroyImmediate(camera.gameObject);
             twin.Dispose();
+
+            for (int size = 0; size < 2; size++)
+            {
+                Texture2D picture = new Texture2D(sizes[size], highs[size] * 4, TextureFormat.RGBA32, false);
+                picture.SetPixels(sheets[size]);
+                Save(picture, "controls" + (size == 0 ? "" : Sharp));
+            }
             return card;
         }
 
-        private static void Draw(Camera camera, string name, int wide, Card card)
+        private static void State(AsoUI ui, AsoUiDouble twin, bool on, int media, bool muted, float volume)
         {
-            int high = Mathf.RoundToInt(wide * card.up.magnitude / card.right.magnitude);
+            twin["AsoPlayer.MediaId"] = media;
+            twin["AsoPlayer.IsPaused"] = !on;
+            twin["AsoPlayer.Position"] = on ? TripSeconds : 0f;
+            twin["AsoPlayer.RepeatMode"] = on ? AsoK.REPEAT_ALL : AsoK.REPEAT_NONE;
+            twin["AsoPlayer.Shuffle"] = on;
+            twin["AsoPlayer.IsLocked"] = on;
+            twin["AsoSubtitles.Enabled"] = on;
+            twin.audioOut.Volume = volume;
+            twin.audioOut.Muted = muted;
+            ui.OnAsoLockChanged(twin.player, on);
+            AsoUiExample.Settle(ui);
+        }
+
+        // Where a point lies along the bar, as a share of its width from the left.
+        private static float Along(Card card, Vector3 point)
+        {
+            return Vector3.Dot(point - card.center, card.right) / card.right.sqrMagnitude * 0.5f + 0.5f;
+        }
+
+        private static Part Place(string name, Card card, RectTransform box)
+        {
+            Vector3[] corners = new Vector3[4];
+            box.GetWorldCorners(corners);
+            float top = 0.5f - Vector3.Dot(corners[1] - card.center, card.up) / card.up.sqrMagnitude * 0.5f;
+            float bottom = 0.5f - Vector3.Dot(corners[0] - card.center, card.up) / card.up.sqrMagnitude * 0.5f;
+            return new Part { name = name, x = Along(card, corners[0]), y = top, w = Along(card, corners[2]) - Along(card, corners[0]), h = bottom - top };
+        }
+
+        // Drawn once on black and once on white: the difference between the two is how much of the wall shows through.
+        private static Color[] Seen(Camera camera, int wide, int high)
+        {
             RenderTexture target = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             camera.targetTexture = target;
             Color[][] seen = new Color[2][];
@@ -434,9 +586,7 @@ namespace Asoyon.Editor
                 Color paint = cover > 0f ? new Color(black.r / cover, black.g / cover, black.b / cover).gamma : Color.black;
                 pixels[i] = new Color(paint.r, paint.g, paint.b, cover);
             }
-            Texture2D picture = new Texture2D(wide, high, TextureFormat.RGBA32, false);
-            picture.SetPixels(pixels);
-            Save(picture, name);
+            return pixels;
         }
     }
 }

@@ -5,21 +5,21 @@
 [asoyon] I NET.BYTES t=1015014 p=Main obj=CORE n=174
 [asoyon] I LOAD.GRANT t=1015301 p=Main media=1048577 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=f71ee18b
 [asoyon] I LOAD.READY t=1016308 p=Main media=1048577 ms=1000 backend=Unity
-[asoyon] I NET.SERIALIZE t=1016308 p=Main obj=CORE rev=1048580
-[asoyon] I NET.BYTES t=1016317 p=Main obj=CORE n=174
-[asoyon] I NET.SERIALIZE t=1016500 p=Main obj=CORE rev=1048581
-[asoyon] I NET.BYTES t=1016516 p=Main obj=CORE n=174
-[asoyon] I REQ.SEND t=1017901 p=Main id=2 kind=PLAY_URL
-[asoyon] I REQ.RESULT t=1017903 p=Main id=2 kind=PLAY_URL res=OK tries=1
-[asoyon] I LOAD.STOP t=1017903 p=Main media=1048577
-[asoyon] I MEDIA.START t=1017903 p=Main media=1048578 host=media.example
-[asoyon] I NET.SERIALIZE t=1017903 p=Main obj=CORE rev=1048582
-[asoyon] I NET.BYTES t=1017913 p=Main obj=CORE n=174
-[asoyon] I NET.SERIALIZE t=1017913 p=Main obj=HISTORY rev=1048578
-[asoyon] I NET.BYTES t=1017923 p=Main obj=HISTORY n=79
-[asoyon] I LOAD.GRANT t=1020552 p=Main media=1048578 prio=1 wait=2650 attempt=1 backend=Unity host=media.example hash=7b211cca
+[asoyon] I NET.SERIALIZE t=1016507 p=Main obj=CORE rev=1048580
+[asoyon] I NET.BYTES t=1016509 p=Main obj=CORE n=174
+[asoyon] I NET.SERIALIZE t=1016522 p=Main obj=CORE rev=1048581
+[asoyon] I NET.BYTES t=1016538 p=Main obj=CORE n=174
+[asoyon] I REQ.SEND t=1018100 p=Main id=2 kind=PLAY_URL
+[asoyon] I REQ.RESULT t=1018100 p=Main id=2 kind=PLAY_URL res=OK tries=1
+[asoyon] I LOAD.STOP t=1018100 p=Main media=1048577
+[asoyon] I MEDIA.START t=1018100 p=Main media=1048578 host=media.example
+[asoyon] I NET.SERIALIZE t=1018100 p=Main obj=CORE rev=1048582
+[asoyon] I NET.BYTES t=1018114 p=Main obj=CORE n=174
+[asoyon] I NET.SERIALIZE t=1018114 p=Main obj=HISTORY rev=1048578
+[asoyon] I NET.BYTES t=1018121 p=Main obj=HISTORY n=79
+[asoyon] I LOAD.GRANT t=1020552 p=Main media=1048578 prio=1 wait=2450 attempt=1 backend=Unity host=media.example hash=7b211cca
 [asoyon] I LOAD.READY t=1021553 p=Main media=1048578 ms=1000 backend=Unity
-[asoyon] I NET.SERIALIZE t=1021553 p=Main obj=CORE rev=1048583
-[asoyon] I NET.BYTES t=1021568 p=Main obj=CORE n=174
-[asoyon] I NET.SERIALIZE t=1022007 p=Main obj=CORE rev=1048584
-[asoyon] I NET.BYTES t=1022009 p=Main obj=CORE n=174
+[asoyon] I NET.SERIALIZE t=1021792 p=Main obj=CORE rev=1048583
+[asoyon] I NET.BYTES t=1021810 p=Main obj=CORE n=174
+[asoyon] I NET.SERIALIZE t=1022003 p=Main obj=CORE rev=1048584
+[asoyon] I NET.BYTES t=1022018 p=Main obj=CORE n=174

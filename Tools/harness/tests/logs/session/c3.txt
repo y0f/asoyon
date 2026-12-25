@@ -4,9 +4,10 @@
 [asoyon] I MEDIA.START t=1015278 p=Main media=1048577 host=media.example
 [asoyon] I LOAD.GRANT t=1015624 p=Main media=1048577 prio=1 wait=350 attempt=1 backend=Unity host=media.example hash=6ef842ea
 [asoyon] I LOAD.READY t=1016626 p=Main media=1048577 ms=1000 backend=Unity
-[asoyon] I LOAD.STOP t=1038229 p=Main media=1048577
-[asoyon] I MEDIA.START t=1038229 p=Main media=1048578 host=media.example
-[asoyon] I LOAD.GRANT t=1038580 p=Main media=1048578 prio=1 wait=350 attempt=1 backend=Unity host=media.example hash=2b178130
-[asoyon] I LOAD.READY t=1039575 p=Main media=1048578 ms=1000 backend=Unity
-[asoyon] I QUEUE.STATE t=1045139 p=Main n=0 rev=2097154
-[asoyon] I LOAD.STOP t=1066009 p=Main media=1048578
+[asoyon] I LOAD.STOP t=1038844 p=Main media=1048577
+[asoyon] I MEDIA.END t=1038844 p=Main media=1048577
+[asoyon] I MEDIA.START t=1038844 p=Main media=1048578 host=media.example
+[asoyon] I LOAD.GRANT t=1039193 p=Main media=1048578 prio=1 wait=350 attempt=1 backend=Unity host=media.example hash=2b178130
+[asoyon] I LOAD.READY t=1040202 p=Main media=1048578 ms=1000 backend=Unity
+[asoyon] I QUEUE.STATE t=1046080 p=Main n=0 rev=2097154
+[asoyon] I LOAD.STOP t=1066625 p=Main media=1048578

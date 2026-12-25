@@ -4,23 +4,24 @@
 [asoyon] I MEDIA.START t=1015235 p=Main media=1048577 host=media.example
 [asoyon] I LOAD.GRANT t=1015527 p=Main media=1048577 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=6ef842ea
 [asoyon] I LOAD.READY t=1016531 p=Main media=1048577 ms=1000 backend=Unity
-[asoyon] I LOAD.STOP t=1038103 p=Main media=1048577
-[asoyon] I MEDIA.START t=1038103 p=Main media=1048578 host=media.example
-[asoyon] I LOAD.GRANT t=1038399 p=Main media=1048578 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=2b178130
-[asoyon] I LOAD.READY t=1039399 p=Main media=1048578 ms=1000 backend=Unity
-[asoyon] W AUTH.TAKEOVER t=1043227 p=Main from=1
-[asoyon] I AUTH.CLAIM t=1043732 p=Main reason=NEW
-[asoyon] I AUTH.BECOME t=1044726 p=Main id=2 seq=2097154
-[asoyon] I NET.SERIALIZE t=1044726 p=Main obj=CORE rev=2097162
-[asoyon] I NET.BYTES t=1044739 p=Main obj=CORE n=180
-[asoyon] I NET.SERIALIZE t=1044739 p=Main obj=QUEUE rev=2097154
-[asoyon] I QUEUE.STATE t=1044739 p=Main n=0 rev=2097154
-[asoyon] I NET.SERIALIZE t=1044739 p=Main obj=HISTORY rev=2097155
-[asoyon] I NET.BYTES t=1044749 p=Main obj=QUEUE n=16
-[asoyon] I NET.BYTES t=1044749 p=Main obj=HISTORY n=87
-[asoyon] W REQ.REFUSE t=1065664 p=Main id=0 kind=PLAY_URL res=INVALID
-[asoyon] I LOAD.STOP t=1065690 p=Main media=1048578
-[asoyon] I NET.SERIALIZE t=1065690 p=Main obj=CORE rev=2097163
-[asoyon] I NET.BYTES t=1065699 p=Main obj=CORE n=120
-[asoyon] I NET.SERIALIZE t=1065699 p=Main obj=HISTORY rev=2097156
-[asoyon] I NET.BYTES t=1065704 p=Main obj=HISTORY n=156
+[asoyon] I LOAD.STOP t=1038541 p=Main media=1048577
+[asoyon] I MEDIA.END t=1038541 p=Main media=1048577
+[asoyon] I MEDIA.START t=1038541 p=Main media=1048578 host=media.example
+[asoyon] I LOAD.GRANT t=1038844 p=Main media=1048578 prio=1 wait=300 attempt=1 backend=Unity host=media.example hash=2b178130
+[asoyon] I LOAD.READY t=1039844 p=Main media=1048578 ms=1000 backend=Unity
+[asoyon] W AUTH.TAKEOVER t=1044348 p=Main from=1
+[asoyon] I AUTH.CLAIM t=1044728 p=Main reason=NEW
+[asoyon] I AUTH.BECOME t=1045724 p=Main id=2 seq=2097154
+[asoyon] I NET.SERIALIZE t=1045724 p=Main obj=CORE rev=2097162
+[asoyon] I NET.BYTES t=1045745 p=Main obj=CORE n=180
+[asoyon] I NET.SERIALIZE t=1045745 p=Main obj=QUEUE rev=2097154
+[asoyon] I QUEUE.STATE t=1045745 p=Main n=0 rev=2097154
+[asoyon] I NET.SERIALIZE t=1045745 p=Main obj=HISTORY rev=2097155
+[asoyon] I NET.BYTES t=1045753 p=Main obj=QUEUE n=16
+[asoyon] I NET.BYTES t=1045753 p=Main obj=HISTORY n=87
+[asoyon] W REQ.REFUSE t=1066161 p=Main id=0 kind=PLAY_URL res=INVALID
+[asoyon] I LOAD.STOP t=1066387 p=Main media=1048578
+[asoyon] I NET.SERIALIZE t=1066387 p=Main obj=CORE rev=2097163
+[asoyon] I NET.BYTES t=1066404 p=Main obj=CORE n=120
+[asoyon] I NET.SERIALIZE t=1066404 p=Main obj=HISTORY rev=2097156
+[asoyon] I NET.BYTES t=1066412 p=Main obj=HISTORY n=156

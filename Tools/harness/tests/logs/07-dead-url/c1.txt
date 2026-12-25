@@ -14,6 +14,7 @@
 [asoyon] I LOAD.GRANT t=1021712 p=Main media=1048577 prio=2 wait=0 attempt=2 backend=AVPro host=dead.example hash=90e0f2d3
 [asoyon] I LOAD.STOP t=1022719 p=Main media=1048577
 [asoyon] W LOAD.FAIL t=1022719 p=Main media=1048577 class=INVALID attempt=2
+[asoyon] W LOAD.FAIL t=1022719 p=Main media=1048577 class=INVALID attempt=2 retry=72129
 [asoyon] I MEDIA.ADVANCE t=1024001 p=Main media=1048578 from=1048577 reason=FAIL dir=1
 [asoyon] I MEDIA.START t=1024001 p=Main media=1048578 host=media.example
 [asoyon] I NET.SERIALIZE t=1024001 p=Main obj=CORE rev=1048580
@@ -25,7 +26,7 @@
 [asoyon] I NET.BYTES t=1024023 p=Main obj=HISTORY n=83
 [asoyon] I LOAD.GRANT t=1027006 p=Main media=1048578 prio=1 wait=3000 attempt=1 backend=Unity host=media.example hash=7b211cca
 [asoyon] I LOAD.READY t=1028007 p=Main media=1048578 ms=1000 backend=Unity
-[asoyon] I NET.SERIALIZE t=1028007 p=Main obj=CORE rev=1048581
-[asoyon] I NET.BYTES t=1028012 p=Main obj=CORE n=228
-[asoyon] I NET.SERIALIZE t=1028499 p=Main obj=CORE rev=1048582
-[asoyon] I NET.BYTES t=1028510 p=Main obj=CORE n=228
+[asoyon] I NET.SERIALIZE t=1028500 p=Main obj=CORE rev=1048581
+[asoyon] I NET.BYTES t=1028515 p=Main obj=CORE n=228
+[asoyon] I NET.SERIALIZE t=1029198 p=Main obj=CORE rev=1048582
+[asoyon] I NET.BYTES t=1029211 p=Main obj=CORE n=228

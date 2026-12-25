@@ -1,9 +1,9 @@
-[asoyon] I AUTH.CLAIM t=1018228 p=Main reason=NEW
-[asoyon] I AUTH.BECOME t=1019578 p=Main id=2 seq=2097154
-[asoyon] I NET.SERIALIZE t=1019578 p=Main obj=CORE rev=2097158
-[asoyon] I NET.BYTES t=1019587 p=Main obj=CORE n=174
-[asoyon] I NET.SERIALIZE t=1019587 p=Main obj=QUEUE rev=2097154
-[asoyon] I QUEUE.STATE t=1019587 p=Main n=0 rev=2097154
-[asoyon] I NET.SERIALIZE t=1019587 p=Main obj=HISTORY rev=2097154
-[asoyon] I NET.BYTES t=1019596 p=Main obj=QUEUE n=16
+[asoyon] I AUTH.CLAIM t=1018434 p=Main reason=NEW
+[asoyon] I AUTH.BECOME t=1019576 p=Main id=2 seq=2097154
+[asoyon] I NET.SERIALIZE t=1019576 p=Main obj=CORE rev=2097158
+[asoyon] I NET.BYTES t=1019585 p=Main obj=CORE n=174
+[asoyon] I NET.SERIALIZE t=1019585 p=Main obj=QUEUE rev=2097154
+[asoyon] I QUEUE.STATE t=1019585 p=Main n=0 rev=2097154
+[asoyon] I NET.SERIALIZE t=1019585 p=Main obj=HISTORY rev=2097154
+[asoyon] I NET.BYTES t=1019602 p=Main obj=QUEUE n=16
 [asoyon] I NET.BYTES t=1019602 p=Main obj=HISTORY n=16

@@ -4,6 +4,8 @@ All notable changes to this package are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
 ### Fixed
 
 - A viewer who plays on through a change of speed counts as ready again at once, not up to half a minute later.

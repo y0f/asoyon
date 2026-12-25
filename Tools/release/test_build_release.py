@@ -16,7 +16,7 @@ MANIFEST = {
     "displayName": "asoyon",
     "version": "0.1.0",
     "unity": "2022.3",
-    "description": "Synced video player for VRChat worlds: YouTube, Twitch, live streams, playlists, a shared queue and subtitles. Recovers from failed loads by itself.",
+    "description": "Synced video player for VRChat worlds that recovers by itself. Playlists, queue and subtitles on PC, Quest and phones.",
     "author": {"name": "y0f (jonathan)", "url": "https://github.com/y0f"},
     "license": "MPL-2.0",
     "vpmDependencies": {"com.vrchat.worlds": ">=3.10.7 <3.11.0"},

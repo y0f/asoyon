@@ -171,7 +171,7 @@ function run(room) {
     full.hidden = false;
     full.addEventListener('click', event => {
       if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
       back(event);
     });
     document.addEventListener('fullscreenchange', () => full.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen');

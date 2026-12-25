@@ -6,6 +6,8 @@ Made by [y0f](https://github.com/y0f) (jonathan). The [source](https://github.co
 
 ![The asoyon demo scene: a neon-lit room high above a rainy city, with a screen and the player controls](demo.jpg)
 
+[Walk around the room](walk.html) in your browser.
+
 ## Install
 
 [Add to Creator Companion](vcc://vpm/addRepo?url=https%3A%2F%2Fy0f.github.io%2Fasoyon%2Findex.json)

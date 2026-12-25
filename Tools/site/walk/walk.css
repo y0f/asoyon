@@ -1,0 +1,37 @@
+/* asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+   Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+   License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* The walk through the demo room. The colours lie on the picture of the room, so they are the same in the light theme. */
+.walk { position: relative; aspect-ratio: 16 / 9; margin-top: 1.5rem; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #0d0a12; color: #f4f2f0; font-size: .9rem; line-height: 1.4; }
+.walk img, .walk canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.walk img { object-fit: cover; border: 0; border-radius: 0; }
+.walk canvas { display: none; touch-action: none; cursor: pointer; outline-offset: -4px; }
+.walk-on canvas { display: block; }
+.walk-on img { display: none; }
+.walk-locked canvas { cursor: none; }
+
+.walk button { padding: .45rem .8rem; border: 0; border-radius: 6px; background: rgb(23 23 23 / .78); color: inherit; font: inherit; cursor: pointer; }
+.walk button:hover { background: #2c2c2c; }
+.walk button:focus-visible { outline-color: #ff9fca; }
+.walk .walk-start { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .75rem 1.4rem; background: #ff9fca; color: #171717; font-size: 1.05rem; font-weight: 650; white-space: nowrap; box-shadow: 0 .3rem 1.5rem rgb(0 0 0 / .5); }
+.walk .walk-start:hover { background: #ffb9d9; }
+.walk .walk-start:focus-visible { outline-color: #fff; }
+.walk .walk-start:disabled { cursor: progress; }
+
+.walk-note, .walk-hint { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: .55rem .9rem; background: rgb(23 23 23 / .78); }
+.walk-hint { display: none; pointer-events: none; transition: opacity 1.5s; }
+.walk-on .walk-hint { display: block; }
+.walk-hint.walk-faded { opacity: 0; }
+.walk-keys { position: absolute; right: .6rem; top: .6rem; display: none; gap: .4rem; }
+.walk-on .walk-keys { display: flex; }
+
+/* Where the eye points while the mouse is caught, larger on the light switch. */
+.walk-locked::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgb(255 255 255 / .55); pointer-events: none; }
+.walk-locked.walk-aimed::after { width: 14px; height: 14px; margin: -7px; background: #ff9fca; }
+
+.walk-still { position: fixed; inset: 0; z-index: 1; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; }
+.walk-still :is(.walk-hint, .walk-keys) { visibility: hidden; }
+.walk:fullscreen { aspect-ratio: auto; border: 0; border-radius: 0; }
+@media (max-aspect-ratio: 3/4) {
+  .walk { aspect-ratio: 4 / 5; }
+}

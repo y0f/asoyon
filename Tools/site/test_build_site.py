@@ -4,6 +4,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Tests of build_site.py: python -m unittest discover -s Tools/site -p "test_*.py" -v"""
 
+import json
 import re
 import sys
 import tempfile
@@ -30,7 +31,7 @@ class Page(HTMLParser):
             self.lang = attrs.get("lang")
         elif tag == "a":
             self.links.append(attrs["href"])
-        elif tag == "img":
+        elif tag in ("img", "script"):
             self.files.append(attrs["src"])
         elif tag == "meta":
             self.meta[attrs.get("name") or attrs.get("property")] = attrs.get("content")
@@ -94,7 +95,7 @@ class BuildTest(unittest.TestCase):
     def test_every_docs_page_is_rendered(self):
         docs = {path.stem + ".html" for path in site.DOCS.glob("*.md")}
         self.assertTrue(docs)
-        self.assertEqual(set(self.pages), docs | {"index.html", "404.html"})
+        self.assertEqual(set(self.pages), docs | {"index.html", "404.html", "walk.html"})
 
     def test_links_and_anchors_resolve(self):
         root = urlsplit(site.BASE_URL).path
@@ -142,13 +143,60 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("canonical", self.pages["404.html"].rel)
         self.assertEqual(self.pages["404.html"].meta["robots"], "noindex")
 
-    def test_no_script_and_nothing_from_another_site(self):
+    def test_one_script_and_nothing_from_another_site(self):
         for path in self.out.glob("*.html"):
             text = path.read_text(encoding="utf-8")
             with self.subTest(page=path.name):
-                self.assertNotIn("<script", text)
+                # Only the walk runs a script, and no other page loads a byte of it.
+                if path.name == "walk.html":
+                    self.assertEqual(re.findall(r"<script[^>]*>", text), ['<script type="module" src="walk/walk.js">'])
+                else:
+                    self.assertNotIn("<script", text)
+                    self.assertNotIn("walk/", text)
                 self.assertFalse(re.findall(r'(?:src|href)="https?://[^"]+\.(?:css|js|woff2?|png|jpg|svg)"', text))
-        self.assertNotRegex((self.out / "site.css").read_text(encoding="utf-8"), r"@import|url\(")
+        for sheet in ("site.css", "walk/walk.css"):
+            self.assertNotRegex((self.out / sheet).read_text(encoding="utf-8"), r"@import|url\(")
+
+    def test_the_home_page_leads_to_the_walk(self):
+        self.assertIn("walk.html", self.pages["index.html"].links)
+
+
+class WalkTest(unittest.TestCase):
+    # What a visitor may have to load after the start button, in bytes.
+    BUDGET = 6_000_000
+
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = json.loads((site.WALK / "room.json").read_text(encoding="utf-8"))
+        cls.scripts = {path.name: path.read_text(encoding="utf-8") for path in site.WALK.glob("*.js")}
+
+    def test_every_file_of_the_room_exists(self):
+        for name in [self.manifest["shapesFile"]] + [f"{picture}.webp" for picture in self.manifest["pictures"]]:
+            with self.subTest(file=name):
+                self.assertTrue((site.WALK / name).is_file())
+
+    def test_the_scripts_load_only_what_is_there(self):
+        loaded = {name for text in self.scripts.values() for name in re.findall(r"""['"]([\w\-]+\.(?:webp|json|bin))['"]""", text)}
+        self.assertEqual(loaded, {"room.json"} | {f"{picture}.webp" for picture in self.manifest["pictures"]})
+        for name, text in self.scripts.items():
+            with self.subTest(script=name):
+                for module in re.findall(r"""from '\./([\w\-]+\.js)'""", text):
+                    self.assertIn(module, self.scripts)
+                self.assertNotRegex(text, r"https?://(?!github\.com/y0f/asoyon|mozilla\.org/MPL)")
+
+    def test_the_eight_shapes_are_described(self):
+        self.assertEqual({shape["name"] for shape in self.manifest["shapes"]},
+                         {"Floor", "Interior", "Props", "Lamps", "Houses", "Water", "Glass", "Halos"})
+        for shape in self.manifest["shapes"]:
+            names = [channel["name"] for channel in shape["channels"]]
+            with self.subTest(shape=shape["name"]):
+                self.assertIn("position", names)
+                self.assertEqual(len(names), len(set(names)))
+                self.assertEqual(shape["indexCount"] % 3, 0)
+
+    def test_the_download_is_within_budget(self):
+        size = sum(path.stat().st_size for path in site.WALK.iterdir()) + (site.REPO / ".github" / "demo.jpg").stat().st_size
+        self.assertLessEqual(size, self.BUDGET)
 
 
 if __name__ == "__main__":

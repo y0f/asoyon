@@ -5,7 +5,8 @@
 """Builds the documentation site from docs/*.md and home.md.
 
 Usage: python Tools/site/build_site.py [--out _site]
-Needs the package 'markdown' (requirements.txt). The result is plain HTML with one style sheet.
+Needs the package 'markdown' (requirements.txt). The result is plain HTML with one style sheet. Only walk.html runs a
+script: the walk through the demo room in Tools/site/walk, which AsoDemoWeb.cs and Tools/demo/pack_walk.py export.
 """
 
 import argparse
@@ -24,6 +25,7 @@ from markdown.treeprocessors import Treeprocessor
 SITE_DIR = Path(__file__).resolve().parent
 REPO = SITE_DIR.parent.parent
 DOCS = REPO / "docs"
+WALK = SITE_DIR / "walk"
 
 NAME = "asoyon"
 AUTHOR = "y0f (jonathan)"
@@ -112,14 +114,14 @@ def doc_names():
     return [name for name in ORDER if name in names] + [name for name in names if name not in ORDER]
 
 
-def page(layout, root, name, title, description, nav, body, indexed=True):
+def page(layout, root, name, title, description, nav, body, indexed=True, head=""):
     """root is the path to the site from the page: empty beside it, absolute for the 404 page, which is served anywhere."""
     url = BASE_URL + ("" if name == "index" else name + ".html")
     links = "".join(
         '<li><a href="{}{}.html"{}>{}</a></li>'.format(root, other, ' aria-current="page"' if other == name else "",
                                                        html.escape(label))
         for other, label in nav)
-    head = f'<link rel="canonical" href="{url}">' if indexed else '<meta name="robots" content="noindex">'
+    head = (f'<link rel="canonical" href="{url}">' if indexed else '<meta name="robots" content="noindex">') + head
     values = {
         "title": html.escape(title), "description": html.escape(description, quote=True), "head": head, "url": url,
         "root": root, "home": root or "./", "nav": links, "body": body, "name": NAME, "author": AUTHOR,
@@ -148,9 +150,17 @@ def build(out):
     root = urlsplit(BASE_URL).path
     pages["404"] = page(layout, root, "404", f"Page not found - {NAME}", "This page does not exist.", nav, missing, False)
 
+    # What the start button of the walk loads, in megabytes.
+    size = sum(path.stat().st_size for path in WALK.iterdir()) / 1e6
+    walk = (SITE_DIR / "walk.html").read_text(encoding="utf-8")
+    walk = walk.replace("{{demo_alt}}", html.escape(DEMO_ALT, quote=True)).replace("{{walk_size}}", f"{size:.1f}")
+    pages["walk"] = page(layout, "", "walk", f"{title_of(walk)} - {NAME}", description_of(walk), nav, walk,
+                         head='\n<link rel="stylesheet" href="walk/walk.css">')
+
     for name, text in pages.items():
         (out / f"{name}.html").write_text(text, encoding="utf-8", newline="\n")
     shutil.copyfile(SITE_DIR / "site.css", out / "site.css")
+    shutil.copytree(WALK, out / "walk", dirs_exist_ok=True)
     for picture in PICTURES:
         shutil.copyfile(REPO / ".github" / picture, out / picture)
     return sorted(pages)

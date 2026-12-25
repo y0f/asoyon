@@ -142,6 +142,9 @@ namespace Asoyon.Editor
 
         public void Lists(params List[] lists)
         {
+            // The search reads the arrays.
+            player.content.listStart = Enumerable.Range(0, lists.Length + 1).Select(i => lists.Take(i).Sum(l => l.count)).ToArray();
+            player.content.trackTitle = lists.SelectMany(l => Enumerable.Range(0, l.count).Select(i => Get(l.titles, i, "Track " + (i + 1)))).ToArray();
             this["AsoContent.ListCount"] = lists.Length;
             this["AsoContent.ListName"] = Answer<int>(i => lists[i].name);
             this["AsoContent.TrackCount"] = Answer<int>(i => i >= 0 && i < lists.Length ? lists[i].count : 0);

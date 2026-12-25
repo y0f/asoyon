@@ -51,6 +51,9 @@ Then test with **Build & Test** or a private upload, on every device you support
 - Paste a Twitch channel or a VRCDN stream: **Live** turns on by itself. Turn it off if the link is a recording.
 - On desktop, copy the link of what plays from **Video link** at the bottom of the settings. **Show the video link** on the tab **Content** hides it for everyone.
 - Select a video in a playlist or in the history and press **Play now**, **Play again** or **Add to queue**.
+- Select a video in the queue and press **Play next** to put it first in line.
+- Search a playlist by title. The search field shows when the playlist is longer than the panel.
+- In VR and on phones, go 10 seconds back or ahead with the keys beside **Play**.
 - After a stop, press **Play** to go on with the queue or the playlist.
 - Change their own volume, resolution, sync offset, subtitles, brightness, colours and language in the settings. VRChat saves these choices for this world.
 - Set **Colours** to **World**, **Dark** or **Light**. World shows the colours you picked, and the choice changes the panels only for that viewer.

@@ -110,6 +110,9 @@ namespace Asoyon.Editor
             ui.stripRow = new GameObject[layouts];
             ui.stripRest = new GameObject[layouts];
             ui.linkErrorBox = new GameObject[layouts];
+            ui.listY = new float[layouts];
+            ui.searchField = new InputField[layouts];
+            ui.searchNone = new GameObject[layouts];
             ui.field = new VRCUrlInputField[layouts * AsoUI.F_COUNT];
             ui.fieldRing = new Image[layouts * AsoUI.F_COUNT];
             ui.fieldIcon = new Image[layouts * AsoUI.F_COUNT];
@@ -529,18 +532,22 @@ namespace Asoyon.Editor
             Listen(trigger, EventTriggerType.PointerExit, target, nameof(AsoUI._UI_TipOff));
         }
 
-        // Play is as wide as its cell, but its accent is not. The remote has no Stop.
+        // Play is as wide as its cell, but its accent is not. The remote has no Stop. With five widths, 10 seconds back and ahead stand beside Play.
         public void Bank(Transform parent, float x, float y, float h, float[] widths, float icon, float accent)
         {
             RectTransform tray = Tray(parent, "Transport", x, y, widths.Sum(), h);
-            string[] names = { "Previous", "Play", "Next" };
-            string[] icons = { "previous", "play", "next" };
-            string[] methods = { nameof(AsoUI._UI_Previous), nameof(AsoUI._UI_Play), nameof(AsoUI._UI_Next) };
-            int[] keys = { AsoUI.K_PREVIOUS, AsoUI.K_PLAY, AsoUI.K_NEXT };
+            string[] names = { "Previous", "Back 10", "Play", "Ahead 10", "Next" };
+            string[] icons = { "previous", "back_10", "play", "ahead_10", "next" };
+            string[] methods = { nameof(AsoUI._UI_Previous), nameof(AsoUI._UI_SkipBack), nameof(AsoUI._UI_Play), nameof(AsoUI._UI_SkipAhead), nameof(AsoUI._UI_Next) };
+            int[] keys = { AsoUI.K_PREVIOUS, AsoUI.K_SKIP_BACK, AsoUI.K_PLAY, AsoUI.K_SKIP_AHEAD, AsoUI.K_NEXT };
             float left = 0;
-            for (int i = 0; i < widths.Length; i++)
+            int step = widths.Length == keys.Length ? 1 : 2;
+            for (int i = 0; i < keys.Length; i += step)
             {
-                Look look = In(left, 0, widths[i], h, icon, 0, 0, Dot);
+                float width = widths[i / step];
+                bool skip = keys[i] == AsoUI.K_SKIP_BACK || keys[i] == AsoUI.K_SKIP_AHEAD;
+                // The seek bar shows that a skip is on its way.
+                Look look = In(left, 0, width, h, icon, 0, 0, skip ? 0 : Dot);
                 if (keys[i] == AsoUI.K_PLAY)
                 {
                     look.style = AsoUI.STYLE_PRIMARY;
@@ -548,7 +555,7 @@ namespace Asoyon.Editor
                     look.icon += Mathf.Floor(icon / 5);
                 }
                 Key(tray, keys[i], names[i], look, icons[i], null, false, methods[i]);
-                left += widths[i];
+                left += width;
             }
         }
 
@@ -749,7 +756,7 @@ namespace Asoyon.Editor
             Icon(hit, "Icon", hit.sizeDelta.x - 12 - icon * 0.1875f, h / 2 - 1, icon, "chevron_right", AsoUI.PAL_SOFT);
         }
 
-        // An outline is a place to paste a link in.
+        // An outline is a place to type or paste in.
         public RectTransform Field(Transform parent, int f, string name, float x, float y, float w, float h, string icon, float size, float smallest, string hintKey, string focus)
         {
             bool low = h < 60;
@@ -777,7 +784,21 @@ namespace Asoyon.Editor
             Image ring = Shape(rect, "Ring", 0, 0, w, h, AsoUI.PAL_LIT, radius, "field_ring");
             ring.enabled = false;
 
-            VRCUrlInputField input = rect.gameObject.AddComponent<VRCUrlInputField>();
+            if (f == AsoUI.F_SEARCH) ui.searchField[slot] = WordField(rect.gameObject, text);
+            else ui.field[slot * AsoUI.F_COUNT + f] = LinkField(rect.gameObject, text, f == AsoUI.F_CURRENT);
+            EventTrigger trigger = rect.gameObject.AddComponent<EventTrigger>();
+            Listen(trigger, EventTriggerType.Select, target, focus);
+
+            int i = slot * AsoUI.F_COUNT + f;
+            ui.fieldRing[i] = ring;
+            ui.fieldIcon[i] = image;
+            ui.fieldHint[i] = hint.gameObject;
+            return rect;
+        }
+
+        private VRCUrlInputField LinkField(GameObject host, Text text, bool readOnly)
+        {
+            VRCUrlInputField input = host.AddComponent<VRCUrlInputField>();
             input.transition = Selectable.Transition.None;
             input.navigation = new Navigation { mode = Navigation.Mode.None };
             input.textComponent = text;
@@ -785,18 +806,26 @@ namespace Asoyon.Editor
             input.caretColor = palette[AsoUI.PAL_LIT];
             input.caretWidth = 2;
             input.selectionColor = palette[AsoUI.PAL_SEL];
-            input.readOnly = f == AsoUI.F_CURRENT;
-            if (!input.readOnly) UnityEventTools.AddStringPersistentListener(input.onValueChanged, target.SendCustomEvent, nameof(AsoUI._UI_LinkChanged));
+            input.readOnly = readOnly;
+            if (!readOnly) UnityEventTools.AddStringPersistentListener(input.onValueChanged, target.SendCustomEvent, nameof(AsoUI._UI_LinkChanged));
             UnityEventTools.AddStringPersistentListener(input.onEndEdit, target.SendCustomEvent, nameof(AsoUI._UI_Blur));
-            EventTrigger trigger = rect.gameObject.AddComponent<EventTrigger>();
-            Listen(trigger, EventTriggerType.Select, target, focus);
+            return input;
+        }
 
-            int i = slot * AsoUI.F_COUNT + f;
-            ui.field[i] = input;
-            ui.fieldRing[i] = ring;
-            ui.fieldIcon[i] = image;
-            ui.fieldHint[i] = hint.gameObject;
-            return rect;
+        // The field for links is no InputField, so the two share no members for this.
+        private InputField WordField(GameObject host, Text text)
+        {
+            InputField input = host.AddComponent<InputField>();
+            input.transition = Selectable.Transition.None;
+            input.navigation = new Navigation { mode = Navigation.Mode.None };
+            input.textComponent = text;
+            input.customCaretColor = true;
+            input.caretColor = palette[AsoUI.PAL_LIT];
+            input.caretWidth = 2;
+            input.selectionColor = palette[AsoUI.PAL_SEL];
+            UnityEventTools.AddStringPersistentListener(input.onValueChanged, target.SendCustomEvent, nameof(AsoUI._UI_SearchChanged));
+            UnityEventTools.AddStringPersistentListener(input.onEndEdit, target.SendCustomEvent, nameof(AsoUI._UI_Blur));
+            return input;
         }
 
         public RectTransform Group(Transform parent, string name, params int[] pages)
@@ -878,6 +907,7 @@ namespace Asoyon.Editor
             ui.poolScroll[pool] = scroll;
             ui.poolPitch[pool] = pitch;
             ui.poolVisible[pool] = visible;
+            if (kind == AsoUI.POOL_LIST) ui.listY[slot] = y;
             // In the middle between the fill of a row and the edge.
             float thumb = small ? 4 : 6;
             ui.poolThumb[pool] = Shape(group, "Thumb", w - (look.pad - 10 + thumb) / 2, y + 4, thumb, 40, AsoUI.PAL_TRACK, thumb / 2).rectTransform;

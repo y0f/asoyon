@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using VRC.SDK3.Components;
 using VRC.SDKBase;
 using VRC.Udon;
@@ -59,10 +60,10 @@ namespace Asoyon.Tests
             foreach (UdonSharp.UdonSharpBehaviour one in new UdonSharp.UdonSharpBehaviour[] { player, content, strings, ui, ui.overlay, keys }) UdonSharpEditorUtility.CopyProxyToUdon(one);
         }
 
-        // One playlist of 30 tracks.
+        // One long playlist.
         private static void Fill(AsoContent content)
         {
-            const int tracks = 30;
+            const int tracks = 5000;
             content.listName = new[] { "Long" };
             content.listStart = new[] { 0, tracks };
             content.trackMain = Enumerable.Range(1, tracks).Select(i => new VRCUrl("https://clips.example/" + i + ".mp4")).ToArray();
@@ -158,7 +159,7 @@ namespace Asoyon.Tests
                 "_UI_Tab0", "_UI_Settings", "_UI_BrightnessMinus", "_UI_OffsetPlus", "_UI_ResolutionPlus", "_UI_BackendPlus", "_UI_UrlPlus", "_UI_SubSizePlus", "_UI_Follow", "_UI_Latency", "_UI_Attach",
                 "_UI_Tracks", "_UI_SubPage", "_UI_SubLanguagePlus", "_UI_SubAdd", "_UI_Back", "_UI_Language", "_UI_ScrollPick", "_UI_Back", "_UI_AddLink", "_UI_LinkChanged", "_UI_LinkPlay", "_UI_FocusAlternate", "_UI_Blur", "_UI_Close",
                 "_UI_Clear", "_UI_Play", "_UI_Next", "_UI_Repeat", "_UI_AB", "_UI_Speed", "_UI_SpeedPlus", "_UI_SpeedRelease", "_UI_Lock", "_UI_Reload", "_UI_Fullscreen", "_Tick",
-                "_UI_TipReload", "_UI_TipOff", "_UI_SeekDown", "_UI_SeekUp", "_UI_VolumeDown", "_UI_Mute", "_RefusalOver", "_SpeedSend", "_SpeedIdle",
+                "_UI_TipReload", "_UI_TipOff", "_UI_SeekDown", "_UI_SeekUp", "_UI_SkipBack", "_UI_SkipAhead", "_SkipSend", "_UI_RowNext", "_UI_VolumeDown", "_UI_Mute", "_RefusalOver", "_SpeedSend", "_SpeedIdle",
             })
             {
                 ui.SendCustomEvent(press);
@@ -199,13 +200,13 @@ namespace Asoyon.Tests
             Assert.AreEqual("Track 1", FirstRow());
             ui.SendCustomEvent("_UI_PageDown");
             yield return Frames(3);
-            Assert.AreEqual("Track 8", FirstRow());
+            Assert.AreEqual("Track 7", FirstRow());
             foreach (string press in new[] { "_UI_Settings", "_UI_Close" })
             {
                 ui.SendCustomEvent(press);
                 yield return Frames(3);
             }
-            Assert.AreEqual("Track 8", FirstRow());
+            Assert.AreEqual("Track 7", FirstRow());
             Call(ui, "_PressRow", AsoUI.ROW_TRACK, 9);
             foreach (string press in new[] { "_UI_TrackAdd", "_UI_PageUp", "_UI_HistoryAdd" })
             {
@@ -214,6 +215,46 @@ namespace Asoyon.Tests
                 Assert.IsTrue(ui.enabled, press);
             }
             Assert.AreEqual("Track 1", FirstRow());
+        }
+
+        // Typing goes through the event of the field, as in the world.
+        [UnityTest]
+        public IEnumerator ALongPlaylistIsSearchedInUdon()
+        {
+            AsoUiText.Ensure();
+            Build();
+            Sleep();
+            yield return new EnterPlayMode();
+            yield return Wake();
+            yield return Frames(5);
+            UdonBehaviour ui = Program<AsoUI>("Controls");
+            Call(ui, "_Activate", AsoUI.LAYOUT_VR);
+            Call(ui, "_ShowPage", AsoUI.PG_PLAYLISTS);
+            yield return Frames(3);
+            Call(ui, "_PressRow", AsoUI.ROW_PLAYLIST, 0);
+            yield return Frames(3);
+            InputField field = ((InputField[])ui.GetProgramVariable("searchField"))[AsoUI.LAYOUT_VR];
+            Assert.IsTrue(field.isActiveAndEnabled);
+            field.text = "4998 TRACK";
+            Assert.Less((int)ui.GetProgramVariable("trackSearched"), 5000, "not in one frame");
+            yield return Frames(5000 / AsoUI.SEARCH_SLICE + 3);
+            Assert.AreEqual("Track 4998", FirstRow());
+            Call(ui, "_PressRow", AsoUI.ROW_TRACK, 0);
+            Assert.AreEqual(4997, ui.GetProgramVariable("selectedTrack"));
+            field.text = "nowhere";
+            yield return Frames(5000 / AsoUI.SEARCH_SLICE + 3);
+            Assert.IsTrue(((GameObject[])ui.GetProgramVariable("searchNone"))[AsoUI.LAYOUT_VR].activeInHierarchy);
+            field.text = "";
+            yield return Frames(3);
+            Assert.AreEqual("Track 1", FirstRow());
+            // Clearing the field raises its event in the middle of the change of layout.
+            field.text = "4998";
+            Call(ui, "_Activate", AsoUI.LAYOUT_MOBILE);
+            Call(ui, "_ShowPage", AsoUI.PG_PLAYLIST);
+            yield return Frames(3);
+            Assert.AreEqual("", field.text);
+            Assert.AreEqual("Track 1", FirstRow());
+            Assert.IsTrue(ui.enabled);
         }
 
         [UnityTest]

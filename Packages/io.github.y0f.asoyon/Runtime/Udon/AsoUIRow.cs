@@ -161,16 +161,17 @@ namespace Asoyon
         {
             AsoContent content = ui.player.Content;
             int list = ui.OpenList;
-            selected = index == ui.SelectedTrack;
-            string name = Name(content.TrackTitle(list, index), content.TrackMain(list, index));
-            if (ui.player.ListIndex == list && ui.player.TrackIndex == index && ui.player.MediaId != 0 && ui.player.Queue.PlayingId == 0) Now(name);
+            int track = ui._TrackAt(index);
+            selected = track == ui.SelectedTrack;
+            string name = Name(content.TrackTitle(list, track), content.TrackMain(list, track));
+            if (ui.player.ListIndex == list && ui.player.TrackIndex == track && ui.player.MediaId != 0 && ui.player.Queue.PlayingId == 0) Now(name);
             else
             {
                 Fill(name, "");
-                number = (index + 1).ToString();
+                number = (track + 1).ToString();
             }
-            bool live = (content.TrackFlags(list, index) & AsoK.EF_LIVE) != 0;
-            Tag(live ? TAG_LIVE : TAG_LANGUAGE, content.SubtitleTrackCount(list, index) > 0 ? content.SubtitleLang(list, index, 0) : "");
+            bool live = (content.TrackFlags(list, track) & AsoK.EF_LIVE) != 0;
+            Tag(live ? TAG_LIVE : TAG_LANGUAGE, content.SubtitleTrackCount(list, track) > 0 ? content.SubtitleLang(list, track, 0) : "");
         }
 
         private void BindLanguage()

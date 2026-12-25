@@ -684,6 +684,12 @@ namespace Asoyon
                 field[i].caretColor = palette[PAL_LIT];
                 field[i].selectionColor = palette[PAL_SEL];
             }
+            for (int i = 0; i < searchField.Length; i++)
+            {
+                if (!Utilities.IsValid(searchField[i])) continue;
+                searchField[i].caretColor = palette[PAL_LIT];
+                searchField[i].selectionColor = palette[PAL_SEL];
+            }
         }
 
         // The hand-held remote is a second AsoUI with one layout. It returns to the chosen hand's side when left behind.

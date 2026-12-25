@@ -352,6 +352,11 @@ namespace Asoyon.Tests
                     Assert.AreEqual(palette[AsoUI.PAL_LIT], field.caretColor);
                     Assert.AreEqual(palette[AsoUI.PAL_SEL], field.selectionColor);
                 }
+                foreach (InputField field in controls.GetComponentsInChildren<InputField>(true))
+                {
+                    Assert.AreEqual(palette[AsoUI.PAL_LIT], field.caretColor);
+                    Assert.AreEqual(palette[AsoUI.PAL_SEL], field.selectionColor);
+                }
             }
             finally
             {

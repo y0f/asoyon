@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using Asoyon.Core;
 using Asoyon.Editor;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Asoyon.Tests
 {
@@ -392,6 +394,105 @@ namespace Asoyon.Tests
             Assert.AreEqual("LocalSeek(50)", LastCall());
         }
 
+        [Test]
+        public void SkipsBecomeOneSeek([Values(AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE)] int layout)
+        {
+            ui._Activate(layout);
+            Draw();
+            ui._UI_SkipAhead();
+            ui._UI_SkipAhead();
+            ui._UI_SkipAhead();
+            ui._UI_SkipBack();
+            Assert.IsEmpty(twin.calls);
+            Assert.AreEqual("1:25", Text(AsoUI.T_ELAPSED));
+            Assert.AreEqual(85f / 200f, ui.seekSlider[layout].value, 0.0001f);
+            Assert.IsTrue(ui.seekDot[layout].activeSelf);
+            ui._SkipSend();
+            Assert.IsEmpty(twin.calls, "the last press was a moment ago");
+            SkipsEnd();
+            CollectionAssert.AreEqual(new[] { "Seek(85)" }, twin.calls);
+            Assert.AreEqual("1:25", Text(AsoUI.T_ELAPSED), "until the answer");
+            ui._UI_SkipAhead();
+            SkipsEnd();
+            Assert.AreEqual("Seek(95)", LastCall(), "from where the bar already is");
+            ui._SkipSend();
+            Assert.AreEqual(2, twin.calls.Count);
+        }
+
+        private void SkipsEnd()
+        {
+            typeof(AsoUI).GetField("skipSendAt", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ui, 0f);
+            ui._SkipSend();
+        }
+
+        [TestCase(5f, false, "Seek(0)")]
+        [TestCase(195f, true, "Seek(200)")]
+        public void ASkipStaysInsideTheVideo(float at, bool ahead, string call)
+        {
+            ui._Activate(AsoUI.LAYOUT_VR);
+            twin["AsoPlayer.Position"] = at;
+            Draw();
+            if (ahead) ui._UI_SkipAhead();
+            else ui._UI_SkipBack();
+            SkipsEnd();
+            Assert.AreEqual(call, LastCall());
+        }
+
+        [Test]
+        public void SkippingNeedsWhatTheBarNeeds([Values(AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE)] int layout)
+        {
+            ui._Activate(layout);
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_SKIP_BACK) && Usable(AsoUI.K_SKIP_AHEAD));
+            foreach (KeyValuePair<string, object> state in new[]
+            {
+                new KeyValuePair<string, object>("AsoPlayer.IsLive", true), new KeyValuePair<string, object>("AsoPlayer.MediaId", 0), new KeyValuePair<string, object>("AsoPlayer.Duration", 0f),
+            })
+            {
+                object before = twin[state.Key];
+                twin[state.Key] = state.Value;
+                Draw();
+                Assert.IsFalse(Usable(AsoUI.K_SKIP_BACK) || Usable(AsoUI.K_SKIP_AHEAD), state.Key);
+                twin[state.Key] = before;
+            }
+            twin.forbidden.Add(AsoK.ACT_SEEK);
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_SKIP_BACK) || Usable(AsoUI.K_SKIP_AHEAD));
+            ui._UI_SkipAhead();
+            SkipsEnd();
+            Assert.IsEmpty(twin.calls);
+            twin["AsoPlayer.FollowsShared"] = false;
+            Draw();
+            Assert.IsTrue(Usable(AsoUI.K_SKIP_AHEAD));
+            ui._UI_SkipAhead();
+            SkipsEnd();
+            Assert.AreEqual("LocalSeek(75)", LastCall());
+        }
+
+        [Test]
+        public void ASkipEndsWithTheMediaAndWithADrag()
+        {
+            ui._Activate(AsoUI.LAYOUT_VR);
+            Draw();
+            ui._UI_SkipAhead();
+            ui.OnAsoMediaChanged(twin.player);
+            SkipsEnd();
+            Assert.IsEmpty(twin.calls);
+            ui._UI_SkipAhead();
+            ui._UI_SeekDown();
+            ui.seekSlider[ui.Slot].SetValueWithoutNotify(0.5f);
+            SkipsEnd();
+            Assert.IsEmpty(twin.calls);
+            ui._UI_SeekUp();
+            CollectionAssert.AreEqual(new[] { "Seek(100)" }, twin.calls);
+        }
+
+        [Test]
+        public void TheDesktopHasNoSkipKeys()
+        {
+            Assert.IsTrue(Key(AsoUI.K_SKIP_BACK) == null && Key(AsoUI.K_SKIP_AHEAD) == null);
+        }
+
         [TestCase(65f, 200f, "1:05", "3:20")]
         [TestCase(65f, 7300f, "0:01:05", "2:01:40")]
         [TestCase(-3f, 200f, "0:00", "3:20")]
@@ -671,6 +772,10 @@ namespace Asoyon.Tests
             ui._UI_RowUp();
             Assert.AreEqual("QueueMove(13, 12)", LastCall());
             ui._PressRow(AsoUI.ROW_QUEUE, 3);
+            Assert.IsTrue(Usable(AsoUI.K_ROW_NEXT));
+            ui._UI_RowNext();
+            Assert.AreEqual("QueueMove(14, 12)", LastCall(), "to the first that waits");
+            Assert.IsTrue(Pending(AsoUI.K_ROW_NEXT));
             Assert.IsFalse(Usable(AsoUI.K_ROW_DOWN));
             ui._UI_RowRemove();
             Assert.AreEqual("QueueRemove(14)", LastCall());
@@ -713,6 +818,23 @@ namespace Asoyon.Tests
             Assert.AreEqual("QueueMove(13, 0)", LastCall(), "0 is the end");
             ui._PressRow(AsoUI.ROW_QUEUE, 3);
             Assert.IsFalse(Usable(AsoUI.K_ROW_DOWN));
+        }
+
+        [Test]
+        public void PlayNextHasTheRuleOfUp()
+        {
+            ui._ShowPage(AsoUI.PG_QUEUE);
+            Queue(11, 12);
+            Draw();
+            ui._PressRow(AsoUI.ROW_QUEUE, 0);
+            Assert.IsFalse(Usable(AsoUI.K_ROW_NEXT), "it is first in line");
+            ui._UI_RowNext();
+            Assert.IsEmpty(twin.calls);
+            ui._PressRow(AsoUI.ROW_QUEUE, 1);
+            Assert.IsTrue(Usable(AsoUI.K_ROW_NEXT));
+            twin.forbidden.Add(AsoK.ACT_QUEUE_MOVE);
+            Draw();
+            Assert.IsFalse(Usable(AsoUI.K_ROW_NEXT));
         }
 
         [Test]
@@ -918,8 +1040,10 @@ namespace Asoyon.Tests
         public void ThePageKeysTurnALongPlaylist([Values(AsoUI.LAYOUT_VR, AsoUI.LAYOUT_MOBILE)] int layout)
         {
             ui._Activate(layout);
-            int visible = ui.poolVisible[layout * 2 + AsoUI.POOL_LIST];
-            twin.Lists(new AsoUiDouble.List { name = "One", count = 2 * visible + 1 }, new AsoUiDouble.List { name = "Two", count = visible });
+            // The search takes a row of a long playlist.
+            int whole = ui.poolVisible[layout * 2 + AsoUI.POOL_LIST];
+            int visible = whole - 1;
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 2 * visible + 1 }, new AsoUiDouble.List { name = "Two", count = whole });
             ui._ShowPage(AsoUI.PG_PLAYLISTS);
             ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
             Assert.IsFalse(Usable(AsoUI.K_PAGE_UP));
@@ -951,6 +1075,161 @@ namespace Asoyon.Tests
             int pool = ui.Slot * 2 + AsoUI.POOL_LIST;
             ui.poolScroll[pool].content.anchoredPosition = new Vector2(0, row * ui.poolPitch[pool]);
             ui._UI_ScrollList();
+        }
+
+        private void Find(string words)
+        {
+            ui.searchField[ui.Slot].SetTextWithoutNotify(words);
+            ui._UI_SearchChanged();
+            AsoUiExample.Settle(ui);
+        }
+
+        private string[] Titles()
+        {
+            return Rows(AsoUI.POOL_LIST).Select(r => Words(r.title.text)).ToArray();
+        }
+
+        private void Songs(int layout)
+        {
+            ui._Activate(layout);
+            string[] titles = { "Paper Lamp", "Night Train", "Straße im Regen", "夜の電車", "Last tram home", "Midnight Lamp", "ночной поезд" };
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 40, titles = titles }, new AsoUiDouble.List { name = "Two", count = 40 }, new AsoUiDouble.List { name = "Short", count = 3 });
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            AsoUiExample.Settle(ui);
+        }
+
+        [TestCase("lamp", "Paper Lamp|Midnight Lamp")]
+        [TestCase("  LAMP  paper ", "Paper Lamp")]
+        [TestCase("night", "Night Train|Midnight Lamp")]
+        [TestCase("train paper", "")]
+        [TestCase("НОЧНОЙ", "ночной поезд")]
+        [TestCase("夜\u3000電車", "夜の電車")]
+        public void ASearchFindsTitlesWithEveryWord(string words, string expected)
+        {
+            Songs(AsoUI.LAYOUT_DESKTOP);
+            Find(words);
+            CollectionAssert.AreEqual(expected.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries), Titles());
+            Assert.AreEqual(expected == "", ui.searchNone[ui.Slot].activeSelf);
+        }
+
+        [Test]
+        public void AFoundTrackIsTheOneThatPlays([ValueSource(nameof(Layouts))] int layout)
+        {
+            Songs(layout);
+            twin["AsoPlayer.ListIndex"] = 0;
+            twin["AsoPlayer.TrackIndex"] = 0;
+            Draw();
+            Find("lamp");
+            AsoUIRow[] rows = Rows(AsoUI.POOL_LIST);
+            Assert.AreEqual("6", rows[1].leadText.text, "its number in the playlist");
+            ui._PressRow(AsoUI.ROW_TRACK, 1);
+            Assert.AreEqual(5, ui.SelectedTrack);
+            Assert.AreEqual(ui.palette[AsoUI.PAL_SEL], Rows(AsoUI.POOL_LIST)[1].fill.color);
+            ui._UI_TrackPlay();
+            Assert.AreEqual("PlayTrack(0, 5)", LastCall());
+            ui._UI_TrackAdd();
+            StringAssert.Contains("Midnight Lamp", LastCall());
+            Find("");
+            Assert.AreEqual(-1, ui.SelectedTrack);
+            Assert.IsFalse(Usable(AsoUI.K_TRACK_PLAY));
+            Assert.AreEqual("Paper Lamp", Titles()[0]);
+            Assert.AreEqual("Night Train", Titles()[1]);
+        }
+
+        [Test]
+        public void OnlyALongPlaylistHasASearch([ValueSource(nameof(Layouts))] int layout)
+        {
+            ui._Activate(layout);
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            AsoUiExample.Settle(ui);
+            int pool = layout * 2 + AsoUI.POOL_LIST;
+            int visible = ui.poolVisible[pool];
+            RectTransform view = ui.poolScroll[pool].GetComponent<RectTransform>();
+            float top = view.anchoredPosition.y;
+            float end = top - view.sizeDelta.y;
+            twin.Lists(new AsoUiDouble.List { name = "One", count = visible }, new AsoUiDouble.List { name = "Two", count = visible + 1 });
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            AsoUiExample.Settle(ui);
+            Assert.IsFalse(ui.searchField[layout].gameObject.activeInHierarchy);
+            Assert.AreEqual(visible, ui.poolVisible[pool]);
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            AsoUiExample.Settle(ui);
+            Assert.IsTrue(ui.searchField[layout].gameObject.activeInHierarchy);
+            Assert.AreEqual(visible - 1, ui.poolVisible[pool]);
+            RectTransform box = ui.searchField[layout].GetComponent<RectTransform>();
+            Assert.LessOrEqual(box.anchoredPosition.y, top);
+            Assert.GreaterOrEqual(box.anchoredPosition.y - box.sizeDelta.y, view.anchoredPosition.y, "above the rows");
+            Assert.AreEqual(end, view.anchoredPosition.y - view.sizeDelta.y, "the list ends where it did");
+            ui._UI_Back();
+            AsoUiExample.Settle(ui);
+            Assert.IsFalse(ui.searchField[layout].gameObject.activeInHierarchy);
+            Assert.AreEqual(top, view.anchoredPosition.y);
+        }
+
+        [Test]
+        public void ASearchEndsWithAnotherPlaylist([ValueSource(nameof(Layouts))] int layout)
+        {
+            Songs(layout);
+            Find("lamp");
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            Assert.AreEqual(2, Titles().Length, "the same playlist");
+            ui._UI_Back();
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            Assert.AreEqual("Track 1", FirstRow());
+            Assert.AreEqual("", ui.searchField[layout].text);
+        }
+
+        [Test]
+        public void ALongPlaylistIsSearchedOverSeveralFrames()
+        {
+            string[] titles = Enumerable.Range(0, 5000).Select(i => i % 1000 == 999 ? "Needle " + i : "Hay").ToArray();
+            twin.Lists(new AsoUiDouble.List { name = "Before", count = 7 }, new AsoUiDouble.List { name = "Long", count = titles.Length, titles = titles });
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 1);
+            AsoUiExample.Settle(ui);
+            AsoUiDouble.Delayed.Clear();
+            Find("needle");
+            Assert.IsEmpty(Titles());
+            Assert.IsFalse(ui.searchNone[ui.Slot].activeSelf, "it still looks");
+            Find("NEEDLE");
+            Assert.AreEqual(1, AsoUiDouble.Delayed.Count(d => d.Key == nameof(AsoUI._SearchOn)), "one search at a time");
+            int frames = 1;
+            for (int before = 0; before != AsoUiDouble.Delayed.Count(d => d.Key == nameof(AsoUI._SearchOn)); frames++)
+            {
+                before = AsoUiDouble.Delayed.Count(d => d.Key == nameof(AsoUI._SearchOn));
+                ui._SearchOn();
+            }
+            Assert.AreEqual(titles.Length / AsoUI.SEARCH_SLICE, frames);
+            CollectionAssert.AreEqual(new[] { "Needle 999", "Needle 1999", "Needle 2999", "Needle 3999", "Needle 4999" }, Titles());
+            ui._PressRow(AsoUI.ROW_TRACK, 4);
+            ui._UI_TrackPlay();
+            Assert.AreEqual("PlayTrack(1, 4999)", LastCall());
+        }
+
+        [Test]
+        public void ASearchFindsTheLinkOfATrackWithoutATitle()
+        {
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 40, titles = new[] { "" } });
+            twin["AsoContent.TrackMain"] = new Func<object[], object>(a => new VRC.SDKBase.VRCUrl("https://clips.example/a.mp4"));
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            AsoUiExample.Settle(ui);
+            Find("clips");
+            CollectionAssert.AreEqual(new[] { "clips.example/a.mp4" }, Titles());
+        }
+
+        [Test]
+        public void ASearchReadsATitleAsItIsShown()
+        {
+            twin.Lists(new AsoUiDouble.List { name = "One", count = 40, titles = new[] { AsoText.CleanTitle("I <3 trams") } });
+            ui._ShowPage(AsoUI.PG_PLAYLISTS);
+            ui._PressRow(AsoUI.ROW_PLAYLIST, 0);
+            AsoUiExample.Settle(ui);
+            Find("<3");
+            CollectionAssert.AreEqual(new[] { "I <3 trams" }, Titles());
         }
 
         [Test]
@@ -1169,13 +1448,16 @@ namespace Asoyon.Tests
         }
 
         [Test]
-        public void TheKeyboardBelongsToALinkField()
+        public void TheKeyboardBelongsToAField()
         {
             Assert.IsFalse(ui._Typing());
-            ui._UI_FocusMain();
-            Assert.IsTrue(ui._Typing());
-            ui._UI_Blur();
-            Assert.IsFalse(ui._Typing());
+            foreach (Action focus in new Action[] { ui._UI_FocusMain, ui._UI_FocusSearch })
+            {
+                focus();
+                Assert.IsTrue(ui._Typing());
+                ui._UI_Blur();
+                Assert.IsFalse(ui._Typing());
+            }
         }
 
         [Test]
@@ -1549,6 +1831,7 @@ namespace Asoyon.Tests
             Assert.AreEqual(light[AsoUI.PAL_ACCENT], Fill(hand, AsoUI.K_PLAY));
             foreach (AsoUIRow row in ui.poolRows) Assert.AreEqual(light[AsoUI.PAL_TEXT], row.title.color);
             foreach (VRC.SDK3.Components.VRCUrlInputField field in ui.field.Where(field => field != null)) Assert.AreEqual(light[AsoUI.PAL_LIT], field.caretColor);
+            foreach (InputField field in ui.searchField) Assert.AreEqual(light[AsoUI.PAL_LIT], field.caretColor);
 
             ui._SetColours(AsoColours.WORLD);
             Assert.AreEqual(AsoPalette.Default()[AsoUI.PAL_ACCENT], Fill(ui, AsoUI.K_PLAY));

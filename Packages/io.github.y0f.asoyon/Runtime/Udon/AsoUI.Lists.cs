@@ -46,7 +46,12 @@ namespace Asoyon
         public const int F_SUBTITLE = 2;
         // Shows the link of what plays, to copy it.
         public const int F_CURRENT = 3;
-        public const int F_COUNT = 4;
+        // Holds words and not a link, so it is in searchField.
+        public const int F_SEARCH = 4;
+        public const int F_COUNT = 5;
+
+        // Tracks per frame.
+        public const int SEARCH_SLICE = 200;
 
         // What _LanguageAt answers for a row without a language of its own.
         public const int LANGUAGE_AUTO = -1;
@@ -83,6 +88,8 @@ namespace Asoyon
         public RectTransform strips;
         public GameObject linkRest;
         public float[] linkShape;
+        // The top of the list of each layout.
+        public float[] listY;
 
         // [layout * F_COUNT + F_*]
         public VRCUrlInputField[] field;
@@ -91,6 +98,10 @@ namespace Asoyon
         public GameObject[] fieldHint;
         // The scene processor hides it in a world that does not show its links.
         public GameObject currentLinkRow;
+
+        // One per layout, in the place of the first row while the open playlist is longer than a page.
+        public InputField[] searchField;
+        public GameObject[] searchNone;
 
         private int page = PG_NONE;
         private int homePage = PG_NONE;
@@ -112,6 +123,13 @@ namespace Asoyon
         // The refusal is about the link itself, so the same link cannot be sent again.
         private bool linkRefused;
         private int focused = -1;
+        private int formRows;
+        // The words to find, or null. trackHits: the tracks found among the first trackSearched.
+        private string[] searchWords;
+        private int[] trackHits;
+        private int trackHitCount;
+        private int trackSearched;
+        private bool searchArmed;
 
         public int Page => page;
         public int OpenList => openList;
@@ -331,7 +349,7 @@ namespace Asoyon
             if (kind == ROW_QUEUE) return player.Queue.Count + _QueueLead();
             if (kind == ROW_HISTORY) return player.History.Count;
             if (kind == ROW_PLAYLIST) return player.Content.ListCount;
-            if (kind == ROW_TRACK) return player.Content.TrackCount(openList);
+            if (kind == ROW_TRACK) return searchWords != null ? trackHitCount : player.Content.TrackCount(openList);
             if (kind == ROW_LANGUAGE) return strings.LanguageCount + (_Drafts() > 0 ? 2 : 1);
             if (kind == ROW_SUBTITLE) return Utilities.IsValid(player.Subtitles) ? player.Subtitles.TrackCount + 1 : 0;
             return RosterCount;
@@ -392,7 +410,7 @@ namespace Asoyon
             ScrollRect scroll = poolScroll[pool];
             if (!Utilities.IsValid(scroll)) return;
             _Validate();
-            if (slot == LAYOUT_DESKTOP && which == POOL_LIST) _PlaceForm();
+            if (which == POOL_LIST) _PlaceList(pool);
             listCount = _RowCount(_RowKind());
             float pitch = poolPitch[pool];
             float most = Mathf.Max(0f, (listCount - poolVisible[pool]) * pitch);
@@ -506,8 +524,9 @@ namespace Asoyon
             }
             else if (kind == ROW_PLAYLIST)
             {
+                if (index != openList) _ClearSearch();
                 // The playlist that plays opens with its current track in the middle.
-                if (index == player.ListIndex) listTop[PG_PLAYLIST] = Mathf.Max(0f, player.TrackIndex - poolVisible[slot * 2 + POOL_LIST] / 2);
+                if (index == player.ListIndex && searchWords == null) listTop[PG_PLAYLIST] = Mathf.Max(0f, player.TrackIndex - poolVisible[slot * 2 + POOL_LIST] / 2);
                 else if (index != openList) listTop[PG_PLAYLIST] = 0f;
                 openList = index;
                 selectedTrack = -1;
@@ -516,13 +535,34 @@ namespace Asoyon
             }
             else if (kind == ROW_TRACK)
             {
-                selectedTrack = index == selectedTrack ? -1 : index;
+                int track = _TrackAt(index);
+                selectedTrack = track == selectedTrack ? -1 : track;
             }
             else
             {
                 _PressPick(kind, index);
             }
             _Mark(D_LIST | D_SETTINGS);
+        }
+
+        // The search takes the place of the first row.
+        private void _PlaceList(int pool)
+        {
+            int rows = poolStart[pool + 1] - poolStart[pool] - 1;
+            int tracks = page == PG_PLAYLIST ? player.Content.TrackCount(openList) : 0;
+            bool search = tracks > rows;
+            searchField[slot].gameObject.SetActive(search);
+            searchNone[slot].SetActive(search && searchWords != null && trackHitCount == 0 && trackSearched >= tracks);
+            if (slot == LAYOUT_DESKTOP)
+            {
+                _PlaceForm();
+                rows = formRows;
+            }
+            float pitch = poolPitch[pool];
+            poolVisible[pool] = search ? rows - 1 : rows;
+            RectTransform view = poolScroll[pool].GetComponent<RectTransform>();
+            view.anchoredPosition = new Vector2(view.anchoredPosition.x, search ? -listY[slot] - pitch : -listY[slot]);
+            view.sizeDelta = new Vector2(view.sizeDelta.x, pitch * poolVisible[pool]);
         }
 
         // The rest of the form opens once there is a link, and not while someone is still typing it.
@@ -534,10 +574,7 @@ namespace Asoyon
             int form = (error ? 2 : open ? 1 : 0) * 3;
             linkErrorBox[slot].SetActive(error);
             linkRest.SetActive(open);
-            int pool = slot * 2 + POOL_LIST;
-            poolVisible[pool] = Mathf.RoundToInt(linkShape[form]);
-            RectTransform view = poolScroll[pool].GetComponent<RectTransform>();
-            view.sizeDelta = new Vector2(view.sizeDelta.x, poolPitch[pool] * poolVisible[pool]);
+            formRows = Mathf.RoundToInt(linkShape[form]);
             strips.anchoredPosition = new Vector2(0f, -linkShape[form + 1]);
             RectTransform main = field[F_MAIN].GetComponent<RectTransform>();
             main.anchoredPosition = new Vector2(main.anchoredPosition.x, -linkShape[form + 2]);
@@ -560,6 +597,7 @@ namespace Asoyon
                 _Text(T_LIST_COUNT, strings._Format1(AsoStr.UI_TRACKS, player.Content.TrackCount(openList).ToString()));
                 _Key(K_TRACK_PLAY, selectedTrack >= 0 ? _Allow(AsoK.ACT_PLAY_TRACK) : ST_OFF);
                 _Key(K_TRACK_ADD, selectedTrack >= 0 ? _Allow(AsoK.ACT_ENQUEUE) : ST_OFF);
+                _DrawField(F_SEARCH, true, false);
                 _DrawPageKeys();
                 return;
             }
@@ -580,6 +618,7 @@ namespace Asoyon
             bool remove = player.CanDo(AsoK.ACT_QUEUE_REMOVE) || own && player.CanDo(AsoK.ACT_QUEUE_REMOVE_OWN);
             int move = _Allow(AsoK.ACT_QUEUE_MOVE);
             _Key(K_ROW_PLAY, _Allow(AsoK.ACT_PLAY_ENTRY));
+            _Key(K_ROW_NEXT, move | (at <= 0 ? ST_OFF : 0));
             _Key(K_ROW_UP, move | (at <= 0 ? ST_OFF : 0));
             _Key(K_ROW_DOWN, move | (at >= queue.Count - 1 ? ST_OFF : 0));
             _Key(K_ROW_REMOVE, remove ? 0 : ST_OFF);
@@ -602,6 +641,11 @@ namespace Asoyon
         public void _UI_RowPlay()
         {
             if (selectedEntry != 0) _Track(player.PlayEntry(selectedEntry), K_ROW_PLAY);
+        }
+
+        public void _UI_RowNext()
+        {
+            if (player.Queue.IndexOf(selectedEntry) > 0) _Track(player.QueueMove(selectedEntry, player.Queue.IdAt(0)), K_ROW_NEXT);
         }
 
         public void _UI_RowUp()
@@ -676,6 +720,7 @@ namespace Asoyon
         public void _UI_FocusAlternate() { _Focus(F_ALTERNATE); }
         public void _UI_FocusSubtitle() { _Focus(F_SUBTITLE); }
         public void _UI_FocusCurrent() { _Focus(F_CURRENT); }
+        public void _UI_FocusSearch() { _Focus(F_SEARCH); }
         public void _UI_Blur() { _Focus(-1); }
 
         private void _Focus(int f)
@@ -687,6 +732,74 @@ namespace Asoyon
         public bool _Typing()
         {
             return focused >= 0;
+        }
+
+        public void _UI_SearchChanged()
+        {
+            // _ClearSearch raises this event too, while another page is still open.
+            if (page != PG_PLAYLIST) return;
+            string wanted = searchField[slot].text.Replace('\u3000', ' ').Trim();
+            searchWords = wanted == "" ? null : wanted.Split(' ');
+            // A track that is no longer in sight must not play.
+            selectedTrack = -1;
+            trackHitCount = 0;
+            trackSearched = 0;
+            wantedTop = 0f;
+            _Mark(D_LIST);
+            if (searchWords == null) return;
+            trackHits = new int[player.Content.TrackCount(openList)];
+            _Search();
+        }
+
+        private void _ClearSearch()
+        {
+            searchWords = null;
+            for (int i = 0; i < searchField.Length; i++)
+            {
+                if (Utilities.IsValid(searchField[i])) searchField[i].text = "";
+            }
+        }
+
+        private void _Search()
+        {
+            AsoContent content = player.Content;
+            string[] titles = content.trackTitle;
+            int first = content.listStart[openList];
+            int until = Mathf.Min(trackSearched + SEARCH_SLICE, trackHits.Length);
+            // More hits below the visible rows need no redraw until the end.
+            bool draw = until == trackHits.Length || trackHitCount <= poolVisible[slot * 2 + POOL_LIST];
+            for (int track = trackSearched; track < until; track++)
+            {
+                string title = titles[first + track];
+                // A track without a title shows its link.
+                title = title == "" ? _LinkName(content.TrackMain(openList, track)) : _Plain(title);
+                if (_HasWords(title)) trackHits[trackHitCount++] = track;
+            }
+            trackSearched = until;
+            if (draw) _Mark(D_LIST);
+            if (searchArmed || until == trackHits.Length) return;
+            searchArmed = true;
+            SendCustomEventDelayedSeconds(nameof(_SearchOn), 0f);
+        }
+
+        public void _SearchOn()
+        {
+            searchArmed = false;
+            if (searchWords != null && trackSearched < trackHits.Length) _Search();
+        }
+
+        private bool _HasWords(string title)
+        {
+            for (int i = 0; i < searchWords.Length; i++)
+            {
+                if (title.IndexOf(searchWords[i], System.StringComparison.OrdinalIgnoreCase) < 0) return false;
+            }
+            return true;
+        }
+
+        public int _TrackAt(int row)
+        {
+            return searchWords != null ? trackHits[row] : row;
         }
 
         public void _UI_LinkChanged()
@@ -709,6 +822,7 @@ namespace Asoyon
 
         private string _FieldText(int f)
         {
+            if (f == F_SEARCH) return searchField[slot].text;
             VRCUrlInputField input = field[slot * F_COUNT + f];
             if (!Utilities.IsValid(input)) return "";
             VRCUrl url = input.GetUrl();
@@ -748,7 +862,7 @@ namespace Asoyon
         private void _DrawField(int f, bool usable, bool error)
         {
             int i = slot * F_COUNT + f;
-            VRCUrlInputField input = field[i];
+            Selectable input = f == F_SEARCH ? (Selectable)searchField[slot] : (Selectable)field[i];
             if (!Utilities.IsValid(input)) return;
             bool focus = focused == f && usable;
             input.interactable = usable;

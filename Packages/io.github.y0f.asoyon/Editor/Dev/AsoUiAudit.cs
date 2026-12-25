@@ -124,6 +124,13 @@ namespace Asoyon.Editor
             ui._ClearOver();
             ui._ShowPage(AsoUI.PG_HISTORY);
             Look();
+            ui._ShowPage(AsoUI.PG_PLAYLIST);
+            AsoUiExample.Settle(ui);
+            ui.searchField[ui.Slot].SetTextWithoutNotify("-");
+            ui._UI_SearchChanged();
+            Look();
+            ui.searchField[ui.Slot].SetTextWithoutNotify("");
+            ui._UI_SearchChanged();
         }
 
         private void Transport()

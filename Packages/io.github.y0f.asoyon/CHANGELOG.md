@@ -9,6 +9,7 @@ All notable changes to this package are listed here. The format follows [Keep a 
 - A video player that keeps everyone in a world in sync, with controls for desktop, VR and phones in 19 languages.
 - Four colour themes or your own colours, and a dark and a light one that each viewer can choose.
 - Playlists, a shared queue, history, repeat, shuffle, A-B loop and playback speed.
+- Search in long playlists, **Play next** in the queue, and keys for 10 seconds back and ahead in VR and on phones.
 - Unity and AVPro backends, with a second link per video for Quest and phones.
 - Subtitles from `.srt` and `.vtt` files or from a link.
 - A lock, and a permission level for every action.

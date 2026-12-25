@@ -103,8 +103,11 @@ namespace Asoyon
         public const int K_FULL = 44;
         // One key per choice of AsoColours.
         public const int K_COLOURS = 45;
+        public const int K_ROW_NEXT = 48;
+        public const int K_SKIP_BACK = 49;
+        public const int K_SKIP_AHEAD = 50;
         // Two keys per stepper: minus at K_STEP + 2 * step, plus at the next index.
-        public const int K_STEP = 48;
+        public const int K_STEP = 51;
 
         public const int S_OFFSET = 0;
         public const int S_BRIGHTNESS = 1;
@@ -164,6 +167,8 @@ namespace Asoyon
         public const float SPEED_IDLE_SECONDS = 5f;
         public const float SPEED_SEND_SECONDS = 1f;
         public const float SPEED_GAP_SECONDS = 2f;
+        public const float SKIP_SECONDS = 10f;
+        public const float SKIP_SEND_SECONDS = 0.5f;
         public const float HOLD_FIRST_SECONDS = 0.4f;
         public const float HOLD_NEXT_SECONDS = 0.15f;
         public const float SPEED_STEP = 0.05f;
@@ -275,6 +280,8 @@ namespace Asoyon
 
         private bool seeking;
         private float seekWanted;
+        private bool skipping;
+        private float skipSendAt;
         private int tipKey = -1;
         private string shownTitle = "";
         private bool shownBuffering;
@@ -320,6 +327,7 @@ namespace Asoyon
         {
             focused = -1;
             seeking = false;
+            skipping = false;
             holdDirection = 0;
             tipKey = -1;
         }
@@ -398,6 +406,7 @@ namespace Asoyon
             if (layout == slot) return;
             slot = layout;
             _LetGo();
+            _ClearSearch();
             if (!handheld)
             {
                 if (Utilities.IsValid(desktopRoot)) desktopRoot.SetActive(slot == LAYOUT_DESKTOP);
@@ -511,6 +520,7 @@ namespace Asoyon
         public override void OnAsoMediaChanged(AsoPlayer p)
         {
             abArmed = false;
+            skipping = false;
             shownSecond = -1;
             shownLength = -1;
             _Mark(D_ALL);
@@ -842,7 +852,9 @@ namespace Asoyon
 
         public void _UI_SeekDown()
         {
-            if (seekSlider[slot].interactable) seeking = true;
+            if (!seekSlider[slot].interactable) return;
+            seeking = true;
+            skipping = false;
         }
 
         public void _UI_SeekMove()
@@ -853,8 +865,12 @@ namespace Asoyon
         public void _UI_SeekUp()
         {
             if (!seeking) return;
-            float wanted = seekSlider[slot].value * player.Duration;
             seeking = false;
+            _Seek(seekSlider[slot].value * player.Duration);
+        }
+
+        private void _Seek(float wanted)
+        {
             if (player.FollowsShared)
             {
                 seekWanted = wanted;
@@ -863,6 +879,33 @@ namespace Asoyon
             }
             player.LocalSeek(wanted);
             _Mark(D_MAIN);
+        }
+
+        private bool _MaySeek()
+        {
+            return !_Idle() && !player.IsLive && player.Duration > 0f && (!player.FollowsShared || player.CanDo(AsoK.ACT_SEEK));
+        }
+
+        public void _UI_SkipBack() { _Skip(-SKIP_SECONDS); }
+        public void _UI_SkipAhead() { _Skip(SKIP_SECONDS); }
+
+        // Quick presses are collected into one request, and the bar shows where they lead.
+        private void _Skip(float by)
+        {
+            if (seeking || !_MaySeek()) return;
+            float from = skipping || _Pending(P_SEEK) ? seekWanted : player.Position;
+            seekWanted = Mathf.Clamp(from + by, 0f, player.Duration);
+            skipping = true;
+            skipSendAt = Time.realtimeSinceStartup + SKIP_SEND_SECONDS;
+            SendCustomEventDelayedSeconds(nameof(_SkipSend), SKIP_SEND_SECONDS);
+            _Mark(D_MAIN);
+        }
+
+        public void _SkipSend()
+        {
+            if (!skipping || _Early(nameof(_SkipSend), skipSendAt)) return;
+            skipping = false;
+            _Seek(seekWanted);
         }
 
         public void _UI_VolumeMove()
@@ -1053,6 +1096,9 @@ namespace Asoyon
             _Key(K_PREVIOUS, (idle && player.History.Count == 0 ? ST_OFF : 0) | _Allow(AsoK.ACT_ADVANCE));
             _Key(K_NEXT, (idle && !_HasNext() ? ST_OFF : 0) | _Allow(AsoK.ACT_ADVANCE));
             _Key(K_STOP, nothing | _Allow(AsoK.ACT_STOP));
+            int skip = _MaySeek() ? 0 : ST_OFF;
+            _Key(K_SKIP_BACK, skip);
+            _Key(K_SKIP_AHEAD, skip);
 
             int mode = player.RepeatMode;
             _KeyIcon(K_REPEAT, mode == AsoK.REPEAT_ONE ? IC_REPEAT_ONE : IC_REPEAT_ALL);
@@ -1360,7 +1406,7 @@ namespace Asoyon
             float at = player.Position;
             Slider slider = seekSlider[slot];
             bool bar = Utilities.IsValid(slider);
-            bool waiting = !seeking && _Pending(P_SEEK);
+            bool waiting = !seeking && (skipping || _Pending(P_SEEK));
             if (seeking && bar) at = slider.value * length;
             else if (waiting) at = seekWanted;
 
@@ -1385,7 +1431,7 @@ namespace Asoyon
             if (changed) _Text(T_TIMES, known ? elapsedText + " / " + lengthText : elapsedText);
             if (!bar) return;
 
-            bool mayMove = known && (!player.FollowsShared || player.CanDo(AsoK.ACT_SEEK));
+            bool mayMove = _MaySeek();
             liveMark[slot].SetActive(live);
             RectTransform track = seekTrack[slot].rectTransform;
             bool whole = idle && slot == LAYOUT_DESKTOP;

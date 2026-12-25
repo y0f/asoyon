@@ -3,7 +3,7 @@ namespace Asoyon
 {
     public static class AsoStr
     {
-        public const int COUNT = 214;
+        public const int COUNT = 218;
 
         public const int UI_QUEUE = 3;
         public const int UI_PLAYLISTS = 4;
@@ -208,6 +208,10 @@ namespace Asoyon
         public const int UI_VALUE_DARK = 211;
         public const int UI_VALUE_LIGHT = 212;
         public const int UI_HOST_MAY = 213;
+        public const int UI_PLAYNEXT = 214;
+        public const int UI_SEARCH = 215;
+        public const int UI_SEARCH_NONE = 216;
+        public const int UI_STATE_RETRYIN = 217;
 
 #if !COMPILER_UDONSHARP
         public static readonly string[] Keys =
@@ -426,6 +430,10 @@ namespace Asoyon
             "ui.value.dark",
             "ui.value.light",
             "ui.host.may",
+            "ui.playnext",
+            "ui.search",
+            "ui.search.none",
+            "ui.state.retryin",
         };
 #endif
     }

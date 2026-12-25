@@ -322,7 +322,8 @@ namespace Asoyon.Editor
             p.PutPlain(AsoUI.T_LIST_NAME, p.Header(head, 48, 8, 56, w, 22, 16));
             AsoUiPanel.RowLook look = new AsoUiPanel.RowLook { pad = 24, number = 32, size = 18, sub = 16, failed = 70, status = 64, gap = 6 };
             p.Pool(pane, AsoUI.POOL_LIST, 64, w, 60, 13, 13, look, ListPages);
-            p.ui.strips = Strips(p, pane, 856, w, 44, Desktop, new float[] { 160, 80, 80, 80 }, 124);
+            Search(p, pane, 64, w, 60, 48, Desktop);
+            p.ui.strips = Strips(p, pane, 856, w, 44, Desktop, 124);
             DesktopForm(p, p.Group(pane, "Link", ListPages));
             p.ui.linkShape = new float[] { 13, 856, 916, 11, 732, 800, 10, 712, 776 };
 
@@ -377,8 +378,8 @@ namespace Asoyon.Editor
             p.Put(AsoUI.T_ELAPSED, p.Text(clock, "Elapsed", 36, 294, 250, 44, 32, 600, AsoUI.PAL_TEXT));
             p.Put(AsoUI.T_DURATION, p.Text(clock, "Duration", 404, 294, 200, 44, 32, 500, AsoUI.PAL_SOFT, 2));
             p.Live(clock, 604, 294, 160, 44, 26);
-            p.Bank(pane, 36, 364, 108, new float[] { 132, 168, 132 }, 44, 128);
-            p.Stop(pane, 476, 364, 128, 108, 44, 2);
+            p.Bank(pane, 36, 364, 108, new float[] { 84, 84, 128, 84, 84 }, 44, 112);
+            p.Stop(pane, 508, 364, 96, 108, 44, 2);
 
             Button Cell(Transform tray, int k, string name, int column, string icon, string key, int extras, string method)
             {
@@ -418,7 +419,8 @@ namespace Asoyon.Editor
             p.PutPlain(AsoUI.T_LIST_NAME, p.Header(head, 80, 18, 76, w - 90, 32, 24));
             AsoUiPanel.RowLook look = new AsoUiPanel.RowLook { pad = 28, number = 48, size = 28, sub = 24, failed = 88, status = 110, gap = 10 };
             p.Pool(pane, AsoUI.POOL_LIST, 112, w, 86, 7, 7, look, ListPages);
-            Strips(p, pane, 740, w, 88, Vr, new float[] { 186, 186, 186, 186 }, 180);
+            Search(p, pane, 112, w, 86, 72, Vr);
+            Strips(p, pane, 740, w, 88, Vr, 180);
             AddLinkKey(p, pane, 836, w, 88, Vr);
 
             int[] settings = { AsoUI.PG_GENERAL, AsoUI.PG_PICTURE, AsoUI.PG_SUBTITLES, AsoUI.PG_HOST };
@@ -454,7 +456,8 @@ namespace Asoyon.Editor
             p.PutPlain(AsoUI.T_LIST_NAME, p.Header(head, 68, 8, 72, w - 90, 32, 22));
             AsoUiPanel.RowLook look = new AsoUiPanel.RowLook { pad = 28, number = 44, size = 26, sub = 22, failed = 84, status = 110, gap = 10 };
             p.Pool(low, AsoUI.POOL_LIST, 84, w, 76, 5, 5, look, ListPages);
-            Strips(p, low, 476, w, 80, Phone, new float[] { 166, 166, 166, 166 }, 160);
+            Search(p, low, 84, w, 76, 64, Phone);
+            Strips(p, low, 476, w, 80, Phone, 160);
             AddLinkKey(p, low, 564, w, 80, Phone);
 
             RectTransform rest = p.Group(canvas, "Pages", AsoUI.PG_GENERAL, AsoUI.PG_HOST, AsoUI.PG_LANGUAGE, AsoUI.PG_TRACKS, AsoUI.PG_ADD_SUBTITLE, AsoUI.PG_ADD_LINK);
@@ -493,8 +496,8 @@ namespace Asoyon.Editor
             p.Put(AsoUI.T_ELAPSED, p.Text(clock, "Elapsed", 28, 164, 200, 34, 26, 600, AsoUI.PAL_TEXT));
             p.Put(AsoUI.T_DURATION, p.Text(clock, "Duration", 492, 164, 200, 34, 26, 500, AsoUI.PAL_SOFT, 2));
             p.Live(clock, 692, 164, 140, 34, 22);
-            p.Bank(pane, 28, 210, 96, new float[] { 154, 198, 154 }, 40, 128);
-            p.Stop(pane, 542, 210, 150, 96, 40, 2);
+            p.Bank(pane, 28, 210, 96, new float[] { 102, 102, 142, 102, 102 }, 40, 128);
+            p.Stop(pane, 586, 210, 106, 96, 40, 2);
 
             p.Text(pane, "Only You", 28, 326, 664, 28, 22, 600, AsoUI.PAL_SOFT, 0, "", "ui.onlyyou");
             Offer(p, pane, AsoUI.LAYOUT_MOBILE, AsoUiPanel.At(452, 312, 240, 46, 0, 22, 16));
@@ -527,14 +530,25 @@ namespace Asoyon.Editor
             AsoUiPanel.Written(p.Key(pane, AsoUI.K_LOCK, "Lock", key, "unlock", "ui.open.short", false, nameof(AsoUI._UI_Lock)));
         }
 
+        // In the place of the first row of a long playlist.
+        private static void Search(AsoUiPanel p, RectTransform pane, float y, float w, float pitch, float h, Kit kit)
+        {
+            RectTransform page = p.Group(pane, "Playlist Search", AsoUI.PG_PLAYLIST);
+            float whole = w - 2 * kit.pad;
+            p.Field(page, AsoUI.F_SEARCH, "Search", kit.pad, y + (pitch - h) / 2, whole, h, "search", kit.small ? kit.soft : kit.size, kit.small ? 13 : 20, "ui.search", nameof(AsoUI._UI_FocusSearch));
+            GameObject none = p.Text(page, "Nothing Found", kit.pad, y + pitch, whole, pitch, kit.size, 500, AsoUI.PAL_SOFT, 1, "", "ui.search.none").gameObject;
+            p.ui.searchNone[kit.layout] = none;
+            none.SetActive(false);
+        }
+
         // The actions of the selected row, or what follows the queue.
-        private static RectTransform Strips(AsoUiPanel p, RectTransform pane, float y, float w, float h, Kit kit, float[] row, float clear)
+        private static RectTransform Strips(AsoUiPanel p, RectTransform pane, float y, float w, float h, Kit kit, float clear)
         {
             RectTransform strips = AsoUiPanel.Box(pane, "Strips", 0, y, w, h);
             float whole = w - 2 * kit.pad;
             float smallest = kit.small ? 12 : kit.vr ? 16 : 14;
 
-            // One tray over the whole width. On desktop the words say enough.
+            // One tray over the whole width. On desktop the words say enough, and arrows leave them room.
             void Cells(RectTransform parent, float[] widths, string[] names, int[] ks, string[] icons, string[] keys, string[] methods)
             {
                 RectTransform tray = p.Tray(parent, "Actions", kit.pad, 0, whole, h);
@@ -542,7 +556,8 @@ namespace Asoyon.Editor
                 for (int i = 0; i < widths.Length; i++)
                 {
                     bool turns = ks[i] == AsoUI.K_PAGE_UP || ks[i] == AsoUI.K_PAGE_DOWN;
-                    p.Key(tray, ks[i], names[i], AsoUiPanel.In(x, 0, widths[i], h, kit.icon, kit.tile, smallest, turns ? 0 : AsoUiPanel.Dot), kit.small ? null : icons[i], keys[i], kit.small, methods[i]);
+                    bool arrow = kit.small && (ks[i] == AsoUI.K_ROW_UP || ks[i] == AsoUI.K_ROW_DOWN);
+                    p.Key(tray, ks[i], names[i], AsoUiPanel.In(x, 0, widths[i], h, kit.icon, arrow ? 0 : kit.tile, smallest, turns ? 0 : AsoUiPanel.Dot), kit.small && !arrow ? null : icons[i], arrow ? null : keys[i], kit.small, methods[i]);
                     x += widths[i];
                 }
             }
@@ -552,9 +567,10 @@ namespace Asoyon.Editor
             RectTransform rest = AsoUiPanel.Box(box, "What Follows", 0, 0, w, h);
             p.ui.stripRow[kit.layout] = actions.gameObject;
             p.ui.stripRest[kit.layout] = rest.gameObject;
-            Cells(actions, row, new[] { "Play Now", "Up", "Down", "Remove" }, new[] { AsoUI.K_ROW_PLAY, AsoUI.K_ROW_UP, AsoUI.K_ROW_DOWN, AsoUI.K_ROW_REMOVE },
-                new[] { "play", "up", "down", "remove" }, new[] { "ui.playnow", "ui.up", "ui.down", "ui.remove" },
-                new[] { nameof(AsoUI._UI_RowPlay), nameof(AsoUI._UI_RowUp), nameof(AsoUI._UI_RowDown), nameof(AsoUI._UI_RowRemove) });
+            float[] row = kit.small ? new float[] { 114, 114, 44, 44, 84 } : kit.vr ? new float[] { 176, 160, 128, 128, 152 } : new float[] { 156, 142, 116, 116, 134 };
+            Cells(actions, row, new[] { "Play Now", "Play Next", "Up", "Down", "Remove" },
+                new[] { AsoUI.K_ROW_PLAY, AsoUI.K_ROW_NEXT, AsoUI.K_ROW_UP, AsoUI.K_ROW_DOWN, AsoUI.K_ROW_REMOVE }, new[] { "play", "play_next", "up", "down", "remove" }, new[] { "ui.playnow", "ui.playnext", "ui.up", "ui.down", "ui.remove" },
+                new[] { nameof(AsoUI._UI_RowPlay), nameof(AsoUI._UI_RowNext), nameof(AsoUI._UI_RowUp), nameof(AsoUI._UI_RowDown), nameof(AsoUI._UI_RowRemove) });
             actions.gameObject.SetActive(false);
 
             float clearX = w - kit.pad - clear;
@@ -569,8 +585,9 @@ namespace Asoyon.Editor
 
             Cells(p.Group(strips, "History Strip", AsoUI.PG_HISTORY), new[] { whole / 2, whole / 2 }, new[] { "Play Again", "Add to Queue" }, new[] { AsoUI.K_HISTORY_PLAY, AsoUI.K_HISTORY_ADD },
                 new[] { "play", "plus" }, new[] { "ui.playagain", "ui.add" }, new[] { nameof(AsoUI._UI_HistoryPlay), nameof(AsoUI._UI_HistoryAdd) });
+            float quarter = whole / 4;
             // A mouse has a wheel to turn pages.
-            Cells(p.Group(strips, "Playlist Strip", AsoUI.PG_PLAYLIST), kit.small ? new[] { whole / 2, whole / 2 } : row, new[] { "Play Track", "Add to Queue", "Page Up", "Page Down" },
+            Cells(p.Group(strips, "Playlist Strip", AsoUI.PG_PLAYLIST), kit.small ? new[] { whole / 2, whole / 2 } : new[] { quarter, quarter, quarter, quarter }, new[] { "Play Track", "Add to Queue", "Page Up", "Page Down" },
                 new[] { AsoUI.K_TRACK_PLAY, AsoUI.K_TRACK_ADD, AsoUI.K_PAGE_UP, AsoUI.K_PAGE_DOWN }, new[] { "play", "plus", "up", "down" }, new[] { "ui.playnow", "ui.add", "ui.pageup", "ui.pagedown" },
                 new[] { nameof(AsoUI._UI_TrackPlay), nameof(AsoUI._UI_TrackAdd), nameof(AsoUI._UI_PageUp), nameof(AsoUI._UI_PageDown) });
             return strips;

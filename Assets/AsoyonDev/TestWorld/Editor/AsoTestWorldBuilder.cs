@@ -60,7 +60,7 @@ namespace Asoyon.TestWorld
         private const string Insecure = "http://media.w3.org/2010/05/sintel/trailer.mp4";
         private const string Stream = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
         private const string Offline = "rtspt://stream.vrcdn.live/live/nothing-here";
-        private const string Subtitle = "https://raw.githubusercontent.com/andreyvit/subtitle-tools/master/sample.srt";
+        private const string Subtitle = "https://raw.githubusercontent.com/y0f/asoyon/main/Packages/io.github.y0f.asoyon/Samples/Demo/Subtitles/Sintel.en.txt";
         private const string Film = "https://www.youtube.com/watch?v=eRsGyueVLvQ";
 
         private sealed class Command

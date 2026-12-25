@@ -27399,7 +27399,7 @@ MonoBehaviour:
   values: 0200000000000000
   urls:
   - url: 
-  - url: https://raw.githubusercontent.com/andreyvit/subtitle-tools/master/sample.srt
+  - url: https://raw.githubusercontent.com/y0f/asoyon/main/Packages/io.github.y0f.asoyon/Samples/Demo/Subtitles/Sintel.en.txt
 --- !u!4 &1470918522
 Transform:
   m_ObjectHideFlags: 0

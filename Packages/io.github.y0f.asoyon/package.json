@@ -12,6 +12,6 @@
   "documentationUrl": "https://github.com/y0f/asoyon#readme",
   "licensesUrl": "https://github.com/y0f/asoyon/blob/main/LICENSE",
   "samples": [
-    { "displayName": "Demo scene", "description": "A lounge with a playlist, two screens and subtitles.", "path": "Samples~/Demo" }
+    { "displayName": "Demo scene", "description": "A lounge with a screen, a playlist, subtitles and a light switch.", "path": "Samples~/Demo" }
   ]
 }

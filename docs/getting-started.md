@@ -76,4 +76,4 @@ Esc also leaves fullscreen. With two players nearby, the keys work on the neares
 
 ## Demo scene
 
-In the Package Manager, select **asoyon** and import the sample **Demo scene**. It has a playlist, a screen and subtitles.
+In the Package Manager, select **asoyon** and import the sample **Demo scene**. It is a lounge with a screen, a playlist, subtitles and a light switch.

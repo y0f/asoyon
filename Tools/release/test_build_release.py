@@ -24,7 +24,7 @@ MANIFEST = {
     "changelogUrl": "https://example.invalid/CHANGELOG.md",
     "documentationUrl": "",
     "licensesUrl": "https://example.invalid/LICENSE.md",
-    "samples": [{"displayName": "Demo scene", "description": "A lounge with a playlist, two screens and subtitles.", "path": "Samples~/Demo"}],
+    "samples": [{"displayName": "Demo scene", "description": "A lounge with a screen, a playlist, subtitles and a light switch.", "path": "Samples~/Demo"}],
 }
 
 CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-12-23\n\n### Added\n\n- A thing.\n\n## [1.2.2]\n\n- Older.\n"

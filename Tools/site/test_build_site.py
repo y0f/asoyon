@@ -158,28 +158,39 @@ class BuildTest(unittest.TestCase):
             self.assertNotRegex((self.out / sheet).read_text(encoding="utf-8"), r"@import|url\(")
 
     def test_the_home_page_leads_to_the_walk(self):
-        self.assertIn("walk.html", self.pages["index.html"].links)
+        # The picture of the room is the button, not a line of text under it.
+        self.assertIn('<a class="walk-entry" href="walk.html"><img src="demo.jpg"', (self.out / "index.html").read_text(encoding="utf-8"))
+
+    def test_the_walk_fills_the_window(self):
+        text = (self.out / "walk.html").read_text(encoding="utf-8")
+        self.assertIn('<body class="walk-page">', text)
+        for part in ("<nav", "<footer", "{{"):
+            with self.subTest(part=part):
+                self.assertNotIn(part, text)
+        self.assertEqual(text.count("<body"), 1)
+        self.assertEqual(self.pages["walk.html"].links[0], "./")
 
 
 class WalkTest(unittest.TestCase):
-    # What a visitor may have to load after the start button, in bytes.
-    BUDGET = 6_000_000
+    # What a visitor may have to load after the start button, in bytes: at first, and with the sharp pictures of a computer.
+    FIRST = 3_500_000
+    BUDGET = 20_000_000
 
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads((site.WALK / "room.json").read_text(encoding="utf-8"))
         cls.scripts = {path.name: path.read_text(encoding="utf-8") for path in site.WALK.glob("*.js")}
+        cls.first = {"room.json", cls.manifest["shapesFile"]} | {f"{picture}.webp" for picture in cls.manifest["pictures"]}
+        cls.sharp = {f"{picture}-sharp.webp" for picture in cls.manifest["sharp"]}
 
-    def test_every_file_of_the_room_exists(self):
-        for name in [self.manifest["shapesFile"]] + [f"{picture}.webp" for picture in self.manifest["pictures"]]:
-            with self.subTest(file=name):
-                self.assertTrue((site.WALK / name).is_file())
+    def test_the_folder_holds_what_the_room_names_and_nothing_else(self):
+        self.assertLessEqual(set(self.manifest["sharp"]), set(self.manifest["pictures"]))
+        self.assertEqual({path.name for path in site.WALK.iterdir()}, self.first | self.sharp | set(self.scripts) | {"walk.css"})
 
-    def test_the_scripts_load_only_what_is_there(self):
-        loaded = {name for text in self.scripts.values() for name in re.findall(r"""['"]([\w\-]+\.(?:webp|json|bin))['"]""", text)}
-        self.assertEqual(loaded, {"room.json"} | {f"{picture}.webp" for picture in self.manifest["pictures"]})
+    def test_the_scripts_load_only_the_room(self):
         for name, text in self.scripts.items():
             with self.subTest(script=name):
+                self.assertLessEqual(set(re.findall(r"""['"`]([\w\-]+\.(?:webp|json|bin))['"`]""", text)), {"room.json"})
                 for module in re.findall(r"""from '\./([\w\-]+\.js)'""", text):
                     self.assertIn(module, self.scripts)
                 self.assertNotRegex(text, r"https?://(?!github\.com/y0f/asoyon|mozilla\.org/MPL)")
@@ -195,8 +206,10 @@ class WalkTest(unittest.TestCase):
                 self.assertEqual(shape["indexCount"] % 3, 0)
 
     def test_the_download_is_within_budget(self):
-        size = sum(path.stat().st_size for path in site.WALK.iterdir()) + (site.REPO / ".github" / "demo.jpg").stat().st_size
-        self.assertLessEqual(size, self.BUDGET)
+        size = lambda names: sum((site.WALK / name).stat().st_size for name in names)
+        scripts = size(self.scripts) + size(["walk.css"]) + (site.REPO / ".github" / "demo.jpg").stat().st_size
+        self.assertLessEqual(scripts + size(self.first), self.FIRST)
+        self.assertLessEqual(scripts + size(self.first) + size(self.sharp), self.BUDGET)
 
 
 if __name__ == "__main__":

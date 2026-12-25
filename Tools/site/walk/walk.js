@@ -15,13 +15,14 @@ const start = box.querySelector('.walk-start');
 const note = box.querySelector('.walk-note');
 const hint = box.querySelector('.walk-hint');
 const lamp = box.querySelector('.walk-light');
-const full = box.querySelector('.walk-full');
+const full = document.querySelector('.walk-full');
 const touch = matchMedia('(pointer: coarse)').matches;
 
-// ?view=x,y,z,x,y,z,angle,light,seconds fills the window with one still: from where, at what, how wide in degrees, the state of
+// ?view=x,y,z,x,y,z,angle,light,seconds shows one still and nothing else: from where, at what, how wide in degrees, the state of
 // the light and the time. It is how the walk is compared with pictures from Unity.
 const still = new URLSearchParams(location.search).get('view')?.split(',').map(Number);
 
+// The room is drawn into a buffer of its own with four samples a pixel, so the canvas needs none.
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (!gl || !('DecompressionStream' in window)) note.textContent = 'The walk needs WebGL 2, which this browser does not offer.';
 else if (matchMedia('(prefers-reduced-motion: reduce)').matches && !still) note.textContent = 'The room never stands still, so the walk stays off while your system asks for less motion.';
@@ -30,7 +31,10 @@ else {
   start.hidden = false;
   start.addEventListener('click', begin);
   // The page counts as loaded once the still is drawn, which is when a headless browser takes its picture.
-  if (still) await begin();
+  if (still) {
+    document.body.classList.add('walk-still');
+    await begin();
+  }
 }
 
 async function begin() {
@@ -46,10 +50,20 @@ async function begin() {
     note.textContent = 'The room could not be loaded.';
     return;
   }
+  if (still) await room.sharpened;
   box.classList.add('walk-on');
-  start.hidden = true;
-  if (!still) canvas.focus();
+  if (!still) {
+    room.sharpened.catch(console.error);
+    canvas.focus();
+    // The click on the start button still counts when the room loaded quickly. Otherwise a click on the room catches the mouse.
+    if (!touch) catchMouse();
+  }
   run(room);
+}
+
+// Refused within a second of Escape, and then the next click asks again.
+function catchMouse() {
+  Promise.resolve(canvas.requestPointerLock()).catch(() => {});
 }
 
 function run(room) {
@@ -88,32 +102,52 @@ function run(room) {
     tilt = Math.max(-1.5, Math.min(1.5, tilt - y * per));
   }
 
-  canvas.addEventListener('click', () => {
-    if (touch) return;
-    if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
+  let fading;
+  function say(text) {
+    hint.textContent = text;
+    hint.classList.remove('walk-faded');
+    clearTimeout(fading);
+    fading = setTimeout(() => hint.classList.add('walk-faded'), 8000);
+  }
+
+  canvas.addEventListener('click', event => {
+    if (touch || event.pointerType === 'touch') return;
+    if (document.pointerLockElement !== canvas) catchMouse();
     else if (aimed()) press();
   });
-  document.addEventListener('pointerlockchange', () => box.classList.toggle('walk-locked', document.pointerLockElement === canvas));
-  canvas.addEventListener('mousemove', event => {
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === canvas;
+    box.classList.toggle('walk-locked', locked);
+    say(locked ? 'W A S D or the arrow keys walk, Shift is faster, E is the light switch, Esc frees the mouse.' : 'Click the room to look around again.');
+  });
+  document.addEventListener('mousemove', event => {
     if (document.pointerLockElement === canvas) turnBy(event.movementX, event.movementY, 0.0022);
   });
-  canvas.addEventListener('keydown', event => {
-    if (event.code === 'KeyE' && !event.repeat) press();
-    // Without the mouse, Escape gives the keys back to the page.
-    else if (event.code === 'Escape') canvas.blur();
-    else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) keys.add(event.code);
+  // The keys walk wherever the page is, except on a link or a button of its own, where they belong to that.
+  const walking = () => [canvas, document.body, null].includes(document.activeElement);
+  document.addEventListener('keydown', event => {
+    if (!walking() || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'KeyE') {
+      if (!event.repeat) press();
+    } else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) keys.add(event.code);
     else return;
     event.preventDefault();
   });
-  canvas.addEventListener('keyup', event => keys.delete(event.code));
-  canvas.addEventListener('blur', () => keys.clear());
-  lamp.addEventListener('click', press);
+  document.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('blur', () => keys.clear());
+  // A button pressed with the mouse or a finger gives the keys back to the room. Pressed with a key, it keeps them.
+  const back = event => event.detail && canvas.focus();
+  lamp.addEventListener('click', event => {
+    press();
+    back(event);
+  });
   lamp.textContent = NEXT[state];
 
-  // The left half of the picture is a stick that moves, the right half turns the head.
+  // The left half of the picture is a stick that moves, the right half turns the head. A mouse that the browser does not
+  // let the page catch turns the head while its button is held.
   canvas.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch') return;
-    const half = event.offsetX < canvas.clientWidth / 2 ? stick : look;
+    if (event.pointerType !== 'touch' && document.pointerLockElement === canvas) return;
+    const half = event.pointerType === 'touch' && event.offsetX < canvas.clientWidth / 2 ? stick : look;
     if (half.id !== null) return;
     Object.assign(half, { id: event.pointerId, fromX: event.clientX, fromY: event.clientY, x: 0, y: 0 });
     canvas.setPointerCapture(event.pointerId);
@@ -135,9 +169,13 @@ function run(room) {
 
   if (document.fullscreenEnabled) {
     full.hidden = false;
-    full.addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen());
+    full.addEventListener('click', event => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+      back(event);
+    });
+    document.addEventListener('fullscreenchange', () => full.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen');
   }
-  hint.textContent = touch ? 'Left thumb walks, right thumb looks around.' : 'Click to look around. W A S D or the arrow keys walk, Shift is faster, E is the light switch, Esc frees the mouse.';
 
   function walk(seconds) {
     const held = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0;
@@ -171,7 +209,7 @@ function run(room) {
       if (slow / counted > 0.024 && share > 0.5) share *= 0.8;
       slow = counted = 0;
     }
-    const dense = Math.min(devicePixelRatio, touch ? 1.5 : 2) * share;
+    const dense = Math.min(devicePixelRatio, 2) * share;
     const wide = Math.round(canvas.clientWidth * dense), high = Math.round(canvas.clientHeight * dense);
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
   }
@@ -184,13 +222,12 @@ function run(room) {
   }
 
   if (still) {
-    box.classList.add('walk-still');
     fit(0);
     frame(still[8]);
     return;
   }
   let before = performance.now(), time = 0;
-  setTimeout(() => hint.classList.add('walk-faded'), 9000);
+  if (document.pointerLockElement !== canvas) say(touch ? 'Left thumb walks, right thumb looks around.' : 'Click the room to look around. W A S D or the arrow keys walk, E is the light switch.');
   requestAnimationFrame(function next(now) {
     const seconds = Math.min((now - before) / 1000, 0.1);
     before = now;

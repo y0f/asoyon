@@ -150,12 +150,14 @@ def build(out):
     root = urlsplit(BASE_URL).path
     pages["404"] = page(layout, root, "404", f"Page not found - {NAME}", "This page does not exist.", nav, missing, False)
 
-    # What the start button of the walk loads, in megabytes.
-    size = sum(path.stat().st_size for path in WALK.iterdir()) / 1e6
+    # The walk has the head of the other pages and a body of its own, which fills the window. A phone loads the pictures
+    # at half their size only.
+    first = sum(path.stat().st_size for path in WALK.iterdir() if "-sharp" not in path.name) / 1e6
+    sharp = sum(path.stat().st_size for path in WALK.glob("*-sharp.*")) / 1e6
     walk = (SITE_DIR / "walk.html").read_text(encoding="utf-8")
-    walk = walk.replace("{{demo_alt}}", html.escape(DEMO_ALT, quote=True)).replace("{{walk_size}}", f"{size:.1f}")
-    pages["walk"] = page(layout, "", "walk", f"{title_of(walk)} - {NAME}", description_of(walk), nav, walk,
-                         head='\n<link rel="stylesheet" href="walk/walk.css">')
+    walk = walk.replace("{{walk_first}}", f"{first:.1f}").replace("{{walk_sharp}}", f"{sharp:.1f}")
+    pages["walk"] = page(layout[:layout.index("<body>")] + walk, "", "walk", f"{title_of(walk)} - {NAME}",
+                         description_of(walk), nav, "", head='\n<link rel="stylesheet" href="walk/walk.css">')
 
     for name, text in pages.items():
         (out / f"{name}.html").write_text(text, encoding="utf-8", newline="\n")

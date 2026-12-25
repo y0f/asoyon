@@ -56,14 +56,17 @@ float Moonward(vec3 dir) {
 vec3 HazeColour(vec3 dir) { return mix(Srgb(42.0, 42.0, 76.0), Srgb(94.0, 54.0, 88.0), Moonward(dir)); }
 `;
 
-// The baked reflection here has half the size and plain mip levels, where Unity blurs each level as a rough mirror would.
-// Three levels more come closest to that, measured against pictures from Unity.
+// The baked reflection has plain mip levels here, where Unity blurs each level as a rough mirror would. Four levels more
+// at its full size come closest to that, measured against pictures from Unity, and one less at each halving.
 const mirrored = `
 uniform samplerCube uRoom, uRoomDark;
+vec3 Blurred(samplerCube room, vec3 hit, float blur) {
+  return textureLod(room, hit, blur + log2(float(textureSize(room, 0).x)) - 5.0).rgb;
+}
 vec3 Reflection(vec3 hit, float blur) {
   vec3 seen = vec3(0.0);
-  if (DARK < 1.0) seen = textureLod(uRoom, hit, blur + 3.0).rgb * (1.0 - DARK);
-  if (DARK > 0.0) seen += textureLod(uRoomDark, hit, blur + 3.0).rgb * DARK;
+  if (DARK < 1.0) seen = Blurred(uRoom, hit, blur) * (1.0 - DARK);
+  if (DARK > 0.0) seen += Blurred(uRoomDark, hit, blur) * DARK;
   return seen;
 }
 `;
@@ -638,8 +641,8 @@ void main() {
     vec3 through = normalize(vec3(view.x, view.y - wet.w * 0.55, view.z - wet.z * 0.7));
     vec2 far = vec2(atan(through.z, -through.x), asin(through.y)) * 57.29578;
     float lens = saturate(wet.y / 0.16) * 0.5;
-    // The far view has half the size here, so one level less is as blurred.
-    vec3 seen = textureLod(uView, vec2(far.x / 200.0 + 0.5, saturate((far.y + 5.0) / 50.0)), 2.0).rgb;
+    // The third level of the far view at its full size, which is 8192 wide.
+    vec3 seen = textureLod(uView, vec2(far.x / 200.0 + 0.5, saturate((far.y + 5.0) / 50.0)), log2(float(textureSize(uView, 0).x)) - 10.0).rgb;
     if (TRIP > 0.0) {
       vec3 split = Palette(wet.z * 0.35 + wet.w * 0.2 + at.x * 0.3 - uTime * 0.02);
       seen = mix(seen, (seen + dot(seen, vec3(0.6))) * split * 1.6, 0.8 * TRIP);

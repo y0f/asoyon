@@ -4,9 +4,7 @@ Synced video player for VRChat worlds that recovers by itself. Playlists, queue 
 
 Made by [y0f](https://github.com/y0f) (jonathan). The [source](https://github.com/y0f/asoyon) is on GitHub.
 
-![The asoyon demo scene: a neon-lit room high above a rainy city, with a screen and the player controls](demo.jpg)
-
-[Walk around the room](walk.html) in your browser.
+<a class="walk-entry" href="walk.html"><img src="demo.jpg" width="1600" height="900" alt="The asoyon demo scene: a neon-lit room high above a rainy city, with a screen and the player controls"><span>Walk around the room</span></a>
 
 ## Install
 

@@ -82,6 +82,10 @@ td { border-top: 1px solid var(--line); }
 td:first-child { color: var(--ink); }
 
 main img { display: block; border: 1px solid var(--line); border-radius: var(--radius); }
+/* The picture of the room is the way into the walk through it. The colours lie on the picture, as in walk.css. */
+.walk-entry { position: relative; display: block; }
+.walk-entry span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .8rem 1.6rem; border-radius: 8px; background: #ff9fca; color: #171717; font-size: clamp(1rem, 3.5vw, 1.25rem); font-weight: 650; white-space: nowrap; box-shadow: 0 .3rem 1.5rem rgb(0 0 0 / .5); }
+.walk-entry:hover span { background: #ffb9d9; }
 .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 4px; padding: 0; list-style: none; }
 .pages li { margin: 0; }
 .pages a { display: block; padding: .6rem .9rem; background: var(--panel); border-radius: 6px; color: var(--ink); text-decoration: none; }

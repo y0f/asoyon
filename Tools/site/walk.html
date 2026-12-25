@@ -1,12 +1,22 @@
+<body class="walk-page">
+<header class="walk-bar">
+<a class="brand" href="{{home}}"><img src="{{root}}logo.svg" width="23" height="24" alt=""> {{name}}</a>
+<p class="walk-by">by <a href="{{author_url}}" rel="author">{{author}}</a> · <a href="{{source_url}}/blob/main/LICENSE">{{licence}}</a> · <a href="{{source_url}}">Source</a></p>
+<button class="walk-full" type="button" hidden>Full screen</button>
+</header>
+<main id="content" class="walk">
+<img src="demo.jpg" width="1600" height="900" alt="{{demo_alt}}">
+<canvas tabindex="0" aria-label="The demo room. W, A, S and D or the arrow keys walk, E is the light switch."></canvas>
+<div class="walk-begin">
 <h1 id="walk-around-the-room">Walk around the room</h1>
 <p>The demo scene of asoyon in your browser: a room high above a rainy city, with the player on its screen. The switch beside the door changes the light.</p>
-<div class="walk">
-<img src="demo.jpg" width="1600" height="900" alt="{{demo_alt}}">
-<canvas tabindex="0" aria-label="The demo room. The arrow keys or W, A, S and D walk, E is the light switch."></canvas>
 <button class="walk-start" type="button" hidden>Walk around the room</button>
 <p class="walk-note">The walk needs JavaScript and WebGL 2. This is a picture of the room.</p>
-<p class="walk-hint"></p>
-<div class="walk-keys"><button class="walk-light" type="button"></button><button class="walk-full" type="button" hidden>Full screen</button></div>
+<p class="walk-size">The room loads about {{walk_first}} MB, and on a computer {{walk_sharp}} MB more for sharper pictures.</p>
 </div>
-<p>The button loads about {{walk_size}} MB. The room is the sample <strong>Demo scene</strong> of the package, drawn as VRChat draws it.</p>
+<p class="walk-hint" role="status"></p>
+<button class="walk-light" type="button"></button>
+</main>
 <script type="module" src="walk/walk.js"></script>
+</body>
+</html>

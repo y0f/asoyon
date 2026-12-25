@@ -40,21 +40,30 @@ async function picture(url) {
   return image;
 }
 
-function filtered(gl, target) {
+// Puts a picture into the texture of a unit, in place of the one that was there.
+function texture(gl, unit, target, fill) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.deleteTexture(gl.getParameter(target === gl.TEXTURE_2D ? gl.TEXTURE_BINDING_2D : gl.TEXTURE_BINDING_CUBE_MAP));
+  gl.bindTexture(target, gl.createTexture());
+  fill();
   gl.generateMipmap(target);
   gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  // A floor or a wall seen along its length stays sharp.
+  const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (sharp) gl.texParameterf(target, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
 }
 
 // colours: the picture holds sRGB colours, which the card turns into linear light. The light map holds numbers.
-async function texture(gl, unit, url, colours = true) {
+// A picture larger than the card takes is left out: the smaller one of the first round stays.
+async function flat(gl, unit, url, colours = true) {
   const image = await picture(url);
-  gl.activeTexture(gl.TEXTURE0 + unit);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, colours ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
-  filtered(gl, gl.TEXTURE_2D);
+  if (image.width > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return;
+  texture(gl, unit, gl.TEXTURE_2D, () => {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, colours ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  });
 }
 
 // Six faces side by side, as Unity reads a reflection from one file.
@@ -64,14 +73,13 @@ async function cube(gl, unit, url) {
   const face = document.createElement('canvas');
   face.width = face.height = size;
   const pen = face.getContext('2d');
-  gl.activeTexture(gl.TEXTURE0 + unit);
-  gl.bindTexture(gl.TEXTURE_CUBE_MAP, gl.createTexture());
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  for (let i = 0; i < 6; i++) {
-    pen.drawImage(image, -i * size, 0);
-    gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, face);
-  }
-  filtered(gl, gl.TEXTURE_CUBE_MAP);
+  texture(gl, unit, gl.TEXTURE_CUBE_MAP, () => {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    for (let i = 0; i < 6; i++) {
+      pen.drawImage(image, -i * size, 0);
+      gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, face);
+    }
+  });
 }
 
 function column(gl, slot, size, values) {
@@ -105,24 +113,28 @@ function card(gl, { center, right, up }) {
   return array;
 }
 
+// The room can be drawn when this returns. Its pictures then have half their size, and sharpened says when those of full
+// size have taken their place. A phone keeps the small ones.
 export async function load(gl, base, mobile) {
   const manifest = await (await fetch(base + 'room.json')).json();
   const packed = await fetch(base + manifest.shapesFile);
+  const pictures = {
+    atlas: url => flat(gl, UNITS.uAtlas, url),
+    light: url => flat(gl, UNITS.uLight, url, false),
+    film: url => flat(gl, UNITS.uScreen, url),
+    room: url => cube(gl, UNITS.uRoom, url),
+    'room-dark': url => cube(gl, UNITS.uRoomDark, url),
+    view: url => flat(gl, UNITS.uView, url),
+    controls: url => flat(gl, UNITS.uControls, url),
+  };
   const [bytes] = await Promise.all([
     new Response(packed.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
-    texture(gl, UNITS.uAtlas, base + 'atlas.webp'),
-    texture(gl, UNITS.uLight, base + 'light.webp', false),
-    texture(gl, UNITS.uScreen, base + 'film.webp'),
-    cube(gl, UNITS.uRoom, base + 'room.webp'),
-    cube(gl, UNITS.uRoomDark, base + 'room-dark.webp'),
-    texture(gl, UNITS.uView, base + 'view.webp'),
-    texture(gl, UNITS.uControls, base + 'controls.webp'),
+    ...manifest.pictures.map(name => pictures[name](`${base}${name}.webp`)),
   ]);
-  const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-  if (sharp) {
-    gl.activeTexture(gl.TEXTURE0 + UNITS.uAtlas);
-    gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  async function sharpen() {
+    for (const name of manifest.sharp) await pictures[name](`${base}${name}-sharp.webp`);
   }
+  const sharpened = mobile ? Promise.resolve() : sharpen();
 
   const defines = mobile ? ['MOBILE'] : [];
   const programs = {
@@ -261,5 +273,5 @@ export async function load(gl, base, mobile) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { manifest, draw };
+  return { manifest, draw, sharpened };
 }

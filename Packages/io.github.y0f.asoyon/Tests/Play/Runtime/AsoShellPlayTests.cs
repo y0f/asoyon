@@ -554,7 +554,7 @@ namespace Asoyon.Tests
                     a.Player.SendCustomEvent(name);
                 }
             });
-            Assert.AreEqual(25, calls);
+            Assert.AreEqual(26, calls);
             yield return AsoShellRig.Wait(0.5);
             Assert.AreEqual(before, a.Shared());
 

@@ -38,6 +38,7 @@ namespace Asoyon.Tests
             AsoAuthority.FinishWrites(pO);
             AsoAuthority.Flush(pO);
             AsoAuthority.Handle(pO, pI, pI, pI, pI, pIA, pDA, pO);
+            AsoAuthority.HoldStart(pO);
             AsoAuthority.LeaveCurrent(pO, pB, pB);
             AsoAuthority.OnPostSerialize(pO, pI, pB, pI);
             AsoAuthority.OnVerdict(pO, pI, pI);
@@ -48,6 +49,7 @@ namespace Asoyon.Tests
             AsoAuthority.TouchHistory(pO);
             AsoAuthority.TouchQueue(pO);
             pB = AsoAuthority.HasNext(pO);
+            pB = AsoAuthority.StartHeld(pO);
             pI = AsoAuthority.Advance(pO, pI, pI, pI);
             pI = AsoAuthority.Apply(pO, pI, pI, pIA, pDA, pO);
             pI = AsoAuthority.CommonFailClass(pO);
@@ -139,7 +141,9 @@ namespace Asoyon.Tests
             AsoLoad.ReportRepeat(pO);
             AsoLoad.SendReport(pO);
             AsoLoad.SetReport(pO, pI, pI);
+            AsoLoad.ShowStopped(pO, pI);
             AsoLoad.StartSwitch(pO, pI, pI);
+            AsoLoad.Unload(pO);
             pB = AsoLoad.LocalLive(pO);
             pB = AsoLoad.MainMaybeLive(pO);
             pB = AsoLoad.ObservesLive(pO);
@@ -191,6 +195,7 @@ namespace Asoyon.Tests
             pI = AsoQueue.ReconcilePlan(pO);
             pI = AsoQueue.Remove(pO, pI);
             pI = AsoQueue.RemoveMarked(pO);
+            pI = AsoQueue.SetTitle(pO, pI, pS);
             pI = AsoQueue.SyncBytes(pS);
         }
 
@@ -307,6 +312,7 @@ namespace Asoyon.Tests
             AsoSync.SeekIfFar(pO, pD, pD, pD);
             AsoSync.SwapSeekLead(pO);
             AsoSync.Watchdogs(pO);
+            pB = AsoSync.Active(pI);
             pB = AsoSync.Looping(pO);
             pB = AsoSync.Moving(pO);
             pB = AsoSync.NativeLoop(pO);

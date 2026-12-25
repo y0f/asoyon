@@ -4,6 +4,11 @@ All notable changes to this package are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- A viewer who plays on through a change of speed counts as ready again at once, not up to half a minute later.
+- A viewer whose video failed reports it again when playback is resumed just before the video ends.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

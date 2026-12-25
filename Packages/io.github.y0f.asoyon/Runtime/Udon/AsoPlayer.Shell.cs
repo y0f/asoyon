@@ -905,6 +905,7 @@ namespace Asoyon
                 case AsoK.REQ_PLAY_ENTRY:
                 case AsoK.REQ_REMOVE_SUBTITLE:
                 case AsoK.REQ_ADVANCE:
+                case AsoK.REQ_SET_TITLE:
                     id = a1;
                     break;
                 case AsoK.REQ_PLAY_TRACK:
@@ -994,6 +995,9 @@ namespace Asoyon
                     break;
                 case AsoK.RAISE_READY:
                     if (Utilities.IsValid(titles)) titles._OnMediaReady();
+                    break;
+                case AsoK.RAISE_QUEUE_CHANGED:
+                    if (Utilities.IsValid(titles)) titles._OnQueueChanged();
                     break;
                 case AsoK.RAISE_SWITCH_FAILED:
                     if (i2 != 0 && Utilities.IsValid(prefs)) prefs._SetInt(AsoPrefs.KEY_BACKEND, _bagI[AsoK.I_LOCAL_BACKEND]);

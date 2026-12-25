@@ -215,6 +215,25 @@ namespace Asoyon.Tests
         }
 
         [Test]
+        public void TheAdderOfAWaitingEntryMaySetItsTitle()
+        {
+            object[] bag = Instance();
+            int id = C2Bag.UserEntryId(A, 1);
+            AsoQueue.Enqueue(bag, id, C2Bag.Url(Video), VRCUrl.Empty, "", A, 0, VRCUrl.Empty, "");
+            Lock(bag);
+            C2Bag.I(bag)[AsoK.I_ADDED_BY] = Me;
+            int[] ints = C2Bag.Ints(Media, id);
+            object[] title = C2Bag.Objects("a title");
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SET_TITLE, ints, null, title, A));
+            Assert.AreEqual(AsoK.RES_PERMISSION, Pre(bag, AsoK.REQ_SET_TITLE, ints, null, title, Me), "the adder of the current media has no say over the queue");
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SET_TITLE, ints, null, title, Me, AsoK.RF_MASTER));
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SET_TITLE, C2Bag.Ints(Media, id + 1), null, title, Me), "for an entry that is gone the answer is that it is too late");
+            C2Bag.I(bag)[AsoK.I_PHASE] = AsoK.PHASE_IDLE;
+            C2Bag.I(bag)[AsoK.I_MEDIA_ID] = 0;
+            Assert.AreEqual(AsoK.RES_OK, Pre(bag, AsoK.REQ_SET_TITLE, ints, null, title, A));
+        }
+
+        [Test]
         public void ASubtitleTrackMayBeRemovedByThePlayerWhoAddedIt()
         {
             object[] bag = Instance();

@@ -752,6 +752,17 @@ namespace Asoyon
             return _Request(AsoK.REQ_SET_TITLE);
         }
 
+        // Only while the entry waits and has no title.
+        public int SetQueueTitle(int entryId, string title)
+        {
+            if (NetworkCalling.InNetworkCall && !_inPump) return -1;
+            _EnsureInit();
+            _ClearArgs();
+            _argI[1] = entryId;
+            _argO[0] = AsoText.CleanTitle(title);
+            return _Request(AsoK.REQ_SET_TITLE);
+        }
+
         public int _ReloadForEveryone()
         {
             if (NetworkCalling.InNetworkCall && !_inPump) return -1;

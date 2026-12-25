@@ -30,9 +30,16 @@ namespace Asoyon
         private int _mediaId;
         private double _readyAt;
         private bool _fetched;
+        private bool _shared;
         private string _title = "";
         private int _def;
         private VRCUrl _url;
+        // The waiting entry whose title is looked up or still has to be shared, or 0 for the current media.
+        private int _entryId;
+        private string _entryTitle = "";
+        // Each entry gets one lookup, also when that fails.
+        private int[] _tried = new int[AsoK.QUEUE_CAP_MAX];
+        private int _triedNext;
         private double _lastLoadAt = -INTERVAL;
         private double _dueAt = -1.0;
         private int _timers;
@@ -49,9 +56,19 @@ namespace Asoyon
             if (!titlesEnabled || media == 0 || media == _mediaId) return;
             _mediaId = media;
             _readyAt = Now();
-            _fetched = false;
-            _title = "";
+            // The entry can start before its title is in the queue. The lookup then serves the current media.
+            bool started = _entryId != 0 && _entryId == player.EntryId;
+            _fetched = started;
+            _shared = false;
+            _title = started ? _entryTitle : "";
+            if (_entryId == 0) _url = null;
+            if (started) _entryId = 0;
             Arm(FIRST_DELAY);
+        }
+
+        public void _OnQueueChanged()
+        {
+            if (titlesEnabled) ArmBy(FIRST_DELAY);
         }
 
         public void _T_Check()
@@ -72,12 +89,19 @@ namespace Asoyon
 
         public override void OnStringLoadSuccess(IVRCStringDownload result)
         {
-            if (!IsCurrent(result)) return;
-            _url = null;
+            if (!Arrived(result)) return;
             string title = AsoTitleParse.Extract(result.Result, defBefore[_def], defAfter[_def], _def < defMaxChars.Length ? defMaxChars[_def] : 0);
             if (title.Length == 0)
             {
                 Log(AsoK.LOG_WARN, AsoK.LC_TITLE_ERROR, " error=0");
+                _entryId = 0;
+                return;
+            }
+            if (_entryId != 0)
+            {
+                _entryTitle = title;
+                Log(AsoK.LOG_INFO, AsoK.LC_TITLE_SET, "");
+                ShareEntry();
                 return;
             }
             _title = title;
@@ -88,9 +112,9 @@ namespace Asoyon
 
         public override void OnStringLoadError(IVRCStringDownload result)
         {
-            if (!IsCurrent(result)) return;
-            _url = null;
+            if (!Arrived(result)) return;
             Log(AsoK.LOG_WARN, AsoK.LC_TITLE_ERROR, " error=" + AsoText.Int(result.ErrorCode));
+            _entryId = 0;
         }
 
         // Udon drops delayed events while the behaviour is disabled.
@@ -102,13 +126,26 @@ namespace Asoyon
 
         private void Check()
         {
-            if (player.MediaId != _mediaId || player.Title.Length > 0) return;
+            if (CheckCurrent()) CheckQueue();
+        }
+
+        // Whether the queue may have its turn.
+        private bool CheckCurrent()
+        {
+            if (player.Title.Length > 0) return true;
+            if (player.MediaId != _mediaId)
+            {
+                // The title of loading media goes first, and _OnMediaReady asks for it.
+                if (player.Phase != AsoK.PHASE_LOADING) return true;
+                Arm(FIRST_DELAY);
+                return false;
+            }
             if (_title.Length > 0)
             {
-                Share();
-                return;
+                if (!_shared) Share();
+                return _dueAt < 0.0;
             }
-            if (_fetched) return;
+            if (_fetched) return true;
             VRCUrl url = player.UrlMain;
             int def = Definition(url);
             if (def < 0)
@@ -116,34 +153,84 @@ namespace Asoyon
                 url = player.UrlAlt;
                 def = Definition(url);
             }
-            if (def < 0) return;
+            if (def < 0) return true;
 
-            double now = Now();
-            if (!MayFetch(now - _readyAt))
+            double age = Now() - _readyAt;
+            if (!MayFetch(age))
             {
-                double fallback = _readyAt + FALLBACK_DELAY - now;
+                double fallback = FALLBACK_DELAY - age;
                 Arm(fallback > 0.0 ? fallback : RECHECK);
+                return true;
+            }
+            if (Load(url, def, 0)) _fetched = true;
+            return false;
+        }
+
+        private void CheckQueue()
+        {
+            if (_url != null)
+            {
+                double timeout = _lastLoadAt + AsoSubtitles.DOWNLOAD_TIMEOUT - Now();
+                if (timeout > 0.0)
+                {
+                    ArmBy(timeout);
+                    return;
+                }
+            }
+            else if (_entryId != 0)
+            {
+                ShareEntry();
+                if (_entryId != 0) return;
+            }
+            AsoQueueStore queue = player.Queue;
+            VRCPlayerApi local = Networking.LocalPlayer;
+            if (!Utilities.IsValid(queue) || !Utilities.IsValid(local)) return;
+            int count = queue.Count;
+            for (int i = 0; i < count; i++)
+            {
+                if (queue.AddedByAt(i) != local.playerId || queue.TitleAt(i).Length > 0) continue;
+                int id = queue.IdAt(i);
+                if (System.Array.IndexOf(_tried, id) >= 0) continue;
+                VRCUrl url = queue.MainAt(i);
+                int def = Definition(url);
+                if (def < 0)
+                {
+                    url = queue.AltAt(i);
+                    def = Definition(url);
+                }
+                if (def < 0) continue;
+                if (!Load(url, def, id)) return;
+                _tried[_triedNext] = id;
+                _triedNext = (_triedNext + 1) % _tried.Length;
                 return;
             }
+        }
+
+        private bool Load(VRCUrl url, int def, int entryId)
+        {
             // A subtitle download goes before a title.
             AsoSubtitles subtitles = player.Subtitles;
             if (Utilities.IsValid(subtitles) && subtitles.DownloadPending)
             {
-                Arm(GIVE_WAY);
-                return;
+                ArmBy(GIVE_WAY);
+                return false;
             }
+            double now = Now();
             double wait = _lastLoadAt + INTERVAL - now;
             if (wait > 0.0)
             {
-                Arm(wait);
-                return;
+                ArmBy(wait);
+                return false;
             }
-            _fetched = true;
+            _entryId = entryId;
+            _entryTitle = "";
             _def = def;
             _url = url;
             _lastLoadAt = now;
             Log(AsoK.LOG_INFO, AsoK.LC_TITLE_LOAD, "");
             VRCStringDownloader.LoadUrl(url, (IUdonEventReceiver)this);
+            ArmBy(INTERVAL);
+            return true;
         }
 
         private bool MayFetch(double age)
@@ -158,14 +245,36 @@ namespace Asoyon
         private void Share()
         {
             if (player.Title.Length > 0 || !player.CanDo(AsoK.ACT_TITLE)) return;
-            if (player.SetTitle(_title) >= 0) return;
-            int refusal = player.LastRefusal;
-            if (refusal == AsoK.RES_BUSY || refusal == AsoK.RES_RATE_LIMITED) Arm(INTERVAL);
+            _shared = player.SetTitle(_title) >= 0;
+            if (!_shared && MayRepeat()) Arm(INTERVAL);
         }
 
-        private bool IsCurrent(IVRCStringDownload result)
+        private void ShareEntry()
         {
-            return _url != null && player.MediaId == _mediaId && result.Url.Get() == _url.Get();
+            bool started = player.EntryId == _entryId;
+            if (started && player.Title.Length > 0)
+            {
+                _entryId = 0;
+                return;
+            }
+            // A started entry does not wait for _OnMediaReady, which never comes when the video fails for this viewer alone.
+            int request = started ? player.SetTitle(_entryTitle) : player.SetQueueTitle(_entryId, _entryTitle);
+            if (request < 0 && MayRepeat()) ArmBy(INTERVAL);
+            else _entryId = 0;
+        }
+
+        private bool MayRepeat()
+        {
+            int refusal = player.LastRefusal;
+            return refusal == AsoK.RES_BUSY || refusal == AsoK.RES_RATE_LIMITED;
+        }
+
+        private bool Arrived(IVRCStringDownload result)
+        {
+            if (_url == null || result.Url.Get() != _url.Get()) return false;
+            _url = null;
+            ArmBy(INTERVAL);
+            return _entryId != 0 || player.MediaId == _mediaId;
         }
 
         private int Definition(VRCUrl url)
@@ -189,6 +298,11 @@ namespace Asoyon
             Send(delay);
         }
 
+        private void ArmBy(double delay)
+        {
+            if (_dueAt < 0.0 || _dueAt > Now() + delay) Arm(delay);
+        }
+
         private void Send(double delay)
         {
             _timers++;
@@ -203,7 +317,7 @@ namespace Asoyon
         private void Log(int level, int code, string more)
         {
             AsoDiagnostics diagnostics = player.diagnostics;
-            if (Utilities.IsValid(diagnostics)) diagnostics._Log(level, code, "media=" + AsoText.Int(_mediaId) + more);
+            if (Utilities.IsValid(diagnostics)) diagnostics._Log(level, code, (_entryId != 0 ? "entry=" + AsoText.Int(_entryId) : "media=" + AsoText.Int(_mediaId)) + more);
         }
     }
 }

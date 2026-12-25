@@ -13,7 +13,7 @@ namespace Asoyon.Tests
         {
             "PlayUrl", "PlayUrlAt", "Enqueue", "EnqueueWithSubtitle", "QueueRemove", "QueueMove", "_QueueClear", "PlayEntry", "PlayTrack",
             "SetPaused", "Seek", "SetSpeed", "SetRepeat", "SetShuffle", "SetAB", "Advance", "_StopMedia", "SetLocked",
-            "Grant", "SetVideoMode", "SetBackendHint", "AddSubtitleUrl", "RemoveSubtitleUrl", "SetTitle", "_ReloadForEveryone",
+            "Grant", "SetVideoMode", "SetBackendHint", "AddSubtitleUrl", "RemoveSubtitleUrl", "SetTitle", "SetQueueTitle", "_ReloadForEveryone",
         };
 
         public override string Id { get { return "L15"; } }

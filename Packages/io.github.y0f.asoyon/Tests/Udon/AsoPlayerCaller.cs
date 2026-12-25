@@ -108,6 +108,7 @@ namespace Asoyon.Tests
                 case "AddSubtitleUrl": result = player.AddSubtitleUrl((VRCUrl)args[0], (string)args[1]); break;
                 case "RemoveSubtitleUrl": result = player.RemoveSubtitleUrl((int)args[0]); break;
                 case "SetTitle": result = player.SetTitle((string)args[0]); break;
+                case "SetQueueTitle": result = player.SetQueueTitle((int)args[0], (string)args[1]); break;
                 case "_ReloadForEveryone": result = player._ReloadForEveryone(); break;
                 case "_Play": player._Play(); break;
                 case "_Pause": player._Pause(); break;

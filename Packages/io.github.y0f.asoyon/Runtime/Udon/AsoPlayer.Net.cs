@@ -277,12 +277,13 @@ namespace Asoyon
         }
 
         [NetworkCallable]
-        public void NetReqSetTitle(int reqId, int expectMediaId, string title)
+        public void NetReqSetTitle(int reqId, int expectMediaId, int entryId, string title)
         {
             if (!NetworkCalling.InNetworkCall) return;
             _EnsureInit();
             if (!_FromCaller(AsoK.REQ_SET_TITLE, reqId)) return;
             _argI[4] = expectMediaId;
+            _argI[5] = entryId;
             _argO[0] = title;
             AsoKernel.Post(_bag, AsoK.EV_REQUEST, _argI, _argD, _argO);
             _Pump();
@@ -448,7 +449,7 @@ namespace Asoyon
                 case AsoK.REQ_SET_BACKEND_HINT: _SendReqSetBackendHint(reqId, a0, a1); break;
                 case AsoK.REQ_ADD_SUBTITLE: _SendReqAddSubtitle(reqId, a0, _UrlOf(pendO[o]), _TextOf(pendO[o + 1])); break;
                 case AsoK.REQ_REMOVE_SUBTITLE: _SendReqRemoveSubtitle(reqId, a0, a1, a2); break;
-                case AsoK.REQ_SET_TITLE: _SendReqSetTitle(reqId, a0, _TextOf(pendO[o])); break;
+                case AsoK.REQ_SET_TITLE: _SendReqSetTitle(reqId, a0, a1, _TextOf(pendO[o])); break;
                 case AsoK.REQ_RELOAD_ALL: _SendReqReloadAll(reqId, a0); break;
             }
         }
@@ -606,9 +607,9 @@ namespace Asoyon
             SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(NetReqRemoveSubtitle), reqId, expectMediaId, index, urlHash);
         }
 
-        private void _SendReqSetTitle(int reqId, int expectMediaId, string title)
+        private void _SendReqSetTitle(int reqId, int expectMediaId, int entryId, string title)
         {
-            SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(NetReqSetTitle), reqId, expectMediaId, title);
+            SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(NetReqSetTitle), reqId, expectMediaId, entryId, title);
         }
 
         private void _SendReqReloadAll(int reqId, int expectMediaId)

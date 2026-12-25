@@ -519,7 +519,9 @@ namespace Asoyon.Tests
             int[] before = (int[])C2Bag.I(bag).Clone();
             double[] beforeD = (double[])C2Bag.D(bag).Clone();
             object[] objects = C2Bag.Objects(C2Bag.Url(Video), VRCUrl.Empty, "t", VRCUrl.Empty, "");
-            Assert.AreEqual(AsoK.RES_STALE, Apply(bag, kind, C2Bag.Ints(Media + 1, 1, 1), C2Bag.Doubles(1.5, 9.0), objects));
+            // With an entry id the title is not for the current media.
+            int[] ints = C2Bag.Ints(Media + 1, kind == AsoK.REQ_SET_TITLE ? 0 : 1, 1);
+            Assert.AreEqual(AsoK.RES_STALE, Apply(bag, kind, ints, C2Bag.Doubles(1.5, 9.0), objects));
             Assert.AreEqual(before, C2Bag.I(bag));
             Assert.AreEqual(beforeD, C2Bag.D(bag));
         }
@@ -909,6 +911,74 @@ namespace Asoyon.Tests
             Assert.IsTrue(Touched(bag));
             Assert.AreEqual(AsoK.RES_OK, Apply(bag, AsoK.REQ_SET_TITLE, C2Bag.Ints(Media), null, C2Bag.Objects(null, null)));
             Assert.AreEqual("", ((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE]);
+        }
+
+        private static int Untitled(object[] bag, int seq)
+        {
+            int id = C2Bag.UserEntryId(A, seq);
+            Assert.AreEqual(AsoK.RES_OK, AsoQueue.Enqueue(bag, id, C2Bag.Url(Video), VRCUrl.Empty, "", A, 0, VRCUrl.Empty, ""));
+            return id;
+        }
+
+        private static int SetQueueTitle(object[] bag, int id, string title)
+        {
+            C2Bag.I(bag)[AsoK.I_QUEUE_CHANGED] = 0;
+            return Apply(bag, AsoK.REQ_SET_TITLE, C2Bag.Ints(Media + 1, id), null, C2Bag.Objects(title));
+        }
+
+        private static string QueueTitle(object[] bag, int id) { return ((string[])bag[AsoK.BAG_Q_TITLE])[AsoQueue.IndexOf(bag, id)]; }
+        private static bool QueueTouched(object[] bag) { return C2Bag.I(bag)[AsoK.I_QUEUE_CHANGED] != 0; }
+
+        [Test]
+        public void Apply_SetTitleOfAWaitingEntryIsDoneOnce()
+        {
+            object[] bag = Instance();
+            int first = Untitled(bag, 1), second = Untitled(bag, 2);
+            Assert.AreEqual(AsoK.RES_INVALID, SetQueueTitle(bag, second, " "));
+            Assert.AreEqual(AsoK.RES_OK, SetQueueTitle(bag, second, new string('t', 300)));
+            Assert.AreEqual(new string('t', AsoK.TITLE_MAX), QueueTitle(bag, second));
+            Assert.AreEqual("", QueueTitle(bag, first));
+            Assert.IsTrue(QueueTouched(bag));
+            Assert.IsFalse(Touched(bag));
+            Assert.AreEqual("", ((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE]);
+
+            Assert.AreEqual(AsoK.RES_DUPLICATE, SetQueueTitle(bag, second, "another"));
+            Assert.AreEqual(new string('t', AsoK.TITLE_MAX), QueueTitle(bag, second));
+            Assert.IsFalse(QueueTouched(bag));
+            Assert.AreEqual(AsoK.RES_STALE, SetQueueTitle(bag, second + 1, "gone"));
+            Assert.IsFalse(QueueTouched(bag));
+
+            Assert.AreEqual(AsoK.RES_OK, Apply(bag, AsoK.REQ_PLAY_ENTRY, C2Bag.Ints(Media, second)));
+            Assert.AreEqual(new string('t', AsoK.TITLE_MAX), ((string[])bag[AsoK.BAG_S])[AsoK.S_TITLE], "the entry takes its title along");
+            Assert.AreEqual(AsoK.RES_OK, Apply(bag, AsoK.REQ_PLAY_ENTRY, C2Bag.Ints(C2Bag.I(bag)[AsoK.I_MEDIA_ID], first)));
+            Assert.AreEqual(AsoK.RES_STALE, SetQueueTitle(bag, first, "too late"), "the playing entry no longer waits");
+            Assert.AreEqual("", QueueTitle(bag, first));
+        }
+
+        [Test]
+        public void Apply_SetTitleOfAWaitingEntryKeepsTheLimitsOfTheQueue()
+        {
+            object[] bag = Instance();
+            int id = Untitled(bag, 1);
+            Untitled(bag, 2);
+            Untitled(bag, 3);
+            Untitled(bag, 4);
+            Untitled(bag, 5);
+            int full = AsoQueue.Bytes(bag) + AsoQueue.SyncBytes("title");
+            C2Bag.Cfg(bag)[AsoK.CI_QUEUE_BYTES] = full - 1;
+            Assert.AreEqual(AsoK.RES_QUEUE_BYTES, SetQueueTitle(bag, id, "title"));
+            Assert.AreEqual("", QueueTitle(bag, id));
+            Assert.IsFalse(QueueTouched(bag));
+            C2Bag.Cfg(bag)[AsoK.CI_QUEUE_BYTES] = full;
+            Assert.AreEqual(AsoK.RES_OK, SetQueueTitle(bag, id, "title"));
+
+            bag = Instance();
+            id = Untitled(bag, 1);
+            int one = AsoQueue.Bytes(bag) + AsoQueue.SyncBytes("title");
+            C2Bag.Cfg(bag)[AsoK.CI_QUEUE_BYTES] = 4 * one - 1;
+            Assert.AreEqual(AsoK.RES_QUEUE_BYTES, SetQueueTitle(bag, id, "title"), "one entry may take a quarter");
+            C2Bag.Cfg(bag)[AsoK.CI_QUEUE_BYTES] = 4 * one;
+            Assert.AreEqual(AsoK.RES_OK, SetQueueTitle(bag, id, "title"));
         }
 
         // Whoever picks a link wants it tried, also by a client that saw it fail a moment ago.

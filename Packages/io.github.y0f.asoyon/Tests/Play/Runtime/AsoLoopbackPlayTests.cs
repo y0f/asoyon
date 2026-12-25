@@ -150,6 +150,10 @@ namespace Asoyon.Tests
                 yield return Asked(net, "Enqueue", new VRCUrl(OTHER), VRCUrl.Empty, "other", 0);
                 yield return Asked(net, "EnqueueWithSubtitle", new VRCUrl(THIRD), VRCUrl.Empty, "third", 0, new VRCUrl("https://example.com/c.vtt"), "nl");
                 yield return Asked(net, "Enqueue", new VRCUrl(AsoShellRig.MAIN), VRCUrl.Empty, "again", 0);
+                yield return Asked(net, "Enqueue", new VRCUrl(OTHER), VRCUrl.Empty, "", 0);
+                yield return Asked(net, "SetQueueTitle", b.QueueIds[3], "Found later");
+                Assert.AreEqual("Found later", ((string[])a.Bag[AsoK.BAG_Q_TITLE])[AsoQueue.IndexOf(a.Bag, b.QueueIds[3])]);
+                yield return Asked(net, "QueueRemove", b.QueueIds[3]);
                 yield return Asked(net, "QueueMove", b.QueueIds[2], b.QueueIds[0]);
                 yield return Asked(net, "QueueRemove", b.QueueIds[0]);
                 yield return Asked(net, "SetBackendHint", AsoK.BACKEND_UNITY);

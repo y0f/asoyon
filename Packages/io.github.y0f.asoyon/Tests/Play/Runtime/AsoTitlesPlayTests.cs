@@ -43,6 +43,7 @@ namespace Asoyon.Tests
             {
                 Add("Player " + name, "Tests/Udon/AsoPlayerSim.asset");
                 Add("Titles " + name, "Runtime/Udon/AsoTitles.asset");
+                Add("Queue " + name, "Runtime/Udon/AsoQueueStore.asset");
             }
         }
 
@@ -120,6 +121,24 @@ namespace Asoyon.Tests
             titles.SetProgramVariable("defAfter", new[] { "</b>", " - Site</title>" });
             titles.SetProgramVariable("defMaxChars", new[] { 1000, 1000 });
             titles.SendCustomEvent("_OnMediaReady");
+        }
+
+        // Adds an entry without a title to the queue of this client and returns its id.
+        private int Wait(string name, object[] bag, int seq, int addedBy, string path = "/queued")
+        {
+            int id = C2Bag.UserEntryId(addedBy, seq);
+            VRCUrl url = new VRCUrl("http://127.0.0.1:" + _port + path);
+            Assert.AreEqual(AsoK.RES_OK, AsoQueue.Enqueue(bag, id, url, VRCUrl.Empty, "", addedBy, 0, VRCUrl.Empty, ""));
+            UdonBehaviour queue = GameObject.Find("Queue " + name).GetComponent<UdonBehaviour>();
+            AsoUdonCall.Call(queue, typeof(AsoQueueStore), "_Bind", (object)bag);
+            Player(name).SetProgramVariable("simQueue", queue);
+            Titles(name).SendCustomEvent("_OnQueueChanged");
+            return id;
+        }
+
+        private static int SharedForQueue(string name)
+        {
+            return (int)Player(name).GetProgramVariable("setQueueTitleCalls");
         }
 
         private static int Shared(string name)
@@ -248,6 +267,98 @@ namespace Asoyon.Tests
             Player("Busy").SetProgramVariable("simRefusal", AsoK.RES_OK);
             yield return AsoShellRig.Wait(5.7);
             Assert.AreEqual(1, Player("Busy").GetProgramVariable("acceptedTitles"), "a request refused for its rate is asked again");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator TheAdderOfAWaitingEntryFetchesItsTitleAfterTheCurrentOne()
+        {
+            Build("Adder", "Other");
+            yield return new EnterPlayMode();
+            yield return null;
+            AsoFakePlayers.Join(Me, "Adder", "Me");
+            Serve();
+            LogAssert.ignoreFailingMessages = true;
+            object[] bag = C2Bag.New();
+            Load("Adder", 5, Me, false, true);
+            Wait("Adder", bag, 1, 99);
+            int missing = Wait("Adder", bag, 2, Me, "/missing");
+            int found = Wait("Adder", bag, 3, Me);
+            Load("Other", 5, 99, false, true);
+            Wait("Other", C2Bag.New(), 1, 99);
+            yield return AsoShellRig.Wait(4.0);
+            Assert.AreEqual(1, _hits);
+            Assert.AreEqual(1, Shared("Adder"), "the current title goes first");
+            Assert.AreEqual(0, SharedForQueue("Adder"));
+            Player("Adder").SetProgramVariable("simTitle", Title);
+
+            yield return AsoShellRig.Wait(5.7);
+            Assert.AreEqual(2, _hits, "the first entry of this player");
+            Assert.AreEqual(0, SharedForQueue("Adder"));
+            yield return AsoShellRig.Wait(5.7);
+            Assert.AreEqual(3, _hits);
+            Assert.AreEqual(1, SharedForQueue("Adder"));
+            Assert.AreEqual(found, AsoUdonCall.ReceivedInt(Player("Adder"), "entryId"));
+            ((string[])bag[AsoK.BAG_Q_TITLE])[AsoQueue.IndexOf(bag, found)] = Title;
+
+            Titles("Adder").SendCustomEvent("_OnQueueChanged");
+            yield return AsoShellRig.Wait(8.0);
+            Assert.AreEqual(3, _hits, "a lookup that failed is not repeated for entry " + missing);
+            Assert.AreEqual(1, SharedForQueue("Adder"));
+            Assert.AreEqual(0, SharedForQueue("Other"), "an entry of someone else is left to them");
+        }
+
+        [UnityTest]
+        [Timeout(60000)]
+        public IEnumerator AnEntryThatStartsDuringItsLookupIsNotFetchedAgain()
+        {
+            Build("Adder");
+            yield return new EnterPlayMode();
+            yield return null;
+            AsoFakePlayers.Join(Me, "Adder", "Me");
+            Serve();
+            _delayMs = 1500;
+            Load("Adder", 5, 99, false, true);
+            Player("Adder").SetProgramVariable("simTitle", "Set by its adder");
+            int id = Wait("Adder", C2Bag.New(), 1, Me);
+            yield return AsoShellRig.Wait(2.7);
+            Assert.AreEqual(1, _hits);
+            Player("Adder").SetProgramVariable("simEntryId", id);
+            Load("Adder", 6, Me, false, true, "/queued");
+            yield return AsoShellRig.Wait(8.0);
+            Assert.AreEqual(1, _hits);
+            Assert.AreEqual(Title, Local("Adder"));
+            Assert.AreEqual(1, Shared("Adder"));
+            Assert.AreEqual(0, SharedForQueue("Adder"));
+        }
+
+        [UnityTest]
+        [Timeout(60000)]
+        public IEnumerator AnEntryThatStartsButNeverGetsReadyHereDoesNotHoldUpTheNext()
+        {
+            Build("Adder");
+            yield return new EnterPlayMode();
+            yield return null;
+            AsoFakePlayers.Join(Me, "Adder", "Me");
+            Serve();
+            _delayMs = 1500;
+            Load("Adder", 5, 99, false, true);
+            Player("Adder").SetProgramVariable("simTitle", "Set by its adder");
+            object[] bag = C2Bag.New();
+            int started = Wait("Adder", bag, 1, Me);
+            int next = Wait("Adder", bag, 2, Me, "/next");
+            yield return AsoShellRig.Wait(2.7);
+            Assert.AreEqual(1, _hits);
+            Player("Adder").SetProgramVariable("simMediaId", 6);
+            Player("Adder").SetProgramVariable("simEntryId", started);
+            Player("Adder").SetProgramVariable("simTitle", "");
+            yield return AsoShellRig.Wait(2.0);
+            Assert.AreEqual(1, Shared("Adder"), "the title goes to the current media");
+            Assert.AreEqual(0, SharedForQueue("Adder"));
+            yield return AsoShellRig.Wait(6.0);
+            Assert.AreEqual(2, _hits);
+            Assert.AreEqual(1, SharedForQueue("Adder"));
+            Assert.AreEqual(next, AsoUdonCall.ReceivedInt(Player("Adder"), "entryId"));
         }
     }
 }

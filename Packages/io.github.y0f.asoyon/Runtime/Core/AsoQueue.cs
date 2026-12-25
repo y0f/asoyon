@@ -116,6 +116,20 @@ namespace Asoyon.Core
             return AsoK.RES_OK;
         }
 
+        public static int SetTitle(object[] bag, int id, string title)
+        {
+            if (title.Length == 0) return AsoK.RES_INVALID;
+            int at = IndexOf(bag, id);
+            if (at < 0 || IsPlaying((int[])bag[AsoK.BAG_I], id)) return AsoK.RES_STALE;
+            string[] titles = (string[])bag[AsoK.BAG_Q_TITLE];
+            if (titles[at].Length > 0) return AsoK.RES_DUPLICATE;
+            int budget = ((int[])bag[AsoK.BAG_CFG_I])[AsoK.CI_QUEUE_BYTES];
+            int added = SyncBytes(title);
+            if (BytesAt(bag, AsoK.BAG_Q_ID, at) + added > budget / 4 || WaitingBytes(bag) + added > budget) return AsoK.RES_QUEUE_BYTES;
+            titles[at] = title;
+            return AsoK.RES_OK;
+        }
+
         public static int Clear(object[] bag)
         {
             int[] bagI = (int[])bag[AsoK.BAG_I];

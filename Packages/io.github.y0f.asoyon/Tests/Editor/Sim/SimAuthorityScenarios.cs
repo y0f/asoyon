@@ -600,6 +600,33 @@ namespace Asoyon.Tests.Sim
         }
 
         [Test]
+        public void TheTitleOfAWaitingEntryReachesEveryoneAndGoesAlongWhenItPlays()
+        {
+            Start(4);
+            PlayAll(LONG);
+            SimClient adder = Viewers[0], other = Viewers[1];
+            Ok(adder, adder.Enqueue(B));
+            int entryId = adder.Trace.Requests[adder.Trace.Requests.Count - 1].Arg;
+            Until(() => W.Clients.TrueForAll(c => AsoQueue.Contains(c.Bag, entryId)), 5.0, "everyone sees the entry");
+            foreach (SimClient c in W.Clients) ((int[])c.Bag[AsoK.BAG_CFG_TIERS])[AsoK.ACT_TITLE] = AsoK.TIER_INSTANCE_OWNER;
+            Assert.AreEqual(-1, other.SetQueueTitle(entryId, "not yours"));
+            Assert.AreEqual(AsoK.RES_PERMISSION, other.I(AsoK.I_LAST_REFUSAL));
+            Ok(adder, adder.SetQueueTitle(entryId, "found"));
+            Until(() => W.Clients.TrueForAll(c => TitleOf(c, entryId) == "found"), 5.0, "everyone sees the title");
+            Result(adder, adder.SetQueueTitle(entryId, "again"), AsoK.RES_DUPLICATE);
+            Ok(Auth, Auth.Advance(1));
+            Until(() => AllOn(B), 45.0, "the entry plays");
+            Assert.IsTrue(W.Clients.TrueForAll(c => ((string[])c.Bag[AsoK.BAG_S])[AsoK.S_TITLE] == "found"));
+            Result(adder, adder.SetQueueTitle(entryId, "late"), AsoK.RES_STALE);
+            Holds(2, 13);
+        }
+
+        private static string TitleOf(SimClient c, int entryId)
+        {
+            return ((string[])c.Bag[AsoK.BAG_Q_TITLE])[AsoQueue.IndexOf(c.Bag, entryId)];
+        }
+
+        [Test]
         public void SubtitleRemoveResentAfterATakeoverThatShiftedTheTracks()
         {
             Start(3);

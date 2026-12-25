@@ -54,7 +54,7 @@ A language that is still a draft is not chosen by itself. If there is a draft in
 
 ## No title for a link
 
-The player reads the title from the page of the video. This works only when the person who added it, or the current host, has **Allow Untrusted URLs** on. Titles you write in a playlist always show.
+The player reads the title from the page of the video. A video in the queue gets its title from the person who added it, so it can show the address for a moment. This works only when the person who added it, or the current host, has **Allow Untrusted URLs** on. Titles you write in a playlist always show.
 
 ## Changes have no effect
 

@@ -31,7 +31,7 @@ Shared actions are requests. The client that keeps the state checks the permissi
 | Method | Action |
 |---|---|
 | `PlayUrl(main, alt)` | Play a link now |
-| `Enqueue(main, alt, title, entryFlags)` | Add to the queue. Flags: 0, or `AsoK.EF_LIVE` for a stream |
+| `Enqueue(main, alt, title, entryFlags)` | Add to the queue. With an empty title, the player looks it up. Flags: 0, or `AsoK.EF_LIVE` for a stream |
 | `PlayTrack(listIndex, trackIndex)` | Play a video of a playlist, counted from 0 |
 | `SetPaused(paused)`, `Seek(seconds)`, `SetSpeed(speed)` | Playback |
 | `Advance(direction)` | 1 for next, -1 for previous |
@@ -128,7 +128,7 @@ public class SpeedLimit : AsoHook
 
 Add it to **Hooks** on the tab **Integrations**. Unlike a listener, a hook is not found by itself.
 
-`action` is one of the `AsoK.ACT_*` values. `value` and `id` depend on it: for `ACT_SEEK` the value is in seconds, for `ACT_PAUSE` it is 1 or 0, and for `ACT_PLAY_TRACK` the value is the playlist and the id is the video.
+`action` is one of the `AsoK.ACT_*` values. `value` and `id` depend on it: for `ACT_SEEK` the value is in seconds, for `ACT_PAUSE` it is 1 or 0, and for `ACT_PLAY_TRACK` the value is the playlist and the id is the video. For `ACT_TITLE` the id is the entry in the queue, or 0 for the current video.
 
 The hook runs after the permission check, on the client that keeps the state. That can be anyone, and it changes when people leave. Decide only on things that are the same for everyone, such as the arguments, fixed settings or synced variables. Hooks see requests of players. They do not see a playlist that goes on by itself.
 

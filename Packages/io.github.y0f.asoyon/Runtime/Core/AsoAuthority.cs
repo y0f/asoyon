@@ -29,7 +29,7 @@ namespace Asoyon.Core
             if (result != AsoK.RES_OK) return result;
             result = CheckUrls(bag, kind, argO);
             if (result != AsoK.RES_OK) return result;
-            return CheckSupported(bag, kind);
+            return CheckSupported(bag, kind, argI);
         }
 
         private static int CheckArguments(object[] bag, int kind, int[] argI, double[] argD, object[] argO, int callerId)
@@ -116,12 +116,14 @@ namespace Asoyon.Core
             int[] bi = (int[])bag[AsoK.BAG_I];
             bool own = false;
             bool adder = false;
-            if (kind == AsoK.REQ_QUEUE_REMOVE)
+            bool queuedTitle = kind == AsoK.REQ_SET_TITLE && argI[1] != 0;
+            if (kind == AsoK.REQ_QUEUE_REMOVE || queuedTitle)
             {
                 // For an entry that is gone everyone may ask: Apply answers RES_STALE.
-                int at = AsoQueue.IndexOf(bag, argI[0]);
+                int at = AsoQueue.IndexOf(bag, queuedTitle ? argI[1] : argI[0]);
                 int[] by = (int[])bag[AsoK.BAG_Q_BY];
                 own = at < 0 || by == null || at >= by.Length || by[at] == callerId;
+                adder = own;
             }
             else if (kind == AsoK.REQ_ADD_SUBTITLE || kind == AsoK.REQ_REMOVE_SUBTITLE || kind == AsoK.REQ_SET_TITLE)
             {
@@ -176,7 +178,7 @@ namespace Asoyon.Core
             return AsoUrl.IsLive(scheme);
         }
 
-        private static int CheckSupported(object[] bag, int kind)
+        private static int CheckSupported(object[] bag, int kind, int[] argI)
         {
             int[] bi = (int[])bag[AsoK.BAG_I];
             double[] bd = (double[])bag[AsoK.BAG_D];
@@ -198,8 +200,10 @@ namespace Asoyon.Core
                     break;
                 case AsoK.REQ_ADD_SUBTITLE:
                 case AsoK.REQ_REMOVE_SUBTITLE:
-                case AsoK.REQ_SET_TITLE:
                     supported = bi[AsoK.I_MEDIA_ID] != 0;
+                    break;
+                case AsoK.REQ_SET_TITLE:
+                    supported = argI[1] != 0 || bi[AsoK.I_MEDIA_ID] != 0;
                     break;
             }
             return supported ? AsoK.RES_OK : AsoK.RES_UNSUPPORTED;
@@ -439,7 +443,8 @@ namespace Asoyon.Core
 #if !COMPILER_UDONSHARP
             if (AsoMut.Off(bag, AsoMut.COLD_EXPECTATIONS)) cold = false;
 #endif
-            if (CarriesMediaId(kind) && a0 != bi[AsoK.I_MEDIA_ID]
+            bool queuedTitle = kind == AsoK.REQ_SET_TITLE && a1 != 0;
+            if (CarriesMediaId(kind) && !queuedTitle && a0 != bi[AsoK.I_MEDIA_ID]
 #if !COMPILER_UDONSHARP
                 && !(kind == AsoK.REQ_ADVANCE && AsoMut.Off(bag, AsoMut.EXPECT_MEDIA_ID))
 #endif
@@ -579,8 +584,14 @@ namespace Asoyon.Core
                     return RemoveSubtitle(bag, a1, a2);
 
                 case AsoK.REQ_SET_TITLE:
-                    string[] bs = (string[])bag[AsoK.BAG_S];
                     string title = Title(ao[o0]);
+                    if (queuedTitle)
+                    {
+                        result = AsoQueue.SetTitle(bag, a1, title);
+                        if (result == AsoK.RES_OK) TouchQueue(bag);
+                        return result;
+                    }
+                    string[] bs = (string[])bag[AsoK.BAG_S];
                     if (title == bs[AsoK.S_TITLE]) return AsoK.RES_OK;
                     bs[AsoK.S_TITLE] = title;
                     Touch(bag);

@@ -49,12 +49,12 @@ namespace Asoyon.Core
             }
         }
 
-        public static int Check(object[] bag, int action, int tier, bool isAdderOfCurrent)
+        public static int Check(object[] bag, int action, int tier, bool isAdder)
         {
             if (action < 0 || action >= AsoK.ACT_COUNT) return AsoK.RES_PERMISSION;
             int[] bi = (int[])bag[AsoK.BAG_I];
             bool locked = (bi[AsoK.I_FLAGS] & AsoK.F_LOCKED) != 0;
-            bool exempt = isAdderOfCurrent && (action == AsoK.ACT_SUBTITLE || action == AsoK.ACT_TITLE);
+            bool exempt = isAdder && (action == AsoK.ACT_SUBTITLE || action == AsoK.ACT_TITLE);
             if (exempt || tier >= MinTier(bag, action, locked)) return AsoK.RES_OK;
             if (locked && tier >= MinTier(bag, action, false)) return AsoK.RES_LOCKED;
             return AsoK.RES_PERMISSION;

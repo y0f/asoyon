@@ -353,6 +353,7 @@ namespace Asoyon.Tests.Sim
         public int Grant(int playerId, bool granted) { return Request(AsoK.REQ_GRANT, playerId, granted ? 1 : 0); }
         public int SetBackendHint(int hint) { return Request(AsoK.REQ_SET_BACKEND_HINT, 0, hint); }
         public int SetTitle(string title) { return Request(AsoK.REQ_SET_TITLE, 0, 0, 0, 0, 0.0, 0.0, title); }
+        public int SetQueueTitle(int entryId, string title) { return Request(AsoK.REQ_SET_TITLE, 0, entryId, 0, 0, 0.0, 0.0, title); }
 
         public int AddSubtitle(string url, string lang)
         {

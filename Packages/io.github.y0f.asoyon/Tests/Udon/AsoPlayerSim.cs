@@ -17,6 +17,9 @@ namespace Asoyon.Tests
         public VRCUrl simAlt;
         public string simTitle;
         public int simAddedBy;
+        public int simEntryId;
+        public int simPhase;
+        public UdonSharpBehaviour simQueue;
         public bool simAuthority;
         public bool simCanDo;
         public bool simDownloadPending;
@@ -29,6 +32,7 @@ namespace Asoyon.Tests
 
         public int setTitleCalls;
         public int acceptedTitles;
+        public int setQueueTitleCalls;
         public int localTitleEvents;
         public int rollCalls;
         public int rollReplies;
@@ -38,6 +42,9 @@ namespace Asoyon.Tests
         public VRCUrl UrlAlt => simAlt;
         public string Title => simTitle;
         public int AddedBy => simAddedBy;
+        public int EntryId => simEntryId;
+        public int Phase => simPhase;
+        public UdonSharpBehaviour Queue => simQueue;
         public bool IsAuthority => simAuthority;
         public int LastRefusal => simRefusal;
         public object[] Bag => simBag;
@@ -67,19 +74,25 @@ namespace Asoyon.Tests
             return -1;
         }
 
-        public void NetReqEnqueue(string title) { }
+        public void NetReqEnqueue(int entryId, string title) { }
 
-        public void NetReqSetTitle(string title) { }
+        public void NetReqSetTitle(int entryId, string title) { }
+
+        public void NetReqQueueRemove(int entryId) { }
+
+        public void NetReqQueueMove(int entryId) { }
+
+        public void NetReqPlayEntry(int entryId) { }
 
         // Declares each parameter name as often as the other methods of AsoPlayer do.
-        public void Names5(int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce, int packedA, int packedB, int packedC, string text) { }
-        public void Names6(int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce) { }
-        public void Names7(VRCUrl main, VRCUrl alt, int entryFlags) { }
-        public void Names8(VRCUrl main, VRCUrl alt, int entryFlags) { }
-        public void Names9(VRCUrl main, VRCUrl alt, int entryFlags) { }
-        public void Names10(VRCUrl main, VRCUrl alt) { }
-        public void Names11(VRCUrl main, VRCUrl alt) { }
-        public void Names12(VRCUrl main, VRCUrl alt) { }
+        public void Names5(int entryId, int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce, int packedA, int packedB, int packedC, string text) { }
+        public void Names6(int entryId, int action, VRCUrl main, VRCUrl alt, string title, int entryFlags, int nonce) { }
+        public void Names7(int entryId, VRCUrl main, VRCUrl alt, int entryFlags) { }
+        public void Names8(int entryId, VRCUrl main, VRCUrl alt, int entryFlags) { }
+        public void Names9(int entryId, VRCUrl main, VRCUrl alt, int entryFlags) { }
+        public void Names10(int entryId, VRCUrl main, VRCUrl alt) { }
+        public void Names11(int entryId, VRCUrl main, VRCUrl alt) { }
+        public void Names12(int entryId, VRCUrl main, VRCUrl alt) { }
 
         public int SetTitle(string title)
         {
@@ -87,6 +100,12 @@ namespace Asoyon.Tests
             if (simRefusal != 0) return -1;
             acceptedTitles++;
             return setTitleCalls;
+        }
+
+        public int SetQueueTitle(int entryId, string title)
+        {
+            setQueueTitleCalls++;
+            return simRefusal != 0 ? -1 : setQueueTitleCalls;
         }
 
         public void _OnAsoLocalTitle()

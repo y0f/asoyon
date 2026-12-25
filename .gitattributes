@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+*.webp binary
+/Tools/site/walk/room.bin binary
 *.mp4 binary
 *.ttf binary
 *.otf binary
@@ -10,3 +12,4 @@
 /Assets/SerializedUdonPrograms/*.asset linguist-generated
 /Packages/io.github.y0f.asoyon/Runtime/Udon/AsoStr.cs linguist-generated
 /Packages/io.github.y0f.asoyon/Tests/Udon/AsoCoreProbe.cs linguist-generated
+/Tools/site/walk/room.json linguist-generated

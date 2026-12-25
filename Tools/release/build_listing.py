@@ -86,7 +86,8 @@ def listing(entries):
         if entry["version"] in versions:
             raise ListingError(f"version {entry['version']} is released twice")
         versions[entry["version"]] = entry
-    return {**LISTING, "packages": {PACKAGE_NAME: {"versions": versions}}}
+    # A package is listed only once it has a version, as the generator of VRChat does.
+    return {**LISTING, "packages": {PACKAGE_NAME: {"versions": versions}} if versions else {}}
 
 
 def from_releases(releases, read):
@@ -160,7 +161,7 @@ def main(argv=None):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    versions = result["packages"][PACKAGE_NAME]["versions"]
+    versions = result["packages"].get(PACKAGE_NAME, {}).get("versions", {})
     print(f"{len(versions)} versions in {out.as_posix()}" + (": " + ", ".join(versions) if versions else ""))
     return 0
 

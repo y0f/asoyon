@@ -74,7 +74,7 @@ class ListingTests(unittest.TestCase):
             "id": NAME,
             "url": "https://y0f.github.io/asoyon/index.json",
             "author": "y0f (jonathan)",
-            "packages": {NAME: {"versions": {}}},
+            "packages": {},
         })
 
     def test_every_release_is_a_version_with_its_manifest_url_and_hash(self):

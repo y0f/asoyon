@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Asoyon.Demo
 {
-    // The sign at the door. A world cannot open a browser, so it shows the address to copy and a code to scan.
+    // A world cannot open a browser, so the sign shows an address to copy and a code to scan.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoDemoLink : UdonSharpBehaviour
     {
@@ -24,7 +24,7 @@ namespace Asoyon.Demo
         private void _Show(bool open)
         {
             panel.SetActive(open);
-            // The panel hangs before the sign and takes the laser.
+            // The open panel hangs in front of the sign and must get the laser.
             sign.enabled = !open;
         }
     }

@@ -5,7 +5,7 @@ using VRC.SDKBase;
 
 namespace Asoyon.Demo
 {
-    // The lamp on the table is the light switch, for each player alone. Everything that fades reads one shader value.
+    // The light switch, local to each player. The shaders read _Udon_AsoDemoDark.
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class AsoDemoLights : UdonSharpBehaviour
     {
@@ -31,7 +31,6 @@ namespace Asoyon.Demo
             _Fade();
         }
 
-        // Runs from frame to frame only while the light changes.
         public void _Fade()
         {
             float goal = dark ? 1f : 0f;

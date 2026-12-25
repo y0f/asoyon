@@ -1,5 +1,5 @@
 // asoyon by y0f (jonathan)
-// The bay: the far view upside down, drawn out by the ripples, and the road of the moon.
+// The bay: the far view mirrored and distorted by ripples, with the reflection of the moon.
 Shader "asoyon Demo/Water"
 {
     Properties
@@ -50,7 +50,7 @@ Shader "asoyon Demo/Water"
                 float3 dir = normalize(i.to);
                 float turn = atan2(dir.z, -dir.x) * 57.29578, down = -asin(dir.y) * 57.29578;
                 float near = max(down - 4.3, 0);
-                // Rows of ripples that get wider towards the viewer.
+                // The logarithm makes the ripples wider towards the viewer.
                 float row = log2(down) * 26;
                 float sway = sin(turn * 0.9 + _Time.y * 0.23 + row * 0.31) * 1.7;
                 float ripple = sin(row * 2.1 + sway + _Time.y * 0.9);
@@ -58,7 +58,7 @@ Shader "asoyon Demo/Water"
                 float calm = saturate(near * 0.8);
                 float2 at = float2(turn + (ripple * 0.30 + small * 0.14) * calm, -4.2 + near * 0.95 + (ripple + small * 0.6) * 0.55 * calm);
                 float3 seen = tex2Dbias(_View, float4(at.x / 200 + 0.5, (at.y + 5) / 50, 0, 1.4)).rgb;
-                float3 deep = lerp(Srgb(30, 20, 68), Srgb(66, 28, 88), Moonward(dir));
+                float3 deep = lerp(Srgb(22, 16, 50), Srgb(52, 23, 70), Moonward(dir));
                 float3 color = lerp(deep, seen, 0.55 - 0.25 * saturate(near / 14)) + seen * seen * 0.3;
 
                 float aside = abs(turn - 14 + (ripple * 0.7 + small * 0.5) * calm);

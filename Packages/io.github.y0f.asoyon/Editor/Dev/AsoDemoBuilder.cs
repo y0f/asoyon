@@ -16,8 +16,8 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Editor
 {
-    // The demo scene: a lounge high above a neon city by the water. Everything in it is made here from two painted pictures (Tools/demo) and seven shaders, so it can be made again.
-    // The PC gets the pictures, the light map and the reflection at full size, and Android a quarter of the pixels, by the settings of the importers.
+    // Builds the demo scene from three painted pictures (Tools/demo), the pink state pictures (Tools/ui) and seven shaders.
+    // The importer settings give PC the full size and Android a quarter of the pixels.
     public static class AsoDemoBuilder
     {
         public const string Folder = AsoAssets.Pkg + "/Samples/Demo";
@@ -32,7 +32,7 @@ namespace Asoyon.Editor
         // Pixels along the light map. The full size takes many minutes; 1024 is enough to judge a change.
         public static int LightSize = 4096;
 
-        // How much bigger the screen is than the one of the prefab.
+        // The size of the screen relative to the one of the prefab.
         private const float Scale = 4.2f / 3.2f;
 
         [MenuItem("Tools/asoyon/Dev/Rebuild the demo scene")]
@@ -41,13 +41,13 @@ namespace Asoyon.Editor
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             AsoUiText.Ensure();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Texture2D atlas = Picture("Atlas.png", 4096), view = Picture("Far View.png", 8192);
+            Texture2D atlas = Picture("Atlas.png", 4096), parts = Picture("Parts.png", 4096), view = Picture("Far View.png", 8192);
 
             GameObject player = Player();
             AsoDemoCity city = new AsoDemoCity();
             AsoDemoRoom room = new AsoDemoRoom(city.Light);
 
-            Material solid = Paint("Room", "asoyon Demo/Room", atlas), floor = Paint("Floor", "asoyon Demo/Room", atlas), glass = Paint("Glass", "asoyon Demo/Glass", null);
+            Material solid = Paint("Room", "asoyon Demo/Room", atlas, parts), floor = Paint("Floor", "asoyon Demo/Room", atlas, parts), glass = Paint("Glass", "asoyon Demo/Glass");
             floor.SetFloat("_Floor", 1f);
             floor.EnableKeyword("_FLOOR");
             AsoScreen main = player.transform.Find("Screen").GetComponent<AsoScreen>();
@@ -58,7 +58,7 @@ namespace Asoyon.Editor
                 material.SetVector("_ScreenRight", main.transform.right * main.transform.lossyScale.x / 2f);
                 material.SetVector("_ScreenUp", main.transform.up * main.transform.lossyScale.y / 2f);
             }
-            Material sky = Paint("Night", "asoyon Demo/Night", null), water = Paint("Water", "asoyon Demo/Water", null);
+            Material sky = Paint("Night", "asoyon Demo/Night"), water = Paint("Water", "asoyon Demo/Water");
             sky.SetTexture("_View", view);
             water.SetTexture("_View", view);
             glass.SetTexture("_View", view);
@@ -67,11 +67,11 @@ namespace Asoyon.Editor
             Shape(world, "Floor", room.Floor.Make("Floor", AsoDemoSkin.Room), floor, ReceiveGI.Lightmaps);
             Shape(world, "Interior", room.Solid.Make("Interior", AsoDemoSkin.Room), solid, ReceiveGI.Lightmaps);
             MeshRenderer props = Shape(world, "Props", room.Props.Make("Props", AsoDemoSkin.Room), solid, ReceiveGI.LightProbes);
-            Shape(world, "Lamps", room.Tubes.Make("Lamps", AsoDemoSkin.Room), Paint("Glow", "asoyon Demo/Glow", atlas), ReceiveGI.Lightmaps).shadowCastingMode = ShadowCastingMode.Off;
-            Shape(outside, "Houses", city.Solid.Make("Houses", AsoDemoSkin.City), Paint("City", "asoyon Demo/City", atlas), null);
+            Shape(world, "Lamps", room.Tubes.Make("Lamps", AsoDemoSkin.Glow), Paint("Glow", "asoyon Demo/Glow", atlas, parts), ReceiveGI.Lightmaps).shadowCastingMode = ShadowCastingMode.Off;
+            Shape(outside, "Houses", city.Solid.Make("Houses", AsoDemoSkin.City), Paint("City", "asoyon Demo/City", atlas, parts), null);
             Shape(outside, "Water", city.Water.Make("Water", AsoDemoSkin.City), water, null);
             MeshRenderer panes = Shape(outside, "Glass", room.Glass.Make("Glass", AsoDemoSkin.Room), glass, null);
-            Shape(outside, "Halos", room.Halos.Make("Halos", AsoDemoSkin.Halo), Paint("Halo", "asoyon Demo/Halo", atlas), null);
+            Shape(outside, "Halos", room.Halos.Make("Halos", AsoDemoSkin.Halo), Paint("Halo", "asoyon Demo/Halo", atlas, parts), null);
             Colliders(world);
             GameObject second = SecondScreen(world, player);
             Switch(world);
@@ -99,10 +99,12 @@ namespace Asoyon.Editor
             player.transform.SetPositionAndRotation(new Vector3(0f, 0f, AsoDemoRoom.ScreenSpot.z), Quaternion.identity);
             Arrange(player.transform);
             AsoConfig config = player.GetComponent<AsoConfig>();
+            config.theme = AsoPalette.Pink;
             config.subtitlesDefaultOn = true;
-            // The room reads the small mip levels of the picture, as LTCGI and Light Volumes would.
+            // The shaders of the room read the small mip levels of the picture.
             config.outputMipmaps = AsoMipmaps.On;
             config.outputTexture = Output();
+            config.stateTextures = AsoAssets.StateTextures.Select(path => AsoAssets.Load<Texture>(Folder + "/States/" + Path.GetFileName(path))).ToArray();
             PrefabUtility.RecordPrefabInstancePropertyModifications(config);
             AsoPlaylist films = config.autoplayPlaylist;
             films.entries[0].subtitles = new[] { Subtitles("Big Buck Bunny", "en"), Subtitles("Big Buck Bunny", "de"), Subtitles("Big Buck Bunny", "ja") };
@@ -112,8 +114,8 @@ namespace Asoyon.Editor
             return player;
         }
 
-        // The screen and the bar below it grow together. The panels for VR and phones stand to the right of the screen, where nothing is before them:
-        // the one for VR between 0.9 and 1.86 metres high, so that hands and laser reach every key.
+        // The panels for VR and phones stand right of the screen, where nothing is before them.
+        // The one for VR is between 0.9 and 1.86 metres high, so that hands and laser reach every key.
         private static void Arrange(Transform player)
         {
             void Move(string part, Vector3 position, Vector3 scale)
@@ -128,7 +130,7 @@ namespace Asoyon.Editor
             Move("Screen", spot, new Vector3(AsoDemoRoom.Screen.x, AsoDemoRoom.Screen.y, 1f));
             Move("Controls/Desktop", new Vector3(0f, 1.07f, z), Vector3.one * Scale);
             Move("Controls/VR", new Vector3(2.9f, 1.86f, z), Vector3.one);
-            // The panel puts the column for phones in its place by itself.
+            // At runtime the panel places the phone column at columnBeside.
             AsoUI panel = player.Find("Controls").GetComponent<AsoUI>();
             panel.columnBeside = panel.transform.InverseTransformPoint(new Vector3(2.82f, 2.8f, z));
             PrefabUtility.RecordPrefabInstancePropertyModifications(panel);
@@ -145,7 +147,7 @@ namespace Asoyon.Editor
             return new AsoPlaylistSubtitle { lang = language, file = AsoAssets.Load<TextAsset>(Folder + "/Subtitles/" + film + "." + language + ".txt") };
         }
 
-        // The packaged texture has no mipmaps, and a player with other settings has its own copy.
+        // The packaged texture has no mipmaps, so the demo needs its own copy.
         private static CustomRenderTexture Output()
         {
             CustomRenderTexture packaged = AsoAssets.Load<CustomRenderTexture>(AsoAssets.OutputTexture);
@@ -158,7 +160,6 @@ namespace Asoyon.Editor
             return Keep(copy, "Demo Output.asset");
         }
 
-        // Painted by the scripts in Tools/demo.
         private static Texture2D Picture(string file, int size)
         {
             string path = Folder + "/" + file;
@@ -177,7 +178,7 @@ namespace Asoyon.Editor
             return AsoAssets.Load<Texture2D>(path);
         }
 
-        // The light map at the size of a headset that draws by itself.
+        // Limits the size on Android.
         private static void Share(string file, int size)
         {
             TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(Folder + "/" + file);
@@ -216,7 +217,7 @@ namespace Asoyon.Editor
             return renderer;
         }
 
-        // Small things have no place in the light map. Each of their points takes the light that the bake found there.
+        // Props have no place in the light map: each vertex takes the light that the bake found there.
         private static void LightProps(Mesh mesh)
         {
             Vector3[] points = mesh.vertices, normals = mesh.normals;
@@ -233,7 +234,7 @@ namespace Asoyon.Editor
             EditorUtility.SetDirty(mesh);
         }
 
-        // What floor and glass mirror: the finished room, seen once from its middle.
+        // Renders the finished room, lit and dark, as the reflection of floor and glass.
         private static void Reflect(GameObject[] without, params Material[] materials)
         {
             foreach (GameObject item in without) item.SetActive(false);
@@ -260,7 +261,7 @@ namespace Asoyon.Editor
             }
         }
 
-        // Six pictures from the middle of the room, side by side in one file.
+        // The six faces lie side by side in one file.
         private static void Seen(string path)
         {
             Cubemap cube = new Cubemap(ReflectionSize, TextureFormat.RGB24, false);
@@ -297,7 +298,7 @@ namespace Asoyon.Editor
             importer.SaveAndReimport();
         }
 
-        // The same picture for avatars and what they hold, which have shaders of their own.
+        // The same reflection for avatars and their items, which have shaders of their own.
         private static void Probe(GameObject world)
         {
             ReflectionProbe probe = new GameObject("Reflection").AddComponent<ReflectionProbe>();
@@ -310,7 +311,6 @@ namespace Asoyon.Editor
             probe.size = new Vector3(2f * AsoDemoRoom.X, AsoDemoRoom.Y, 2f * AsoDemoRoom.Z);
         }
 
-        // The lamp on the table is the light switch, within reach from the sofa.
         private static void Switch(GameObject world)
         {
             GameObject lamp = new GameObject("Light Switch");
@@ -322,7 +322,7 @@ namespace Asoyon.Editor
             Program(lamp, "AsoDemoLights", "Lights off");
         }
 
-        // By its file and not by its type: the sample has an assembly of its own, which a project may not have.
+        // Loaded by file, not by type: the sample has its own assembly, which a project may lack.
         private static UdonSharp.UdonSharpBehaviour Program(GameObject item, string script, string says)
         {
             UdonSharp.UdonSharpBehaviour behaviour = (UdonSharp.UdonSharpBehaviour)UdonSharpUndo.AddComponent(item, AsoAssets.Load<MonoScript>(Folder + "/" + script + ".cs").GetClass());
@@ -332,7 +332,7 @@ namespace Asoyon.Editor
             return behaviour;
         }
 
-        // The sign at the door opens a panel with the address, which one can select and copy, and with the same address as a code.
+        // The sign at the door opens a panel with the address as selectable text and as a code.
         private static void Link(GameObject world, Texture2D atlas)
         {
             const float Wide = 800f, High = 960f;
@@ -441,11 +441,14 @@ namespace Asoyon.Editor
             Block(0f, 0.195f, 0.5f, 1f, 0.39f, 1f);
             Block(-3.8f, 0.2f, -2.42f, 0.74f, 0.4f, 1.9f);
             Block(X - 0.34f, 0.51f, 0.7f, 0.68f, 1.02f, 2.66f);
-            Block(X - 0.18f, 1.55f, -2.2f, 0.36f, 3.1f, 2.24f);
+            Block(X - 0.18f, 1.55f, -2.66f, 0.36f, 3.1f, 1.34f);
+            // The rack.
+            Block(X - 0.24f, 1.08f, -1.53f, 0.48f, 2.16f, 0.64f);
             Block(-0.85f, 0.33f, -Z + 0.24f, 2.56f, 0.66f, 0.46f);
-            // The big plants.
-            Block(-3.5f, 0.25f, 2.78f, 0.45f, 0.5f, 0.45f);
-            Block(-2.55f, 0.25f, -3.22f, 0.45f, 0.5f, 0.45f);
+            // The big plant.
+            Block(-3.62f, 0.25f, 2.9f, 0.45f, 0.5f, 0.45f);
+            // The projector.
+            Block(AsoDemoRoom.ModelSpot.x, 0.41f, AsoDemoRoom.ModelSpot.z, 0.5f, 0.82f, 0.5f);
         }
 
         private static GameObject SecondScreen(GameObject world, GameObject player)
@@ -459,7 +462,7 @@ namespace Asoyon.Editor
             PrefabUtility.RecordPrefabInstancePropertyModifications(part);
             Transform overlay = screen.transform.Find(AsoBakeText.OverlayName);
             if (overlay != null) AsoScreenEditor.FitOverlay(part, overlay);
-            else AsoScreenEditor.AddOverlay(part, AsoAssets.Load<GameObject>(AsoScreenEditor.OverlayPart));
+            else AsoScreenEditor.AddOverlay(part);
             return screen;
         }
 
@@ -474,7 +477,7 @@ namespace Asoyon.Editor
             eye.transform.position = new Vector3(0f, 1.6f, -2.6f);
             Camera camera = eye.GetComponent<Camera>();
             camera.nearClipPlane = 0.05f;
-            // As far as the other shore.
+            // Reaches the far shore.
             camera.farClipPlane = 1500f;
             descriptor.ReferenceCamera = eye;
         }
@@ -483,7 +486,7 @@ namespace Asoyon.Editor
         {
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color32(0x55, 0x40, 0x7a, 0xff);
+            RenderSettings.ambientLight = new Color32(0x3e, 0x34, 0x66, 0xff);
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 
             GameObject holder = new GameObject("Baked Lights");
@@ -501,35 +504,41 @@ namespace Asoyon.Editor
                 light.shadowRadius = 0.12f;
                 return light;
             }
-            // The moon throws the shape of the window over the floor and the sofa. It stands higher here than in the sky, for the picture.
+            // Higher than the moon in the sky, so that the shape of the window falls on the floor and the sofa.
             Light moon = Baked("Moon", LightType.Directional, Vector3.zero, 0xff9cc6, 5.2f);
             moon.transform.rotation = Quaternion.LookRotation(new Vector3(1f, -0.52f, -0.34f));
             moon.shadowAngle = 0.6f;
-            // The glow of the city.
-            Light city = Baked("City", LightType.Rectangle, new Vector3(-4.12f, 1.74f, 0f), 0xc878dc, 1.9f);
+            Light city = Baked("City", LightType.Rectangle, new Vector3(-4.12f, 1.74f, 0f), 0xd070d0, 1.3f);
             city.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
             city.areaSize = new Vector2(6.5f, 3.1f);
-            // Cool light from the bar against the pink of the window.
-            Light bar = Baked("Bar", LightType.Rectangle, new Vector3(3.5f, 0.9f, 0.7f), 0x4fd2ee, 14f);
+            Light bar = Baked("Bar", LightType.Rectangle, new Vector3(3.5f, 0.9f, 0.7f), 0x4fd2ee, 24f);
             bar.transform.rotation = Quaternion.Euler(35f, -90f, 0f);
             bar.areaSize = new Vector2(2.5f, 0.1f);
-            // And from the violet tube over it, so that the dark side of things is blue and not black.
-            Light tube = Baked("Tube", LightType.Rectangle, new Vector3(2.7f, 3.4f, 0.2f), 0x7d86ff, 9f);
+            // Keeps the dark side of things blue instead of black.
+            Light tube = Baked("Tube", LightType.Rectangle, new Vector3(2.7f, 3.4f, 0.2f), 0x3fb4ec, 15f);
             tube.transform.rotation = Quaternion.Euler(50f, -90f, 0f);
             tube.areaSize = new Vector2(5.6f, 0.16f);
             // The tubes in the ceiling are too thin to light it by themselves.
-            foreach ((Vector3 spot, float turn, float wide, uint colour) in new[] { (new Vector3(-3.5f, 3.5f, 0.2f), 90f, 5.8f, 0xff6db0u), (new Vector3(-0.4f, 3.5f, -2.7f), 0f, 6.2f, 0xff6db0u), (new Vector3(2.7f, 3.5f, 0.2f), -90f, 5.8f, 0x8f7dffu) })
+            foreach ((Vector3 spot, float turn, float wide, uint colour) in new[] { (new Vector3(-3.5f, 3.5f, 0.2f), 90f, 5.8f, 0xff6db0u), (new Vector3(-0.4f, 3.5f, -2.7f), 0f, 6.2f, 0xff6db0u), (new Vector3(2.7f, 3.5f, 0.2f), -90f, 5.8f, 0x3fc0ecu) })
             {
                 Light cove = Baked("Cove", LightType.Rectangle, spot, colour, 14f);
                 cove.transform.rotation = Quaternion.Euler(-38f, turn, 0f);
                 cove.areaSize = new Vector2(wide, 0.06f);
             }
-            for (int i = 0; i < 3; i++) Baked("Counter", LightType.Point, new Vector3(3.62f, 2.68f, -0.1f + i * 0.8f), 0xffb27a, 1.1f).range = 3.4f;
-            foreach (float y in new[] { 0.95f, 1.5f, 2.05f, 2.6f }) Baked("Shelf", LightType.Point, new Vector3(3.62f, y, -2.2f), 0xffa060, 1.7f).range = 3f;
+            // Cyan on the wall of the bar, from the tray, on the front of the counter and, from the cove, on all that faces the room.
+            foreach ((Vector3 spot, float tilt, float wide, float strength) in new[] { (new Vector3(3.86f, 3.18f, 0.2f), 62f, 6.4f, 44f), (new Vector3(3.55f, 0.93f, 0.7f), 66f, 2.5f, 18f), (new Vector3(2.85f, 3.38f, 0.2f), 34f, 5.6f, 34f) })
+            {
+                Light wash = Baked("Wash", LightType.Rectangle, spot, 0x35bce8, strength);
+                wash.transform.rotation = Quaternion.Euler(tilt, 90f, 0f);
+                wash.areaSize = new Vector2(wide, 0.06f);
+            }
+            for (int i = 0; i < 3; i++) Baked("Counter", LightType.Point, new Vector3(3.62f, 2.68f, -0.1f + i * 0.8f), 0xffb27a, 0.6f).range = 3.4f;
+            foreach (float y in new[] { 1.0f, 2.05f }) Baked("Shelf", LightType.Point, new Vector3(3.62f, y, -2.66f), 0xffa060, 1.5f).range = 2.4f;
+            Baked("Model", LightType.Point, AsoDemoRoom.ModelSpot + Vector3.up * 1.3f, 0x4fd2ee, 1.3f).range = 2.8f;
             Baked("Table Lamp", LightType.Point, new Vector3(-0.14f, 0.62f, 0.74f), 0xffa86c, 0.8f).range = 2.6f;
             Baked("Cupboard Lamp", LightType.Point, new Vector3(-1.75f, 0.98f, -3.2f), 0xffa86c, 1.2f).range = 3.2f;
             Baked("Logo", LightType.Point, new Vector3(-0.85f, 2.2f, -3.05f), 0xff5fa8, 1.4f).range = 4f;
-            Baked("Sign", LightType.Point, new Vector3(3.95f, 2.02f, 2.55f), 0xff5fa8, 0.35f).range = 2f;
+            Baked("Sign", LightType.Point, new Vector3(3.9f, 2.02f, 2.72f), 0xe2ec4a, 0.3f).range = 2f;
 
             LightProbeGroup probes = new GameObject("Light Probes").AddComponent<LightProbeGroup>();
             probes.transform.SetParent(world.transform, false);
@@ -559,14 +568,15 @@ namespace Asoyon.Editor
             }, "Demo.lighting");
         }
 
-        private static Material Paint(string name, string shader, Texture2D atlas)
+        private static Material Paint(string name, string shader, Texture2D atlas = null, Texture2D parts = null)
         {
             Material material = new Material(Shader.Find(shader));
             if (atlas != null) material.SetTexture("_Atlas", atlas);
+            if (parts != null) material.SetTexture("_Parts", parts);
             return Keep(material, name + ".mat");
         }
 
-        // The asset of that name with the new content. It keeps its id, so a rebuild changes no reference.
+        // Keeps the id of an existing asset, so a rebuild changes no reference.
         private static T Keep<T>(T made, string file) where T : Object
         {
             string path = Folder + "/" + file;
@@ -584,7 +594,7 @@ namespace Asoyon.Editor
             return present;
         }
 
-        // CopySerialized leaves the old shape on the graphics card.
+        // Replaces EditorUtility.CopySerialized, which leaves the old shape on the graphics card.
         private static void Copy(Mesh from, Mesh to)
         {
             to.Clear();

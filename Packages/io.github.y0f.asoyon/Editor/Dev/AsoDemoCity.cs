@@ -6,8 +6,8 @@ using Random = System.Random;
 
 namespace Asoyon.Editor
 {
-    // What one sees through the window, down to the bay: real shapes, so that both eyes and every step get their own view. The far shore is painted (Night.shader).
-    // Out is the distance from the room along -x, aside is z. The moon stands 14 degrees aside.
+    // The city outside the window is real geometry for stereo and parallax. Only the far shore is painted (Night.shader).
+    // Ahead is the distance from the room along -x, aside is z. The moon stands 14 degrees aside.
     public sealed class AsoDemoCity
     {
         public readonly AsoDemoMesh Solid = new AsoDemoMesh();
@@ -17,11 +17,11 @@ namespace Asoyon.Editor
         private const float Street = -75f;
         private const float Quay = 214f;
 
-        // The seed is chosen for the view, not for luck: change it and look again from the sofa, the bar and the glass.
+        // The seed is chosen by eye: after a change, check the view from the sofa, the bar and the glass.
         private readonly Random random = new Random(11);
 
-        private static readonly uint[] Walls = { 0x8a78b4, 0x6f649e, 0xa27cae, 0x5f5a94, 0x94709c, 0x7a86b8 };
-        private static readonly uint[] Neons = { 0xff4fa6, 0xff86c0, 0x5fd8f0, 0xb07cff, 0xff6f8f };
+        private static readonly uint[] Walls = { 0x5a5688, 0x464a7e, 0x6a527e, 0x3c4474, 0x5c4a74, 0x4a5e8c };
+        private static readonly uint[] Neons = { 0xff3f9c, 0x4fd8f0, 0xff3f9c, 0x4fd8f0, 0xe2ec4a };
 
         private static readonly Vector3[] Expressway = Curve(new[]
         {
@@ -35,6 +35,9 @@ namespace Asoyon.Editor
             Ground();
             Blocks();
             Frames();
+            Near();
+            Holograms();
+            Flights();
             Roads();
             Bridge();
             Rain();
@@ -79,9 +82,9 @@ namespace Asoyon.Editor
         private void Ground()
         {
             Solid.Kind = new Vector4(-1f, 0f, 0f, 0f);
-            Solid.Panel(At(0f, -420f, Street), At(Quay, -420f, Street), At(Quay, 420f, Street), At(0f, 420f, Street), AsoDemoMesh.Paint(0x3a2452, 0f));
+            Solid.Panel(At(0f, -420f, Street), At(Quay, -420f, Street), At(Quay, 420f, Street), At(0f, 420f, Street), AsoDemoMesh.Paint(0x1f1c3a, 0f));
             Solid.Panel(At(Quay, -420f, Street - 6f), At(Quay, -420f, Street), At(Quay, 420f, Street), At(Quay, 420f, Street - 6f), AsoDemoMesh.Paint(0x5a4278, 0.4f));
-            // Straight lines on the water would bend if its corners were far apart.
+            // A coarse grid would bend straight lines on the water.
             for (int row = 0; row < 6; row++)
             {
                 for (int i = -9; i < 9; i++)
@@ -92,7 +95,6 @@ namespace Asoyon.Editor
             }
         }
 
-        // A city plan of blocks and streets, turned a little away from the room.
         private void Blocks()
         {
             const float Pitch = 27f;
@@ -105,11 +107,12 @@ namespace Asoyon.Editor
                     float ahead = -middle.x, aside = middle.z;
                     float way = Mathf.Atan2(aside, ahead) * Mathf.Rad2Deg;
                     if (ahead < 17f || ahead > Quay - 14f || Mathf.Abs(way) > 84f) continue;
-                    // The houses left and right of the view have their own place.
+                    // Frames places the houses left and right of the view.
                     if (ahead < 74f && (way < -24f && way > -52f || way > 35f && way < 60f)) continue;
+                    if (Neighbours.Any(spot => new Vector2(spot.x + ahead, spot.z - aside).magnitude < 17f)) continue;
                     if (Expressway.Any(point => new Vector2(point.x + ahead, point.z - aside).magnitude < 15f)) continue;
                     float distance = new Vector2(ahead, aside).magnitude;
-                    // Under the line of sight to the bay between -14 and 30 degrees, and up into the sky beside it.
+                    // Houses stay under the line of sight to the bay between -13 and 26 degrees, and rise into the sky beside it.
                     float open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 46f, way)) + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-13f, -30f, way));
                     float low = -9f - 0.205f * distance - Some(0f, 14f);
                     float high = -8f + distance * Some(-0.12f, 0.24f);
@@ -145,7 +148,7 @@ namespace Asoyon.Editor
             }
             if (distance < 95f) Roof(top, w, d, colour, distance);
             else if (Chance(0.45f)) Mast(Some(-w, w) * 0.25f, Some(-d, d) * 0.25f, top, Some(4f, 11f));
-            if (distance > 40f && Chance(0.24f)) Crown(top, w, d);
+            if (distance > 40f && Chance(0.5f)) Top(top, w, d, colour);
             if (distance > 34f && distance < 190f && height > 26f && Chance(0.34f)) SignOn(foot, turn, top, w, d);
             Solid.Place = Matrix4x4.identity;
         }
@@ -175,13 +178,12 @@ namespace Asoyon.Editor
             }
         }
 
-        // What stands on a roof. Everything has a use: cooling, water, stairs, a garden with lamps.
         private void Roof(float top, float wide, float deep, Color32 colour, float distance)
         {
             Rim(0f, 0f, top, wide, deep, 1f, colour);
             Color32 metal = AsoDemoMesh.Paint(0xa79cc4, 0.7f), dark = AsoDemoMesh.Paint(0x5d4f80, 0.6f);
             float x = wide * 0.24f * (Chance(0.5f) ? 1f : -1f), z = deep * 0.22f * (Chance(0.5f) ? 1f : -1f);
-            // The house of the stairs, with a lamp over its door.
+            // The stairwell, with a lamp over its door.
             Plain(new Vector3(x, top + 1.5f, z), new Vector3(4.4f, 3f, 3.6f), colour);
             Plain(new Vector3(x, top + 3.1f, z), new Vector3(4.8f, 0.25f, 4f), metal);
             float door = x > 0f ? -1f : 1f;
@@ -191,7 +193,7 @@ namespace Asoyon.Editor
             switch (random.Next(3))
             {
                 case 0:
-                    // Cooling: boxes in a row with a round fan on each, and the duct between them.
+                    // Cooling units with fans, and a duct.
                     for (int i = 0; i < 3; i++)
                     {
                         Vector3 unit = new Vector3(-x + (i - 1) * 2.9f, top, -z);
@@ -201,21 +203,22 @@ namespace Asoyon.Editor
                     Plain(new Vector3(-x, top + 0.45f, -z - 1.6f), new Vector3(9f, 0.7f, 0.7f), dark);
                     break;
                 case 1:
-                    // A water tank on legs.
                     Vector3 tank = new Vector3(-x, top, -z);
                     foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Plain(tank + new Vector3(a * 1.1f, 1.1f, b * 1.1f), new Vector3(0.2f, 2.2f, 0.2f), dark);
                     Solid.Lathe(tank + Vector3.up * 2.2f, metal, 14, new Vector2(0f, 0f), new Vector2(1.8f, 0f), new Vector2(1.8f, 0f), new Vector2(1.8f, 2.6f), new Vector2(1.95f, 2.6f), new Vector2(0f, 3.7f));
                     Plain(tank + new Vector3(3.4f, 0.7f, 0f), new Vector3(1.6f, 1.3f, 2.6f), metal);
                     break;
                 default:
-                    // A garden: beds, and lamps on a string.
+                    // A garden with lamps on a string, inside the parapet.
+                    float size = Mathf.Min(1f, (wide / 2f - 0.7f) / 3.6f, (deep / 2f - 0.7f) / 2.75f), half = 3.6f * size, aside = 2.2f * size;
+                    Vector3 garden = new Vector3(Mathf.Clamp(-x, half + 0.7f - wide / 2f, wide / 2f - half - 0.7f), top, Mathf.Clamp(-z, 2.75f * size + 0.7f - deep / 2f, deep / 2f - 2.75f * size - 0.7f));
                     foreach (int side in new[] { -1, 1 })
                     {
-                        Plain(new Vector3(-x, top + 0.3f, -z + side * 2.2f), new Vector3(6.5f, 0.6f, 1.1f), dark);
-                        for (int i = 0; i < 4; i++) Solid.Ball(new Vector3(-x - 2.6f + i * 1.75f, top + 0.95f, -z + side * 2.2f), new Vector2(Some(0.6f, 0.95f), Some(0.5f, 0.85f)), AsoDemoMesh.Paint(0x4f8088), 7, 4);
+                        Plain(garden + new Vector3(0f, 0.3f, side * aside), new Vector3(6.5f * size, 0.6f, 1.1f * size), dark);
+                        for (int i = 0; i < 4; i++) Bush(garden + new Vector3((i - 1.5f) * 1.6f * size, 0.55f, side * aside), Some(0.6f, 0.95f) * size, Some(0.5f, 0.85f), distance < 25f);
                     }
-                    foreach (int side in new[] { -1, 1 }) Plain(new Vector3(-x + side * 3.6f, top + 1.6f, -z), new Vector3(0.12f, 3.2f, 0.12f), metal);
-                    foreach (Vector3 bulb in AsoDemoMesh.Hang(new Vector3(-x - 3.6f, top + 3.1f, -z), new Vector3(-x + 3.6f, top + 3.1f, -z), 0.6f))
+                    foreach (int side in new[] { -1, 1 }) Plain(garden + new Vector3(side * half, 1.6f, 0f), new Vector3(0.12f, 3.2f, 0.12f), metal);
+                    foreach (Vector3 bulb in AsoDemoMesh.Hang(garden + new Vector3(-half, 3.1f, 0f), garden + new Vector3(half, 3.1f, 0f), 0.6f))
                     {
                         Plain(bulb, Vector3.one * 0.16f, AsoDemoMesh.Paint(0xffe0c0, 0f), "", 1f);
                         Shine(bulb, 0.75f, 0xffa878, 0.5f);
@@ -223,6 +226,22 @@ namespace Asoyon.Editor
                     break;
             }
             if (Chance(0.5f)) Mast(wide * 0.36f, -deep * 0.36f, top, Some(4f, 8f));
+        }
+
+        // Leaves on the roofs close by, a piece of a clipped hedge farther away.
+        private void Bush(Vector3 foot, float reach, float high, bool leaves)
+        {
+            if (!leaves)
+            {
+                Plain(foot + Vector3.up * high * 0.6f, new Vector3(1.7f * reach, 1.2f * high, 0.8f), AsoDemoMesh.Paint(0x3f6a70));
+                return;
+            }
+            // Small leaves have few triangles, so they are made small and enlarged.
+            const float Larger = 10f;
+            Matrix4x4 house = Solid.Place;
+            Solid.Place = house * Matrix4x4.TRS(foot, Quaternion.identity, Vector3.one * Larger);
+            for (int i = 0; i < 9; i++) Solid.Leaf(Vector3.zero, i * 137.5f + reach * 900f, (1.1f - 0.05f * i) * high * 2.3f / Larger, 0.15f + 0.13f * i, 0.46f / Larger, AsoDemoMesh.Paint(0xd8ffe4, 0f), high > 0.68f);
+            Solid.Place = house;
         }
 
         private void Mast(float x, float z, float top, float tall)
@@ -238,46 +257,95 @@ namespace Asoyon.Editor
             Light.Halo(Solid.Place.MultiplyPoint3x4(place), radius, AsoDemoMesh.Paint(colour, strength));
         }
 
-        // A line of light around the top.
+        // What a house carries over its roof, to give the skyline different outlines.
+        private void Top(float top, float wide, float deep, Color32 colour)
+        {
+            switch (random.Next(5))
+            {
+                case 0:
+                case 1:
+                    Crown(top, wide, deep);
+                    break;
+                case 2:
+                    // A stepped spire.
+                    for (int i = 0; i < 3; i++) Plain(new Vector3(0f, top + 1.5f + i * 3f, 0f), new Vector3(wide * (0.5f - i * 0.15f), 3f, deep * (0.5f - i * 0.15f)), colour);
+                    Mast(0f, 0f, top + 9f, 7f);
+                    break;
+                case 3:
+                    // A tank on legs.
+                    foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) Plain(new Vector3(a * 1.6f, top + 1.6f, b * 1.6f), new Vector3(0.35f, 3.2f, 0.35f), colour);
+                    Solid.Lathe(new Vector3(0f, top + 3.2f, 0f), colour, 10, new Vector2(0f, 0f), new Vector2(2.7f, 0f), new Vector2(2.7f, 0f), new Vector2(2.7f, 3.8f), new Vector2(0f, 5.2f));
+                    break;
+                default:
+                    // Masts of a radio station with their crossbars.
+                    foreach (float side in new[] { -0.3f, 0.05f, 0.34f }) Plain(new Vector3(side * wide, top + 5f + side * 6f, side * deep), new Vector3(0.4f, 10f + side * 12f, 0.4f), colour);
+                    foreach (float height in new[] { 3f, 5.4f }) Plain(new Vector3(0f, top + height, 0f), new Vector3(wide * 0.6f, 0.3f, 0.3f), colour);
+                    break;
+            }
+        }
+
         private void Crown(float top, float wide, float deep)
         {
             Plain(new Vector3(0f, top - 1.2f, 0f), new Vector3(wide + 0.25f, 0.45f, deep + 0.25f), AsoDemoMesh.Paint(Any(Neons), 0f), "", 1f);
         }
 
-        // What the signs sell, from the lowest picture up: noodles, records and drinks, a bath, flowers and tea.
-        private static readonly int[][] Shops = { new[] { 0, 3, 1 }, new[] { 10, 4, 2 }, new[] { 11, 12 }, new[] { 0, 6 } };
-        private int shop = 2;
+        // The pictures of each sign from the lowest up. Those before Common belong to the houses close by.
+        private static readonly Rect[][] Shops =
+        {
+            new[] { AsoDemoAtlas.Sign(3), AsoDemoAtlas.Ramen }, new[] { AsoDemoAtlas.Hotel }, new[] { AsoDemoAtlas.Noodles, AsoDemoAtlas.Sign(1) }, new[] { AsoDemoAtlas.Bar },
+            new[] { AsoDemoAtlas.Cinema }, new[] { AsoDemoAtlas.Hotel }, new[] { AsoDemoAtlas.Sign(10), AsoDemoAtlas.Sign(4), AsoDemoAtlas.Sign(2) }, new[] { AsoDemoAtlas.Bar }, new[] { AsoDemoAtlas.Ramen }, new[] { AsoDemoAtlas.Sign(11), AsoDemoAtlas.Sign(12) }, new[] { AsoDemoAtlas.Sign(0), AsoDemoAtlas.Sign(6) },
+        };
+        private const int Common = 4;
+        private int shop;
 
-        // An upright sign of pictures on the side that looks to the room.
+        // The sign is on the side that faces the room.
         private void SignOn(Vector3 foot, float turn, float top, float wide, float deep)
         {
-            float size = Some(3.2f, 4.4f);
-            Vector3 place = new Vector3(wide / 2f + 0.5f, top - 3f - size * 1.5f, (Chance(0.5f) ? 1f : -1f) * (deep / 2f - size * 0.62f));
-            SignBoard(place, size, Any(Neons), shop++ % Shops.Length);
+            float size = Some(3.4f, 4.6f);
+            int trade = Common + shop++ % (Shops.Length - Common);
+            Vector2 board = Board(Shops[trade], size);
+            Vector3 place = new Vector3(wide / 2f + 0.5f, top - 3f - board.y / 2f, (Chance(0.5f) ? 1f : -1f) * Mathf.Max(deep / 2f - board.x * 0.62f, 0f));
+            SignBoard(place, size, Any(Neons), Shops[trade]);
         }
 
-        private void SignBoard(Vector3 place, float size, uint neon, int trade)
+        // Wide and tall pictures cover the same area as a square one.
+        private static Vector2 Extent(Rect picture, float size)
         {
-            int pictures = Shops[trade].Length;
-            float tall = size * pictures;
-            Plain(place - Vector3.right * 0.2f, new Vector3(0.6f, tall + 0.5f, size + 0.5f), AsoDemoMesh.Paint(0x3a2450, 0.2f), "");
-            Color32 colour = AsoDemoMesh.Paint(neon, 0f);
-            for (int i = 0; i < pictures; i++)
-            {
-                Solid.Kind = new Vector4(-3f, 0f, 0f, 1.1f);
-                Solid.Card(place + new Vector3(0.12f, (i - (pictures - 1) / 2f) * size, 0f), Quaternion.Euler(0f, -90f, 0f), new Vector2(size, size), AsoDemoAtlas.Sign(Shops[trade][i]), colour);
-            }
-            foreach (int side in new[] { -1, 1 }) Plain(place + new Vector3(0.12f, 0f, side * (size / 2f + 0.12f)), new Vector3(0.12f, tall + 0.4f, 0.14f), colour, "", 1f);
-            Shine(place + Vector3.right * 1.2f, tall * 0.85f, neon, 0.20f);
+            float shape = Mathf.Sqrt(picture.width / picture.height);
+            return new Vector2(size * shape, size / shape);
         }
 
-        // Two tall houses that hold the view between them, near enough to look into.
+        private static Vector2 Board(Rect[] pictures, float size)
+        {
+            return new Vector2(pictures.Max(picture => Extent(picture, size).x), pictures.Sum(picture => Extent(picture, size).y));
+        }
+
+        private void SignBoard(Vector3 place, float size, uint neon, params Rect[] pictures)
+        {
+            Vector2 board = Board(pictures, size);
+            float clock = Some(0.05f, 1f), foot = -board.y / 2f;
+            Plain(place - Vector3.right * 0.2f, new Vector3(0.6f, board.y + 0.5f, board.x + 0.5f), AsoDemoMesh.Paint(0x3a2450, 0.2f), "");
+            Color32 colour = AsoDemoMesh.Paint(neon, 0f);
+            foreach (Rect picture in pictures)
+            {
+                Vector2 extent = Extent(picture, size);
+                Solid.Kind = new Vector4(-3f, clock, picture.width, 1.1f);
+                Solid.Card(place + new Vector3(0.12f, foot + extent.y / 2f, 0f), Quaternion.Euler(0f, -90f, 0f), extent, picture, colour);
+                foot += extent.y;
+            }
+            foreach (int side in new[] { -1, 1 }) Plain(place + new Vector3(0.12f, 0f, side * (board.x / 2f + 0.12f)), new Vector3(0.12f, board.y + 0.4f, 0.14f), colour, "", 1f);
+            Shine(place + Vector3.right * 1.2f, Mathf.Max(board.x, board.y) * 0.8f, neon, 0.20f);
+        }
+
+        // Tall houses on both sides of the view, near enough to look into.
         private void Frames()
         {
-            Tall(At(58f, -41f, 0f), 17f, 19f, 34f, 0x7a6cae, 0, 0.52f, 0x5fd8f0, 0);
-            Tall(At(41f, -34f, 0f), 14f, 13f, -5f, 0x9a74aa, 5, 0.5f, 0, 0);
-            Tall(At(54f, 53f, 0f), 18f, 18f, 27f, 0x6a62a4, 3, 0.45f, 0xff4fa6, 1);
-            Tall(At(35f, 38f, 0f), 13f, 13f, -8f, 0x8a78b4, 0, 0.5f, 0, 0);
+            Tall(At(58f, -41f, 0f), 17f, 19f, 34f, 0x4c4c80, 0, 0.42f, 0x4fd8f0, 0);
+            Tall(At(41f, -34f, 0f), 14f, 13f, -5f, 0x654c74, 5, 0.42f, 0, 0);
+            Tall(At(54f, 53f, 0f), 18f, 18f, 27f, 0x44487a, 3, 0.38f, 0xff3f9c, 1);
+            Tall(At(35f, 38f, 0f), 13f, 13f, -8f, 0x585484, 0, 0.42f, 0, 0);
+            Skyway(At(58f, -41f, -15f), At(41f, -34f, -15f));
+            Skyway(At(54f, 53f, -17f), At(35f, 38f, -17f));
         }
 
         private void Tall(Vector3 foot, float wide, float deep, float top, uint wall, int front, float lit, uint neon, int sign)
@@ -287,7 +355,24 @@ namespace Asoyon.Editor
             Color32 colour = AsoDemoMesh.Paint(wall, 0.8f);
             Vector2 window = new Vector2(3.1f, 3.1f);
             Block(0f, 0f, Street, neon == 0 ? top : top - 9f, wide, deep, colour, front, sign * 7 + 3, lit, window);
-            if (neon == 0) Roof(top, wide, deep, colour, 30f);
+            if (neon == 0)
+            {
+                Roof(top, wide, deep, colour, 30f);
+                // A wall of lights in a frame.
+                Vector3 board = new Vector3(wide / 2f + 0.45f, top - 6.5f, 0f);
+                Plain(board, new Vector3(0.9f, 7.4f, deep - 3f), AsoDemoMesh.Paint(0x1c1a30, 0.6f), "");
+                Solid.Kind = new Vector4(-4f, 0.3f + 0.4f * (foot.z > 0f ? 1f : 0f), 4f, 0.8f);
+                Solid.Card(board + Vector3.right * 0.46f, Quaternion.Euler(0f, -90f, 0f), new Vector2(deep - 3.6f, 6.8f), AsoDemoAtlas.White, AsoDemoMesh.Paint(foot.z > 0f ? 0x4fd8f0u : 0xff3f9cu, 0f));
+                // The sign stands over the edge of the roof, high enough to be whole over the signs in front of it.
+                Vector3 word = new Vector3(wide / 2f - 0.4f, top + (foot.z > 0f ? 10.4f : 7.2f), foot.z > 0f ? 1.2f : 0f);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Plain(new Vector3(word.x - 0.6f, (top + word.y) / 2f, word.z + side * 1.6f), new Vector3(0.25f, word.y - top, 0.25f), colour);
+                    Solid.Tube(new[] { new Vector3(word.x - 0.6f, word.y - 2f, word.z + side * 1.6f), new Vector3(word.x - 4f, top, word.z + side * 1.6f) }, 0.12f, colour, 4);
+                }
+                for (float y = top + 2.4f; y < word.y - 2.4f; y += 2.4f) Plain(new Vector3(word.x - 0.6f, y, word.z), new Vector3(0.18f, 0.18f, 3.2f), colour);
+                SignBoard(word, 5f, foot.z > 0f ? 0xff3f9cu : 0x4fd8f0u, foot.z > 0f ? AsoDemoAtlas.PressPlay : AsoDemoAtlas.Wordmark);
+            }
             else
             {
                 Rim(0f, 0f, top - 9f, wide, deep, 1f, colour);
@@ -295,11 +380,90 @@ namespace Asoyon.Editor
                 Rim(0f, 0f, top, wide * 0.72f, deep * 0.72f, 1f, colour);
                 Crown(top, wide * 0.72f, deep * 0.72f);
                 Mast(2f, 1f, top, 9f);
-                // Ledges, so that the walls catch the light of the moon.
+                // Ledges that catch the moonlight.
                 for (float y = -40f; y < top - 12f; y += 15.5f) Plain(new Vector3(0f, y, 0f), new Vector3(wide + 0.8f, 0.45f, deep + 0.8f), colour, "");
-                SignBoard(new Vector3(wide / 2f + 0.7f, 4.5f, (foot.z > 0f ? -1f : 1f) * (deep / 2f - 2.9f)), 5.2f, neon, sign);
+                float inner = foot.z > 0f ? -1f : 1f;
+                SignBoard(new Vector3(wide / 2f + 0.7f, 4.5f, inner * (deep / 2f - 2.9f)), 6f, neon, Shops[sign]);
+                // Smaller signs on brackets at several heights, and a lift in a glass shaft.
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 place = new Vector3(wide / 2f + 2.1f, -10f - i * 7.5f, inner * (deep / 2f - 2f - i * 3.4f));
+                    Plain(place + new Vector3(-1.2f, 0f, 0f), new Vector3(1.9f, 0.3f, 0.3f), colour, "");
+                    SignBoard(place, 2.6f, Neons[(i + sign) % 2], AsoDemoAtlas.Sign(new[] { 0, 12, 1 }[i]));
+                }
+                Plain(new Vector3(wide / 2f + 0.6f, (Street + top - 9f) / 2f, -inner * (deep / 2f - 2f)), new Vector3(1.2f, top - 9f - Street, 2.4f), colour, "d");
+                Plain(new Vector3(wide / 2f + 1.22f, -2f, -inner * (deep / 2f - 2f)), new Vector3(0.12f, 2.6f, 1.8f), AsoDemoMesh.Paint(0xffd9a8, 0f), "", 1f);
             }
             Solid.Place = Matrix4x4.identity;
+        }
+
+        // A covered bridge between two houses.
+        private void Skyway(Vector3 from, Vector3 to)
+        {
+            Vector3 along = to - from;
+            Solid.Place = Matrix4x4.TRS((from + to) / 2f, Quaternion.LookRotation(along), Vector3.one);
+            Color32 colour = AsoDemoMesh.Paint(0x4a4c7c, 0.8f);
+            Block(0f, 0f, -1.7f, 1.7f, 3.4f, along.magnitude, colour, 1, 9f, 0.7f, new Vector2(3.2f, 3.4f));
+            foreach (float y in new[] { -1.9f, 1.9f }) Plain(new Vector3(0f, y, 0f), new Vector3(3.9f, 0.4f, along.magnitude), colour, "");
+            Solid.Place = Matrix4x4.identity;
+        }
+
+        // The roofs just below the window, with cables from this house.
+        private static readonly Vector3[] Neighbours = { At(19f, 18f, -4.2f), At(23f, -19f, -5.4f) };
+
+        private void Near()
+        {
+            Color32 cable = AsoDemoMesh.Paint(0x171326, 0f), steel = AsoDemoMesh.Paint(0x4b4a70, 0.7f);
+            for (int i = 0; i < Neighbours.Length; i++)
+            {
+                Vector3 foot = Neighbours[i];
+                float inner = foot.z > 0f ? -1f : 1f, top = foot.y;
+                Solid.Place = Matrix4x4.TRS(new Vector3(foot.x, 0f, foot.z), Quaternion.Euler(0f, foot.z > 0f ? 24f : -14f, 0f), Vector3.one);
+                Color32 colour = AsoDemoMesh.Paint(i == 0 ? 0x4a4672u : 0x54466eu, 0.8f);
+                Block(0f, 0f, Street, top, 11f, 11f, colour, 4, 31f + i, 0.4f, new Vector2(3.1f, 3.1f));
+                Roof(top, 11f, 11f, colour, 20f);
+                // The sign hangs before the edge of the roof, on posts with struts. The first one is whole between the window posts, as seen from the spawn.
+                Vector3 sign = new Vector3(5.9f, top + 3.2f, i == 0 ? -2.8f : 3.6f);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Plain(new Vector3(sign.x - 0.7f, top + 2.7f, sign.z + side * 0.8f), new Vector3(0.16f, 5.4f, 0.16f), steel);
+                    Solid.Kind = new Vector4(-1f, 0f, 0f, 0f);
+                    Solid.Tube(new[] { new Vector3(sign.x - 0.7f, top + 4.4f, sign.z + side * 0.8f), new Vector3(sign.x - 1f, top, sign.z + side * 0.8f) }, 0.07f, steel, 4);
+                }
+                SignBoard(sign, 1.9f, Neons[1 - i], Shops[2 + i]);
+                Vector3[] hooks = Enumerable.Range(0, 3).Select(line => Solid.Place.MultiplyPoint3x4(new Vector3(sign.x - 0.7f, top + 5.3f - line * 0.5f, sign.z + 0.8f))).ToArray();
+                Solid.Place = Matrix4x4.identity;
+                Solid.Kind = new Vector4(-1f, 0f, 0f, 0f);
+                for (int line = 0; line < hooks.Length; line++) Solid.Tube(AsoDemoMesh.Hang(At(4.5f, -inner * (3.42f + line * 0.05f), 3.5f - line * 0.16f), hooks[line], 0.35f + 0.15f * line, 10), 0.014f, cable, 4);
+            }
+        }
+
+        // Advertising of light: a carp over the market, and a globe with rings on the tower on the other side.
+        private void Holograms()
+        {
+            Vector3 fish = At(96f, -23f, 13f);
+            Light.Hologram(fish, Quaternion.Euler(0f, -90f, 0f), Vector2.one * 26f, AsoDemoAtlas.Koi, AsoDemoMesh.Paint(0x4fd8f0, 0.7f), 48f, 0.41f);
+            Light.FlatGlow(fish + Vector3.down * 15f, Vector3.forward * 7f, Vector3.up * 16f, AsoDemoMesh.Paint(0x2f9fd8, 0.16f));
+            Light.Hologram(At(54f, 53f, 43f), Quaternion.Euler(0f, -46f, 0f), Vector2.one * 22f, AsoDemoAtlas.Globe, AsoDemoMesh.Paint(0xff5fb4, 1f), 48f, 0.67f);
+            const int Parts = 28;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                Vector3 middle = At(54f, 53f, 21f + ring * 3.2f);
+                Vector3 On(int i) { return middle + Quaternion.Euler(6f, i * 360f / Parts, 0f) * Vector3.forward * (13.5f - ring * 1.5f); }
+                for (int i = 0; i < Parts; i++) if (i % 7 != ring) Light.Wire(On(i), On(i + 1), 0.3f - ring * 0.12f, AsoDemoMesh.Paint(ring == 0 ? 0xff3f9cu : 0x4fd8f0u, 0.7f));
+            }
+        }
+
+        // Two lanes in the air, one in each direction.
+        private void Flights()
+        {
+            for (int i = 0; i < 18; i++)
+            {
+                bool back = i % 2 == 0;
+                Vector3 from = At(back ? 150f : 162f, -170f, back ? 7f : 12f), way = At(-30f, 340f, -4f);
+                float phase = (i + Some(0f, 0.6f)) / 18f;
+                Light.Traveller(back ? from : from + way, back ? way : -way, 1.5f, AsoDemoMesh.Paint(back ? 0xff4a78u : 0xffe2d0u, 0.9f), 0.032f, phase);
+            }
         }
 
         private void Roads()
@@ -307,7 +471,7 @@ namespace Asoyon.Editor
             Color32 none = AsoDemoMesh.Paint(0xffffff, 0f);
             Deck(Expressway, 11f);
             for (int i = 6; i < Expressway.Length; i += 6) Plain(new Vector3(Expressway[i].x, (Street + Expressway[i].y) / 2f - 1f, Expressway[i].z), new Vector3(2.4f, Expressway[i].y - Street - 1.5f, 2.4f), AsoDemoMesh.Paint(0x6a5a90, 0.5f));
-            // Streets between the houses, which shimmer through the haze below.
+            // Streets between the houses.
             Quaternion turn = Quaternion.Euler(0f, 11f, 0f);
             Solid.Kind = new Vector4(-2f, 0f, 0f, 0f);
             for (int i = -5; i <= 5; i++) Solid.Road(new[] { turn * At(2f, (i + 0.5f) * 27f, Street + 0.4f), turn * At(Quay, (i + 0.5f) * 27f, Street + 0.4f) }, 9f, none);
@@ -315,7 +479,6 @@ namespace Asoyon.Editor
             Solid.Road(new[] { At(Quay - 6f, -400f, Street + 1f), At(Quay - 6f, 400f, Street + 1f) }, 11f, none);
         }
 
-        // A road with its walls, and lamps along it.
         private void Deck(IList<Vector3> path, float wide)
         {
             Solid.Kind = new Vector4(-2f, 0f, 0f, 0f);
@@ -340,7 +503,6 @@ namespace Asoyon.Editor
             }
         }
 
-        // A hanging bridge that runs out towards the moon.
         private void Bridge()
         {
             Vector3 along = (BridgeTo - BridgeFrom).normalized, across = Vector3.Cross(Vector3.up, along).normalized * 8f;

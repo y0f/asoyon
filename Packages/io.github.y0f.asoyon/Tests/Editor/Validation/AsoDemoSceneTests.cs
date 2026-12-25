@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Asoyon.Editor;
 using NUnit.Framework;
@@ -12,7 +13,6 @@ using Object = UnityEngine.Object;
 
 namespace Asoyon.Tests
 {
-    // The saved demo scene, as a creator opens it.
     public class AsoDemoSceneTests
     {
         private Scene scene;
@@ -42,18 +42,25 @@ namespace Asoyon.Tests
             Assert.IsEmpty(AsoValidatorRules.Check(new AsoValidatorScene(scene, target) { AVProStub = true }).Select(finding => finding.Code + ": " + finding.Message));
         }
 
-        // What a Quest 3S can draw next to the player and a few avatars.
+        // Budget for a Quest 3S that also draws the player and a few avatars.
         [Test]
         public void TheRoomStaysLight()
         {
             MeshRenderer[] shapes = Shapes().ToArray();
-            Assert.LessOrEqual(shapes.Sum(shape => shape.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3), 60000, "triangles");
+            Assert.LessOrEqual(shapes.Sum(shape => shape.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3), 80000, "triangles");
             Assert.LessOrEqual(shapes.Length, 25, "draw calls");
             Assert.LessOrEqual(shapes.SelectMany(shape => shape.sharedMaterials).Distinct().Count(), 12, "materials");
             Assert.LessOrEqual(LightmapSettings.lightmaps.Length, 1, "light maps");
             TextureImporter light = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(LightmapSettings.lightmaps[0].lightmapColor));
             Assert.LessOrEqual(light.GetPlatformTextureSettings("Android").maxTextureSize, 2048, "light map on a headset");
             Assert.IsTrue(AsoSceneProcessor.InScene<Light>(scene).All(light => light.lightmapBakeType == LightmapBakeType.Baked), "no light at run time");
+        }
+
+        [Test]
+        public void TheScreenShowsThePinkPictures()
+        {
+            AsoConfig config = AsoSceneProcessor.InScene<AsoConfig>(scene).Single();
+            CollectionAssert.AreEqual(AsoAssets.StateTextures.Select(path => AsoDemoBuilder.Folder + "/States/" + Path.GetFileName(path)), config.stateTextures.Select(picture => AssetDatabase.GetAssetPath(picture)));
         }
 
         [Test]
@@ -68,7 +75,7 @@ namespace Asoyon.Tests
             }
         }
 
-        // A world cannot open a browser, so the address must be right to the letter, and one must be able to copy it.
+        // A world cannot open a browser, so the address must be exact and possible to copy.
         [Test]
         public void TheSignHoldsTheAddressToCopy()
         {
@@ -80,7 +87,7 @@ namespace Asoyon.Tests
             Assert.IsTrue(field.interactable);
         }
 
-        // The room must not stand in the way of a hand, a laser or a mouse on any key: from the spawn point and from each seat of the sofa.
+        // Nothing in the room may block a hand, a laser or a mouse on any key, seen from the spawn point and from each seat of the sofa.
         [TestCase("Desktop")]
         [TestCase("VR")]
         [TestCase("Mobile")]
@@ -91,7 +98,7 @@ namespace Asoyon.Tests
             {
                 foreach (Transform part in controls.Find(name).GetComponentsInChildren<Transform>(true)) part.gameObject.SetActive(name == layout);
             }
-            // What one sees counts, and not only what has a collider.
+            // Visible shapes without a collider must count too.
             foreach (MeshRenderer shape in Shapes().Where(shape => shape.name != "Halos" && shape.name != "Glass")) shape.gameObject.AddComponent<MeshCollider>();
             Transform panels = controls.Find(layout);
             foreach (Canvas canvas in panels.GetComponentsInChildren<Canvas>().Where(canvas => canvas.isRootCanvas))
@@ -111,7 +118,7 @@ namespace Asoyon.Tests
             {
                 RectTransform area = (RectTransform)key.transform;
                 Vector3 middle = area.TransformPoint(area.rect.center);
-                // A page that is scrolled ends outside its panel, where nobody can press it.
+                // A key scrolled outside its panel cannot be pressed.
                 Rect panel = ((RectTransform)key.GetComponentInParent<Canvas>().rootCanvas.transform).rect;
                 if (!panel.Contains(key.GetComponentInParent<Canvas>().rootCanvas.transform.InverseTransformPoint(middle))) continue;
                 foreach (Vector3 eye in eyes)

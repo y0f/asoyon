@@ -1,5 +1,5 @@
 // asoyon by y0f (jonathan)
-// The painted sky and the skyline across the bay (Tools/demo/paint_view.py), looked up by direction. Nothing in it is nearer than a kilometre.
+// The sky and skyline painted by Tools/demo/paint_view.py, looked up by direction.
 Shader "asoyon Demo/Night"
 {
     Properties
@@ -50,7 +50,7 @@ Shader "asoyon Demo/Night"
             fixed4 frag(v2f i) : SV_Target
             {
                 float3 dir = normalize(i.dir);
-                // The picture is 200 degrees wide around -x, and goes from 5 degrees below the horizon to 45 above it.
+                // The picture is 200 degrees wide around -x, from 5 degrees below the horizon to 45 above.
                 float2 at = float2(atan2(dir.z, -dir.x), asin(dir.y)) * 57.29578;
                 return fixed4(Dithered(tex2D(_View, float2(at.x / 200 + 0.5, (at.y + 5) / 50)).rgb, i.pos.xy), 1);
             }

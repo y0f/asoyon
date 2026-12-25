@@ -4,3 +4,9 @@
 *.mp4 binary
 *.ttf binary
 *.otf binary
+*.exr binary
+
+# Compiled and generated files, collapsed in a diff and left out of the language bar.
+/Assets/SerializedUdonPrograms/*.asset linguist-generated
+/Packages/io.github.y0f.asoyon/Runtime/Udon/AsoStr.cs linguist-generated
+/Packages/io.github.y0f.asoyon/Tests/Udon/AsoCoreProbe.cs linguist-generated

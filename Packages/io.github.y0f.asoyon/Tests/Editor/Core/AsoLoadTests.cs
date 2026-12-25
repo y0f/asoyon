@@ -1976,6 +1976,7 @@ namespace Asoyon.Tests
             bagI[AsoK.I_LOCAL] = local;
             bagI[AsoK.I_REPORT_STATE] = state;
             bagI[AsoK.I_REPORT_MEDIA_ID] = MEDIA;
+            bagI[AsoK.I_REPORT_DISC] = DISC;
             D(bag)[AsoK.D_REPORT_SENT_AT] = 100.0;
             D(bag)[AsoK.D_REPORT_REFRESH_AT] = 100.0 + 30.0;
             At(bag, 100.0 + age);
@@ -1997,12 +1998,40 @@ namespace Asoyon.Tests
             bagI[AsoK.I_PHASE] = phase;
             bagI[AsoK.I_LOCAL] = AsoK.L_PLAYING;
             bagI[AsoK.I_REPORT_STATE] = state;
+            bagI[AsoK.I_REPORT_DISC] = DISC;
             D(bag)[AsoK.D_REPORT_SENT_AT] = 100.0;
             D(bag)[AsoK.D_REPORT_REFRESH_AT] = 130.0;
             At(bag, 100.0 + age);
             AsoLoad.ReportRepeat(bag);
             Assert.AreEqual(sent ? 100.0 + age : 100.0, D(bag)[AsoK.D_REPORT_SENT_AT]);
             if (sent) Assert.Greater(D(bag)[AsoK.D_REPORT_REFRESH_AT], 100.0 + age + 29.99);
+        }
+
+        [TestCase(AsoK.REP_READY, AsoK.PHASE_PLAYING, 1)]
+        [TestCase(AsoK.REP_READY, AsoK.PHASE_LOADING, 1)]
+        [TestCase(AsoK.REP_READY, AsoK.PHASE_ENDED, 1, Description = "its tally counts again when the media is resumed")]
+        [TestCase(AsoK.REP_ENDED, AsoK.PHASE_PLAYING, 0, Description = "an end belongs to the discontinuity it was reached in")]
+        [TestCase(AsoK.REP_TRYING, AsoK.PHASE_PLAYING, 0)]
+        [TestCase(AsoK.REP_FAILED, AsoK.PHASE_PLAYING, 0)]
+        public void ReportRepeat_AReadyClientReportsOnceForADiscontinuityItAppliedWithoutLoading(int state, int phase, int sent)
+        {
+            object[] bag = Applied();
+            int[] bagI = I(bag);
+            bagI[AsoK.I_PHASE] = phase;
+            bagI[AsoK.I_LOCAL] = AsoK.L_PLAYING;
+            bagI[AsoK.I_REPORT_STATE] = state;
+            bagI[AsoK.I_REPORT_MEDIA_ID] = MEDIA;
+            bagI[AsoK.I_REPORT_DISC] = DISC - 1;
+            D(bag)[AsoK.D_REPORT_SENT_AT] = 100.0;
+            D(bag)[AsoK.D_REPORT_REFRESH_AT] = 130.0;
+            At(bag, 100.5);
+            AsoLoad.ReportRepeat(bag);
+            Assert.AreEqual(sent, Count(bag, AsoK.CMD_SEND_REPORT));
+            Assert.AreEqual(sent == 1 ? DISC : DISC - 1, bagI[AsoK.I_REPORT_DISC]);
+            Clear(bag);
+            At(bag, 101.0);
+            AsoLoad.ReportRepeat(bag);
+            Assert.AreEqual(0, Count(bag, AsoK.CMD_SEND_REPORT), "once for each discontinuity");
         }
 
         [Test]

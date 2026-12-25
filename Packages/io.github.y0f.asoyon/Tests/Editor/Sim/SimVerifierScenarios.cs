@@ -363,6 +363,29 @@ namespace Asoyon.Tests.Sim
         }
 
         [Test]
+        public void ViewersThatPlayOnThroughANewStartAreCountedAgain()
+        {
+            Start(3);
+            PlayAll(LONG);
+            SimClient auth = Auth;
+            Until(() => Tallies()[1] == 3, 5.0, "everyone is tallied");
+            // Only the authority's backend takes a new speed with a load: it holds a new start and forgets who was ready.
+            auth.Backend.FixedRateKinds = 1 << auth.Backend.Kind;
+            foreach (SimClient viewer in Viewers) Assert.IsFalse(viewer.Backend.SpeedNeedsReload);
+            double from = W.Now;
+            bool losing = true;
+            auth.EventFault = name => name == "NetReport" && losing ? -1.0 : 0.0;
+            Ok(Viewer, Viewer.SetSpeed(1.5));
+            Assert.AreEqual(AsoK.PHASE_LOADING, auth.Phase);
+            Until(() => auth.Phase == AsoK.PHASE_PLAYING, 15.0, "the authority loaded again and the start is pulled in");
+            losing = false;
+            Assert.AreEqual(1, Tallies()[1], "what the viewers reported while the start was pending was lost");
+            Until(() => Tallies()[1] == 3, 3.0, "a viewer that needs no new load reports for the new start");
+            Assert.AreEqual(1, Loads(from), "only the authority loaded again");
+            Quiet(24);
+        }
+
+        [Test]
         public void HollowBeatResetsNobody()
         {
             Start(3);

@@ -730,7 +730,8 @@ namespace Asoyon.Tests.Sim
             int[] scripted =
             {
                 SimMutation.ENQUEUE_IDEMPOTENT, SimMutation.PLAYING_MARK, SimMutation.CONFIRMED_CLOCK, SimMutation.VOTE_MINIMUM, SimMutation.EMPTY_SINCE,
-                SimMutation.COLD_EXPECTATIONS, SimMutation.WRAP_FROM_TARGET, SimMutation.FOLD_ON_DURATION, SimMutation.REPORT_REFRESH
+                SimMutation.COLD_EXPECTATIONS, SimMutation.WRAP_FROM_TARGET, SimMutation.FOLD_ON_DURATION, SimMutation.REPORT_REFRESH,
+                SimMutation.REPORT_ON_DISC
             };
             foreach (int mechanism in scripted) Assert.IsNotNull(SimMutationScenarios.For(mechanism), "mechanism " + mechanism);
             Assert.IsNull(SimMutationScenarios.For(SimMutation.AUTHORITY_PRECHECK), "the seeded run has a caller without the tier");

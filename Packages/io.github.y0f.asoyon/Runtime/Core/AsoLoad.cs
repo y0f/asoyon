@@ -446,6 +446,8 @@ namespace Asoyon.Core
                 bagI[AsoK.I_REPORT_DISC] = bagI[AsoK.I_APPLIED_DISC_SEQ];
                 bagI[AsoK.I_REPORT_VALUE] = 0;
             }
+            // An end keeps the discontinuity it was reached in. A ready client is ready for the one it applied last.
+            if (bagI[AsoK.I_REPORT_STATE] == AsoK.REP_READY) bagI[AsoK.I_REPORT_DISC] = bagI[AsoK.I_APPLIED_DISC_SEQ];
             if (bagI[AsoK.I_ROLE] == AsoK.R_AUTHORITY)
             {
                 AsoGate.OnReport(bag, bagI[AsoK.I_LOCAL_ID], bagI[AsoK.I_REPORT_MEDIA_ID], bagI[AsoK.I_REPORT_DISC],
@@ -475,6 +477,17 @@ namespace Asoyon.Core
             int state = bagI[AsoK.I_REPORT_STATE];
             int phase = bagI[AsoK.I_PHASE];
             if (bagI[AsoK.I_ROLE] == AsoK.R_AUTHORITY || state == AsoK.REP_NONE) return;
+            // Before a new start the authority forgets who was ready, and a client that needs no new load has nothing new to report.
+            // In every phase: the tallies of media that ended count again when it is resumed.
+            if (state == AsoK.REP_READY && bagI[AsoK.I_REPORT_DISC] != bagI[AsoK.I_APPLIED_DISC_SEQ]
+#if !COMPILER_UDONSHARP
+                && !AsoMut.Off(bag, AsoMut.REPORT_ON_DISC)
+#endif
+                )
+            {
+                SendReport(bag);
+                return;
+            }
             if (phase != AsoK.PHASE_LOADING && phase != AsoK.PHASE_PLAYING) return;
             double now = bagD[AsoK.D_NOW_LOCAL];
             double age = now - bagD[AsoK.D_REPORT_SENT_AT];

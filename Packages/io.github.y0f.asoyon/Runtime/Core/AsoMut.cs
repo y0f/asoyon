@@ -74,7 +74,8 @@ namespace Asoyon.Core
         internal const int REPORT_REFRESH = 63;
         internal const int UNCONFIRM = 64;
         internal const int NOT_OWNER_ANSWER = 65;
-        internal const int COUNT = 65;
+        internal const int REPORT_ON_DISC = 66;
+        internal const int COUNT = 66;
 
         internal static bool Off(object[] bag, int mechanism)
         {

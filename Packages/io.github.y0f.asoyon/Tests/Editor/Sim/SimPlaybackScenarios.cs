@@ -116,7 +116,8 @@ namespace Asoyon.Tests.Sim
             Ok(Viewer, Viewer.SetRepeat(AsoK.REPEAT_NONE));
             Run(5.0);
             Assert.AreEqual(0, Seeks(from));
-            Position(Viewer, at + 5.0, 0.3);
+            // The answer to the request took its own time.
+            Position(Viewer, at + (W.Now - from), 0.3);
             NoAdvance(media, next, "no advance at the switch");
             Assert.That(Auth.D(AsoK.D_ANCHOR_MEDIA), Is.InRange(0.0, 20.0));
         }

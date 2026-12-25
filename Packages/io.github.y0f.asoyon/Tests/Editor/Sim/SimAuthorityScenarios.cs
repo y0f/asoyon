@@ -165,6 +165,9 @@ namespace Asoyon.Tests.Sim
             Run(20.0);
             int rev = Auth.I(AsoK.I_REV);
             W.Wake(old);
+            // It sees itself as the owner for the whole stale time, whatever the wake drew, so the copies it missed arrive while it does.
+            old.StaleViewUntil = W.Now + profile.StaleOwnerViewMax;
+            W.At(old.StaleViewUntil, () => W.Net.SyncView(old));
             Run(AsoK.DEF_WAKE_HOLD + 8.0);
             Assert.AreEqual(serials, Serials(old));
             Assert.AreEqual(rev, Auth.I(AsoK.I_REV), "nothing the woken client did changed the state");

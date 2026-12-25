@@ -32,7 +32,8 @@ namespace Asoyon.Tests.Sim
         public const int OWNER_ID_GUARD = 60, SAT_CASTS = 61;
         public const int REPORT_ON_EPOCH = 62, REPORT_REFRESH = 63;
         public const int UNCONFIRM = 64, NOT_OWNER_ANSWER = 65;
-        public const int COUNT = 65;
+        public const int REPORT_ON_DISC = 66;
+        public const int COUNT = 66;
 
         private static readonly int[][] ByInvariant =
         {
@@ -60,7 +61,7 @@ namespace Asoyon.Tests.Sim
             new[] { PRIVATE_HOLD, PRIVATE_REPORT },
             new[] { EVER_APPLIED, DOUBT },
             new[] { OWNER_ID_GUARD, SAT_CASTS },
-            new[] { REPORT_ON_EPOCH, REPORT_REFRESH },
+            new[] { REPORT_ON_EPOCH, REPORT_REFRESH, REPORT_ON_DISC },
             new[] { UNCONFIRM, NOT_OWNER_ANSWER }
         };
 
@@ -124,6 +125,7 @@ namespace Asoyon.Tests.Sim
                 case SimMutation.EVER_APPLIED: return m => SimScenario.Fails<SimVerifierScenarios>(m, s => s.ClientWithOnlyTheCoreSerialisesNothing());
                 case SimMutation.SAT_CASTS: return m => SimScenario.Fails<SimPlaybackScenarios>(m, s => s.DurationBeyondTheIntRangeHaltsNothing());
                 case SimMutation.REPORT_REFRESH: return m => SimScenario.Fails<SimVerifierScenarios>(m, s => s.LostReadyReportIsRefreshed());
+                case SimMutation.REPORT_ON_DISC: return m => SimScenario.Fails<SimVerifierScenarios>(m, s => s.ViewersThatPlayOnThroughANewStartAreCountedAgain());
                 case SimMutation.UNCONFIRM: return m => SimScenario.Fails<SimVerifierScenarios>(m, s => s.CandidateWhoseTakeNeverResolvesChangesNothing());
                 case SimMutation.NOT_OWNER_ANSWER: return m => SimScenario.Fails<SimAuthorityScenarios>(m, s => s.HungOwner_AViewerThatSeesTheHungOwnerKeepsTheCandidateUnconfirmed());
                 default: return null;

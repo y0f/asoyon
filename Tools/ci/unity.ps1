@@ -1,4 +1,6 @@
-# asoyon by y0f (jonathan)
+# asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+# Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # Runs the Unity editor in batch mode on this repository and waits for it, which PowerShell does not do for a GUI program.
 #   Tools/ci/unity.ps1 <log name> <Unity arguments...>
 # The log goes to Logs/ci/<log name>.log. The editor is $env:UNITY_EXE or the Hub's 2022.3.22f1.

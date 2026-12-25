@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# asoyon by y0f (jonathan)
+# asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+# Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Imports a release zip into an empty SDK project and checks that it holds:
 no asoyon test assembly, no test program asset, no compile error, no UdonSharp error, and a compiled program for
 every program asset of the package.

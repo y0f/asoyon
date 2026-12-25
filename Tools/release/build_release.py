@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# asoyon by y0f (jonathan)
+# asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+# Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Builds the release zip of the asoyon package.
 
     python Tools/release/build_release.py --version 1.0.0 --repository y0f/asoyon --out dist

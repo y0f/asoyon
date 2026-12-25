@@ -1,4 +1,6 @@
-# asoyon by y0f (jonathan)
+# asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+# Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """Paints the atlas of the demo room: house fronts, signs, leaves, fabrics, prints and the logo.
 
 python paint_atlas.py <Atlas.png> <logo.svg> <font.ttf>     (needs numpy, scipy and pillow)

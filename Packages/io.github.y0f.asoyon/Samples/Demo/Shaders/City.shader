@@ -1,4 +1,6 @@
-// asoyon by y0f (jonathan)
+// asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+// Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // uv1.x is the kind of a face: 0 and up the number of a house front, -1 a part of the atlas, -2 a road, -3 a sign,
 // -4 a wall of lights that shows slow waves in blocks.
 Shader "asoyon Demo/City"

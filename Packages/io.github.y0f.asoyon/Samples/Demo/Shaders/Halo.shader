@@ -1,4 +1,6 @@
-// asoyon by y0f (jonathan)
+// asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+// Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // uv1.x is the kind of a card: 0 a disc that faces the viewer, 1 a flat glow, 2 a drop of rain, 3 a sign from the atlas,
 // 4 paint that glows in the dark, 5 a hologram, 6 a disc that travels. A card without light collapses to a point, so it costs no fill rate.
 Shader "asoyon Demo/Halo"

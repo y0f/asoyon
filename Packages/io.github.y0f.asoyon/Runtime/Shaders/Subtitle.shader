@@ -1,4 +1,6 @@
-// asoyon by y0f (jonathan)
+// asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+// Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The outline has its own pass: in a single pass the outline of a letter covers the edge of the letter before it.
 // TextMeshPro reads these property names and copies them to fallback fonts.
 Shader "asoyon/Subtitle"

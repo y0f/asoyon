@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <a href="#導入方法">導入方法</a> · <a href="docs/getting-started.md">はじめに</a> · <a href="https://y0f.github.io/asoyon/">ウェブサイト</a>
+</p>
+
+<p align="center">
   <img src=".github/demo.jpg" width="800" alt="asoyon のデモシーン：雨の街を見下ろすネオンの部屋と、スクリーンと操作パネル">
 </p>
 

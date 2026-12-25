@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <a href="#安装">安装</a> · <a href="docs/getting-started.md">入门</a> · <a href="https://y0f.github.io/asoyon/">网站</a>
+</p>
+
+<p align="center">
   <img src=".github/demo.jpg" width="800" alt="asoyon 演示场景：雨夜城市高处的霓虹房间，带有屏幕和播放器控制面板">
 </p>
 

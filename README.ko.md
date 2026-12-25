@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <a href="#설치">설치</a> · <a href="docs/getting-started.md">시작하기</a> · <a href="https://y0f.github.io/asoyon/">웹사이트</a>
+</p>
+
+<p align="center">
   <img src=".github/demo.jpg" width="800" alt="asoyon 데모 씬: 비 내리는 도시 위 네온 조명의 방과 스크린, 플레이어 조작 패널">
 </p>
 

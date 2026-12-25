@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> · <a href="docs/getting-started.md">Getting started</a> · <a href="https://y0f.github.io/asoyon/">Website</a>
+</p>
+
+<p align="center">
   <img src=".github/demo.jpg" width="800" alt="The asoyon demo scene: a neon-lit room high above a rainy city, with a screen and the player controls">
 </p>
 

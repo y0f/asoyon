@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <a href="#instalación">Instalación</a> · <a href="docs/getting-started.md">Primeros pasos</a> · <a href="https://y0f.github.io/asoyon/">Sitio web</a>
+</p>
+
+<p align="center">
   <img src=".github/demo.jpg" width="800" alt="La escena de demostración de asoyon: una sala con luces de neón sobre una ciudad lluviosa, con una pantalla y los controles del reproductor">
 </p>
 

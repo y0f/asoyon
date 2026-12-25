@@ -8,6 +8,10 @@ Made by [y0f](https://github.com/y0f) (jonathan). The [source](https://github.co
 
 ## Install
 
+[Add to Creator Companion](vcc://vpm/addRepo?url=https%3A%2F%2Fy0f.github.io%2Fasoyon%2Findex.json)
+
+Or by hand:
+
 1. In the VRChat Creator Companion, open **Settings > Packages > Add Repository** and enter `https://y0f.github.io/asoyon/index.json`.
 2. Open your world project under **Manage Project** and add **asoyon**.
 3. In Unity, choose **GameObject > asoyon > Video Player**.

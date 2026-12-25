@@ -52,6 +52,8 @@
 
 **使用 VRChat Creator Companion（VCC）**
 
+最快的方法：在[网站](https://y0f.github.io/asoyon/#install)上点击 **Add to Creator Companion**。手动添加：
+
 1. 打开 **Settings > Packages > Add Repository**，输入 `https://y0f.github.io/asoyon/index.json`。
 2. 在 **Manage Project** 中打开你的世界项目，添加 **asoyon**。
 

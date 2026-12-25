@@ -52,6 +52,8 @@ Elige uno de los cuatro temas en el inspector o define tres colores propios. Cad
 
 **Con VRChat Creator Companion**
 
+Lo más rápido: pulsa **Add to Creator Companion** en el [sitio web](https://y0f.github.io/asoyon/#install). O a mano:
+
 1. Abre **Settings > Packages > Add Repository** e introduce `https://y0f.github.io/asoyon/index.json`.
 2. Abre el proyecto de tu mundo en **Manage Project** y añade **asoyon**.
 

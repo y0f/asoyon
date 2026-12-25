@@ -104,3 +104,5 @@ footer a { color: var(--ink); }
 @media print {
   .top nav, .skip { display: none; }
 }
+a[href^="vcc:"] { display: inline-block; padding: .55rem 1rem; background: var(--accent); color: var(--page); border-radius: var(--radius); font-weight: 600; text-decoration: none; }
+a[href^="vcc:"]:hover { filter: brightness(1.08); }

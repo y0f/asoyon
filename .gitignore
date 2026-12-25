@@ -28,3 +28,6 @@ __pycache__/
 .vs/
 .vscode/
 .idea/
+
+# The documentation site, built by Tools/site/build_site.py
+/_site/

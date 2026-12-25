@@ -60,6 +60,23 @@ jobs:
           path: ${{ runner.temp }}/dist/*.zip
           retention-days: 7
 
+  site:
+    name: Documentation site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Markdown
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes -r Tools/site/requirements.txt
+      - name: Test the site script
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s Tools/site -p "test_*.py" -v
+      - name: Build the site
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" Tools/site/build_site.py --out "$RUNNER_TEMP/site"
+
   unity:
     name: Unity 2022.3.22f1
     # Needs a self-hosted runner with a Unity licence. Without one the job would wait a day and fail, so set the repository variable

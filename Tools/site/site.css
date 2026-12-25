@@ -1,0 +1,106 @@
+/* asoyon by y0f (jonathan), https://github.com/y0f/asoyon
+   Copyright (c) 2026 y0f (jonathan). This Source Code Form is subject to the terms of the Mozilla Public
+   License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* The grays of the player's controls and the pink of the logo. */
+:root {
+  color-scheme: dark;
+  --page: #171717;
+  --panel: #212121;
+  --key: #2c2c2c;
+  --line: #333;
+  --ink: #f4f2f0;
+  --text: #d2cecb;
+  --muted: #a39f9c;
+  --accent: #ff9fca;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  --radius: 8px;
+  --gutter: clamp(1.1rem, 4vw, 2.5rem);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --page: #f3f2f0;
+    --panel: #e9e7e4;
+    --key: #dddad6;
+    --line: #d3d0cb;
+    --ink: #171717;
+    --text: #33312f;
+    --muted: #5c5956;
+    --accent: #a3195d;
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+html { font: 100%/1.7 var(--sans); color: var(--text); background: var(--page); -webkit-text-size-adjust: 100%; scroll-padding-top: 1.5rem; }
+body { margin: 0; padding: 0 var(--gutter); }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+img { max-width: 100%; height: auto; }
+
+.skip { position: absolute; left: 1rem; top: -5rem; padding: .4rem .8rem; background: var(--key); color: var(--ink); border-radius: var(--radius); }
+.skip:focus { top: 1rem; }
+
+.top, main, footer { max-width: 46rem; margin-inline: auto; }
+.top { padding-top: 1.5rem; }
+.brand { display: inline-flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; text-decoration: none; }
+.brand img { image-rendering: pixelated; }
+
+/* The pages as keys, like the rows of the controls. */
+nav ul { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: .9rem 0 0 -.7rem; padding: 0; list-style: none; }
+nav a { display: block; padding: .3rem .7rem; border-radius: 6px; color: var(--text); font-size: .9rem; white-space: nowrap; text-decoration: none; }
+nav a:hover { background: var(--key); color: var(--ink); }
+nav a[aria-current] { background: var(--ink); color: var(--page); font-weight: 600; }
+
+main { padding: clamp(1.75rem, 6vw, 2.75rem) 0 3rem; overflow-wrap: break-word; }
+h1, h2, h3, h4 { margin: 0; color: var(--ink); line-height: 1.25; letter-spacing: -.015em; font-weight: 650; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.4rem); letter-spacing: -.025em; margin-bottom: 1.25rem; }
+h2 { font-size: 1.35rem; margin-top: 2.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.08rem; margin-top: 2rem; }
+h4 { font-size: 1rem; margin-top: 1.5rem; }
+p, ul, ol, pre, .table { margin: 1rem 0 0; }
+ul, ol { padding-left: 1.4rem; }
+main li + li { margin-top: .3rem; }
+main li::marker { color: var(--muted); }
+strong { color: var(--ink); font-weight: 600; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+
+/* A link from the editor lands on one message of many. */
+:is(h2, h3, h4):target { text-decoration: underline 2px var(--accent); text-underline-offset: .3em; }
+
+code, pre { font-family: var(--mono); font-size: .875em; }
+:not(pre) > code { padding: .12em .38em; background: var(--key); border-radius: 4px; color: var(--ink); overflow-wrap: anywhere; }
+pre { padding: 1rem 1.15rem; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); line-height: 1.6; tab-size: 4; color: var(--ink); }
+pre code { font-size: .84rem; }
+
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: .94rem; line-height: 1.5; }
+th, td { padding: .55rem .9rem; text-align: left; vertical-align: top; }
+th { background: var(--panel); color: var(--ink); font-weight: 600; white-space: nowrap; }
+td { border-top: 1px solid var(--line); }
+td:first-child { color: var(--ink); }
+
+main img { display: block; border: 1px solid var(--line); border-radius: var(--radius); }
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 4px; padding: 0; list-style: none; }
+.pages li { margin: 0; }
+.pages a { display: block; padding: .6rem .9rem; background: var(--panel); border-radius: 6px; color: var(--ink); text-decoration: none; }
+.pages a:hover { background: var(--key); }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; padding: 1.5rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+footer p { margin: 0; }
+footer a { color: var(--ink); }
+
+/* Beside the text when there is room for both. */
+@media (min-width: 66rem) {
+  body { display: grid; grid-template-columns: 12rem minmax(0, 46rem); column-gap: 4rem; justify-content: center; align-items: start; }
+  .top { grid-row: 1 / span 2; position: sticky; top: 0; width: auto; max-height: 100vh; margin-left: -.7rem; padding: 2.75rem 0 2rem .7rem; overflow-y: auto; }
+  nav ul { flex-direction: column; margin-top: 1.75rem; }
+  nav a { white-space: normal; }
+  main { padding-top: 2.75rem; }
+  main, footer { grid-column: 2; width: 100%; margin: 0; }
+}
+
+@media print {
+  .top nav, .skip { display: none; }
+}

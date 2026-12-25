@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="author" content="{{author}}">
+<link rel="author" href="{{author_url}}">
+{{head}}
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{name}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{base_url}}demo.jpg">
+<meta property="og:image:alt" content="{{demo_alt}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{root}}site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top">
+<a class="brand" href="{{home}}"><img src="{{root}}logo.svg" width="23" height="24" alt=""> {{name}}</a>
+<nav aria-label="Pages"><ul>{{nav}}</ul></nav>
+</header>
+<main id="content">
+{{body}}
+</main>
+<footer>
+<p>{{name}} by <a href="{{author_url}}" rel="author">{{author}}</a></p>
+<p><a href="{{source_url}}/blob/main/LICENSE">{{licence}}</a> · <a href="{{source_url}}">Source</a></p>
+</footer>
+</body>
+</html>

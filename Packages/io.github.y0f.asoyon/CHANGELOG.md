@@ -4,10 +4,12 @@ All notable changes to this package are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
 ### Fixed
 
-- With shuffle on, a playlist plays every track before it ends. It often stopped early when shuffle was turned on during the playlist, or when a track was picked. With repeat all, some rounds left out a track.
-- A playlist that starts by itself with shuffle on plays in random order, not from the first track to the last.
+- Shuffle plays the whole playlist. It often stopped early or, with repeat all, left out a track.
+- A playlist that starts by itself with shuffle on is now really shuffled.
 
 ## [0.2.0] - 2026-12-27
 

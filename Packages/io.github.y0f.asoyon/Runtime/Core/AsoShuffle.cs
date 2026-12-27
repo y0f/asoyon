@@ -28,6 +28,12 @@ namespace Asoyon.Core
             return Walk(n, seed & Mask(n), seed);
         }
 
+        // The seed with the low bits that make First return this track.
+        public static int SeedAt(int n, int track, int seed)
+        {
+            return track < 0 || track >= n || n > AsoK.SHUFFLE_N_MAX ? seed : (seed & ~Mask(n)) | track;
+        }
+
         private static int Mask(int n)
         {
             int m = 1;
@@ -39,7 +45,7 @@ namespace Asoyon.Core
         private static int Step(int x, int seed, int mask)
         {
             int a = ((((seed >> 8) & 0xFFFF) * 4 + 1) & mask) | 1;
-            int c = ((seed & 0xFFFF) * 2 + 1) & mask;
+            int c = (((seed >> 16) & 0x7FFF) * 2 + 1) & mask;
             return (a * x + c) & mask;
         }
 

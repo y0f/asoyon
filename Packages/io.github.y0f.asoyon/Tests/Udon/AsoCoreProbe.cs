@@ -281,6 +281,7 @@ namespace Asoyon.Tests
         {
             pI = AsoShuffle.First(pI, pI);
             pI = AsoShuffle.Next(pI, pI, pB, pI, pB);
+            pI = AsoShuffle.SeedAt(pI, pI, pI);
         }
 
         public void _ProbeSubCue()

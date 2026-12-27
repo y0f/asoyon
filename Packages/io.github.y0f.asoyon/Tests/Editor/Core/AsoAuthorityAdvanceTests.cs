@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Asoyon.Core;
 using NUnit.Framework;
 using VRC.SDKBase;
@@ -360,6 +361,106 @@ namespace Asoyon.Tests
             AsoAuthority.Advance(bag, MediaId(bag), reason, 1);
             Assert.AreEqual(0, C2Bag.QueueIds(bag).Length);
             Assert.AreEqual(reason == AsoK.REASON_FAIL ? AsoK.PHASE_FAILED : AsoK.PHASE_ENDED, Phase(bag));
+        }
+
+        // One round from the track on screen, whether shuffle goes on during it or it is picked with shuffle on.
+        [Test]
+        public void Advance_AShuffledPlaylistPlaysEveryTrackFromTheCurrentOne([Values(false, true)] bool picked, [Values(0, 4, 9)] int track)
+        {
+            for (int rng = 1; rng <= 50; rng++)
+            {
+                object[] bag = Instance();
+                Tracks(bag, 10);
+                C2Bag.I(bag)[AsoK.I_RNG] = rng;
+                if (picked) AsoAuthority.EditShuffle(bag, true);
+                Assert.AreEqual(AsoK.RES_OK, AsoAuthority.Apply(bag, A, AsoK.REQ_PLAY_TRACK, C2Bag.Ints(Media, 0, track), C2Bag.Doubles(), C2Bag.Objects()));
+                if (!picked) AsoAuthority.EditShuffle(bag, true);
+                bool[] played = new bool[10];
+                played[track] = true;
+                for (int i = 1; i < 10; i++)
+                {
+                    Next(bag);
+                    int now = C2Bag.I(bag)[AsoK.I_TRACK_INDEX];
+                    Assert.IsFalse(played[now], "rng " + rng + ": the playlist stops after " + i + " of 10 tracks");
+                    played[now] = true;
+                }
+                Next(bag);
+                Assert.AreEqual(AsoK.PHASE_ENDED, Phase(bag), "rng " + rng);
+            }
+        }
+
+        // The play button after a stop picks the stopped track.
+        [Test]
+        public void Advance_AShuffledRoundGoesOnAfterAStop()
+        {
+            for (int rng = 1; rng <= 50; rng++)
+            {
+                object[] bag = Instance();
+                Tracks(bag, 10);
+                C2Bag.I(bag)[AsoK.I_RNG] = rng;
+                AsoAuthority.EditShuffle(bag, true);
+                Assert.AreEqual(AsoK.RES_OK, AsoAuthority.Apply(bag, A, AsoK.REQ_PLAY_TRACK, C2Bag.Ints(C2Bag.I(bag)[AsoK.I_MEDIA_ID], 0, 3), C2Bag.Doubles(), C2Bag.Objects()));
+                HashSet<int> played = new HashSet<int> { 3 };
+                for (int i = 1; i < 10; i++)
+                {
+                    if (i == 5)
+                    {
+                        Assert.AreEqual(AsoK.RES_OK, AsoAuthority.Apply(bag, A, AsoK.REQ_STOP, C2Bag.Ints(C2Bag.I(bag)[AsoK.I_MEDIA_ID]), C2Bag.Doubles(), C2Bag.Objects()));
+                        Assert.AreEqual(AsoK.PHASE_IDLE, Phase(bag));
+                        Assert.AreEqual(AsoK.RES_OK, AsoAuthority.Apply(bag, A, AsoK.REQ_PLAY_TRACK, C2Bag.Ints(C2Bag.I(bag)[AsoK.I_MEDIA_ID], 0, C2Bag.I(bag)[AsoK.I_TRACK_INDEX]), C2Bag.Doubles(), C2Bag.Objects()));
+                    }
+                    Next(bag);
+                    Assert.IsTrue(played.Add(C2Bag.I(bag)[AsoK.I_TRACK_INDEX]), "rng " + rng + ": a track plays twice");
+                }
+                Next(bag);
+                Assert.AreEqual(AsoK.PHASE_ENDED, Phase(bag), "rng " + rng);
+            }
+        }
+
+        [Test]
+        public void Advance_EveryShuffledRoundOfRepeatAllPlaysEveryTrack([Values(2, 3, 5, 10)] int count)
+        {
+            for (int rng = 1; rng <= 50; rng++)
+            {
+                object[] bag = Instance();
+                Tracks(bag, count);
+                C2Bag.I(bag)[AsoK.I_RNG] = rng;
+                RepeatAll(bag);
+                AsoAuthority.EditShuffle(bag, true);
+                Assert.AreEqual(AsoK.RES_OK, AsoAuthority.Apply(bag, A, AsoK.REQ_PLAY_TRACK, C2Bag.Ints(C2Bag.I(bag)[AsoK.I_MEDIA_ID], 0, 0), C2Bag.Doubles(), C2Bag.Objects()));
+                int last = -1;
+                for (int round = 0; round < 20; round++)
+                {
+                    HashSet<int> played = new HashSet<int>();
+                    for (int i = 0; i < count; i++)
+                    {
+                        int now = C2Bag.I(bag)[AsoK.I_TRACK_INDEX];
+                        Assert.AreNotEqual(last, now, "rng " + rng + ": a track plays twice in a row");
+                        Assert.IsTrue(played.Add(now), "rng " + rng + ", round " + round + ": a track is missing");
+                        last = now;
+                        Next(bag);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Autoplay_AShuffledPlaylistDrawsItsOrder()
+        {
+            bool[] first = new bool[10];
+            for (int rng = 1; rng <= 200; rng++)
+            {
+                object[] bag = Instance();
+                Tracks(bag, 10);
+                C2Bag.Cfg(bag)[AsoK.CI_AUTOPLAY] = 2;
+                C2Bag.Cfg(bag)[AsoK.CI_AUTOPLAY_LIST] = 0;
+                C2Bag.I(bag)[AsoK.I_RNG] = rng;
+                C2Bag.I(bag)[AsoK.I_FLAGS] |= AsoK.F_SHUFFLE;
+                C2Bag.I(bag)[AsoK.I_PHASE] = AsoK.PHASE_IDLE;
+                AsoAuthority.Autoplay(bag);
+                first[C2Bag.I(bag)[AsoK.I_TRACK_INDEX]] = true;
+            }
+            CollectionAssert.DoesNotContain(first, false, "every track can be the first");
         }
 
         [TestCase(2)]
